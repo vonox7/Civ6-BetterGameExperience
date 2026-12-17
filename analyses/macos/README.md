@@ -233,6 +233,35 @@ GameCore, exe : l'exe du jeu).
 | `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
 
+## Plantages
+
+Le chargeur pose un gestionnaire de SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP et SIGABRT
+([macos_plantage.rs](../../startup_proxy/src/macos_plantage.rs)), qui écrit dans RolloverProxy.log
+puis rend la main au gestionnaire d'avant :
+
+1. `plantage : <signal>, adresse …` et la pile par les pointeurs de cadre, en module + décalage ;
+2. `plantage : registres (adresse fautive …)` : tous les registres (arm64 : x0…x28, fp, lr, sp, pc ;
+   x86_64 : rax…r15, rip). Chacun est situé : objet C++ (sa table virtuelle est dans un module), sinon
+   adresse d'un module ;
+3. `plantage : n objet(s) C++ en haut de la pile` : les objets pointés depuis les 8 premiers Ko de la
+   pile, au plus 32.
+
+Le type d'un objet vient du RTTI, que le jeu Mac garde : table virtuelle[-1] → `type_info` → nom
+(Apple met le bit 63 du pointeur de nom en arm64), démanglé par `__cxa_demangle`. Une table dont des
+entrées valent `__cxa_pure_virtual` est celle d'une classe abstraite : l'objet est en construction ou
+en destruction. Vérifié avec un objet C++ compilé par clang (arm64) : nom, bit 63, entrée pure.
+
+**Plantage du 2026-12-17** (M4 Pro, 14 cœurs, BBG, BBG Expanded, BBM et neuf mods d'interface ;
+tour 20, au début du tour du joueur humain, pendant le calcul de ses recommandations) : SIGABRT par
+`__cxa_pure_virtual` dans un fil TBB, appel virtuel `+0x10` de l'exécuteur de tâches
+(`Civ6_Exe_Child+0x8cbbe8`, l'objet est en `tâche+8`). Une tâche a tourné sur un objet déjà en
+destruction. Aucun cadre de BGE ni de GameCore dans les 33 fils ; l'attente refaite par `rendements`
+(`0x6f21ec`) est identique à l'originale. Sur ce Mac, les plantages sans BGE n'avaient pas laissé de
+rapport (.ips) ; celui-ci en a laissé un, le gestionnaire rendant la main au comportement par défaut.
+Le type de l'objet n'était pas connu : c'est l'objet des points 2 et 3. Le Mac tournait avec le nombre
+de fils choisi par le jeu (`MaxJobThreads -1`) ; la mesure du chargement
+([analyses/chargement](../chargement/README.md)) tournait avec `MaxJobThreads 6`.
+
 ## Plan
 
 1. ~~Refaire l'essai sur un Mac dont SIP est actif~~ : fait, voir plus haut.
