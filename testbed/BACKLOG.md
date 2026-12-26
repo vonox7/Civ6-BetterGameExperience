@@ -2,18 +2,17 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-26, 18:38, queue on D0)
+## Now (2026-12-26, 18:52, one series at a time)
 
 **One owner for all games.** Check `pgrep -fl queue/run`, active `civ.py` processes and
 `BetterGameExperience/testbed/queue/progress.log`. While the queue owns them, **no other games and no global stop**.
 Read the individual results in `queue/*.log` and RUNS.md. A zero exit can include desyncs.
 
-1. A, B and C finished. D tests BGE alone, first with b back within the turn, then away for a turn.
-   **Hold the terrain PR.** The first same-turn rejoin desynced at turn 6 (1226-183805). Only b reset after 73 draws.
-   All three same-turn controls without the reset passed.
-2. Harness plans to hand the games back after D1. Confirm the parent and drivers have exited. If the handoff
-   fails, let `run2.sh` finish E and F. Sync then runs the shifted rejoin test in [its journal](journal/sync.md).
-   Ask the user before editing BBG #690.
+1. A through D finished. The harness stopped the queue after D1 and verified all games closed at 18:52.
+   **Hold the terrain PR.** All three same-turn rejoins and all three one-turn absences desynced at turn 6 with the BGE reset.
+   All six passed five turns after everyone reloaded. All three same-turn controls without the reset passed.
+2. Sync has the next series alone. Run the shifted rejoin test in [its journal](journal/sync.md).
+   The user approved updating the tests section of BBG #690 with verified rejoin results.
 3. Outstanding queue steps can be resumed with `bash "$HOME/Library/Application Support/BetterGameExperience/testbed/queue/run3.sh" E F`.
    E compares three speed options on `multi_t76` alone. Check `perf/ab2.txt` and game c's config before and after.
    F grows the AI match from turn 49. Skip finished steps.

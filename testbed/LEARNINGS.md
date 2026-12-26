@@ -29,6 +29,7 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 - Profilers change the times: ours makes a turn 8.8 s instead of 5.6 s. Take shares from it, never seconds.
 - A short `sample` misleads: it said 28 % of a turn is waiting, whole turns showed more than half.
 - The bench overstates animations: it also moves the units of the human player.
+- A new turn number does not mean the human has control. The last archived rollover in six clean LAN runs ended before player 0 became active. Report the two times separately.
 - Two identical runs do not always end in the same state. An equal state proves something, one different state does not.
 - Count a crashed or lost run as lost, never as a pass or a time.
 

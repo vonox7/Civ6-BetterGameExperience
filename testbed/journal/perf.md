@@ -1,6 +1,6 @@
 # Journal: turn times
 
-## Now (2026-12-26, 18:36)
+## Now (2026-12-26, 18:41)
 
 - The queue has all games. E will compare three switches separately on the same build. **No speed gain proven.**
 - Next, read `queue/E_trial.log`, `perf/ab2.txt` and the run archives. Check each option in the actual game log,
@@ -8,6 +8,42 @@
 - **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
   by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
   `quick_updates` and `event_speed` are arm64 only.
+
+## 18:41 Next experiments
+
+After E, run `python3 testbed/tools/ab_report.py "$HOME/Library/Application Support/BetterGameExperience/testbed/perf/ab2.txt" multi_t76 5 3`.
+It checks the archive, installed switches, other games at the end and identical final state within each round.
+Four synthetic report tests passed including losses, absent hooks and state mismatches. Real series pending.
+Game c already has QuickMovement and QuickCombat set to 1. Next contrast 3D with the game's own strategic view
+(`UI.SetWorldRenderView(WorldRenderView.VIEW_2D)`, MinimapPanel.lua). Count event holds for moves and fights
+in each before trying to hide only nonlocal animations. Keep gameplay events and orders intact. Untested.
+
+## 18:39 First sync check after rejoining (offline, archived LAN runs)
+
+```bash
+python3 testbed/tools/network_turns.py 1226-{181354,181544,181738,182449,182706,182943,183215,183412,183610}-play
+```
+
+The host sends the returning player a full save (`NetSnapshot`, about 1 MB). This finishes **before** the next
+end-of-turn check. At that check (`NetSyncSnapshot`) all three B controls and three C runs send 180,292 bytes
+in 155 chunks (17 archive deltas), at the end of turn 5. Only B then diverges on turn 6. The three earlier
+within-turn rejoin controls also send 17 deltas (180,244 bytes) at the end of turn 4. In all six clean runs the
+next four checks send 50 bytes each (zero deltas). The first delta transfer is common to all nine rejoins,
+so it does not show recovery from a camp desync. Which archives needed deltas is unverified.
+
+`play` stops each timer at the turn number change. All three C logs show one second between the start of the new
+turn and player 0 becoming active in all 12 transitions with both events present. Timestamps have only one-second
+resolution. In all six clean runs the last transition lacks player 0 activation when the archive is taken.
+This can undercount actual time to control. For live timing, wait until each human's player reports
+`IsTurnActive()` (as in WorldInput.lua) and record both times. On the host, time the interval from
+`StartGameSyncCheck` to `GameSyncComplete` at higher resolution before breaking down the rest.
+
+The Windows [rollover benchmark](../../rollover/README.md) already showed 15.43 → 8.98 s for **two**
+turns with the earlier proxy changes. One [war cascade](../../rollover/cascade_guerre.md) cost 2.74 s.
+Count declarations in DiplomacySummary.csv when explaining spikes instead of assuming slow animations.
+[The 11-human network case](../../analyses/passage_de_tour_reseau/README.md) had repeated 5.5–5.9 MB
+transfers after a rejoin. These LAN runs do not reproduce it. One remote peer also cannot measure reuse of
+the host's archive hashes between peers. Need at least two remote peers and confirmation of hook installation.
 
 ## 18:36 A/B preparation
 
