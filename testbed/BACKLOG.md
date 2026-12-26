@@ -53,13 +53,17 @@ finds none of the others. So **new test games should differ from each other**, a
 
 1. **Read first, it is the cheapest.** Search BBG and the other installed mods for what can differ between two machines: `TerrainBuilder.GetRandomNumber`,
    `math.random`, `Game.GetLocalPlayer` in gameplay code, values kept in script variables (lost on a rejoin), the order of `pairs`. First pass over BBG 7.5.1:
-   three uses of the first (two fixed by #690, Martyr open), none of the second; the variables, `pairs`, the other mods and SQL are not looked at.
+   three uses of the first (two fixed by #690, Martyr open), none of the second; the Macedon timer, a script variable, is kept in a property of the player and
+   read again on loading, so a rejoin is fine. Other variables, the other mods and SQL are not looked at.
 2. **All leaders, none is taken as safe.** Each of the four layers can be the cause:
    - *BBG, existing leaders:* most changes are in its data files (`sql/Base`, `XP1`, `XP2`, `NFP`, `LP`, `DLC_*`), so nearly every leader differs from the plain
      game. Code of their own in the scripts too, so these first: Mvemba, Qin (Unifier), Gilgamesh, Ludwig, Julius Caesar, Wu Zetian, Hammurabi, Basil; Inca,
      Sumeria, Macedon, Byzantium, Russia, Mali, Canada.
    - *BBG, new leaders* (`sql/BBG_Expanded`: Te Kinich, Trisong, Ahiram, Al Hasan, Thule, Olympia, Vercingetorix, Spearthrower, Goths, Austria, Taino,
-     Stanislaw): they need the separate mod "BBG Expanded", not installed here. **Left out, decided by the user on 2026-12-26:** do not test them, do not ask again.
+     Stanislaw): they need the separate mod "BBG Expanded", not installed here. **Left out, decided by the user on 2026-12-26:** install it only if reading the code points to a bug.
+     Read on 2026-12-26 (BetterBalancedGameExpanded acbf5c6): none found. Of its 12 gameplay scripts 4 are empty and in the others every hook that
+     starts them is commented out; no unsynchronised generator; the one SQL file with `random()` is not loaded. The effects are database modifiers run by
+     the game itself; those tables were only searched for random and chance, not read line by line. Look again only when a new version has scripts.
    - *BGE:* rewrites functions of the game that depend on leader and civilization, such as `improvements.rs` (may this player build this improvement: traits,
      remembered for each player). A wrong shortcut may show with one leader only. Such options have a mode `verify` that computes both ways and counts
      differences: **run varied games with it, it finds errors without waiting for a desync.**
