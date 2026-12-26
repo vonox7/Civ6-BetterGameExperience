@@ -1,11 +1,15 @@
 # Testbed: Civilization VI played by scripts, on one Mac
 
+Taking over? Start with [HANDOVER.md](HANDOVER.md).
+
 Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
 (performance). Nothing needs a click. The windows can be watched meanwhile.
 
 ```bash
 python3 testbed/civ.py start && python3 testbed/civ.py lobby && python3 testbed/civ.py launch   # about 1 min
 python3 testbed/civ.py play 10
+python3 testbed/civ.py save early                       # a match on turn 3 is good for barbarian camps, below
+python3 testbed/civ.py reload_test early b 5 3 [folder]  # resume it with only b restarted, 5 turns, 3 times
 python3 testbed/civ.py bench multi_t107 5 [folder with other dylibs]
 python3 testbed/civ.py stop
 ```
@@ -26,6 +30,7 @@ python3 testbed/civ.py stop
 - **`bot.lua`** plays a turn with the orders the interface sends, which travel over the network. Not smart.
 - **`state.lua`** prints the game state. `play` compares both games every turn: a different line is a desync.
   `bench` keeps it at the end: a faster build must end in the same state.
+- `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1.
 - `bench` uses the game's autoplay. Turn N is timed from the start of N to the start of N + 1.
 
 ## Known traps
@@ -40,6 +45,10 @@ python3 testbed/civ.py stop
 - An idle game still uses 3 to 6 cores: one left open doubled the turn times of a bench beside it. So `bench` closes
   its game, `bench` and `play` wait for each other (`measuring.lock`) and send the games of others to the background,
   and a game quits by itself after 10 minutes without a Lua request. Stop a and b when you are not using them.
+- State that GameCore keeps from one game to the next: `resume` with one game restarted shows it, both restarted
+  (`ab`) is the control. BBG adds barbarian camps on turns 3 to 5 of a new match, later only once one is cleared.
+- After a crash macOS shows "Civilization VI quit unexpectedly". Nothing waits for it. Never click Reopen: that starts
+  the player's own game.
 - `crash.py <file.ips>...` prints the stack of the thread that crashed.
 - Quit your own game before a run: it shares the CPU, and the ports of game a.
 

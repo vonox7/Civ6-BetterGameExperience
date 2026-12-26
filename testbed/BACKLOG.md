@@ -28,11 +28,12 @@ Baseline, BGE 0.17.0, M4 Pro, `bench multi_t107 5` (17 players, 83 cities, 433 u
 
 1. Profile whole turns. First look: GameCore works 70 % of the time and waits for the exe 30 %; the workers of
    TBB spend about 20 % of theirs in `swtch_pri`, giving up the CPU.
-2. A later save (turn 200+): none exists yet, make one with autoplay from `multi_t107`.
+2. Saves of turns 100 to 250 from `grow` (AIs only): `bench` on them, and `resume` + `play` for the middle and the end
+   of a multiplayer match. Not proven yet: autoplay in a network game, and b taking over an AI's seat when it joins.
 3. Times with network players: the rollover `play` reports.
 
 ## Harness
 
 1. The bot leaves governors, policies, religion, trade, envoys and diplomacy alone.
-2. Resume a multiplayer save from the lobby; restart one of the two players and rejoin.
+2. A player who leaves and rejoins while the other plays on (`resume` brings both back from a save).
 3. x86_64 (Rosetta) is not covered by the FireTuner patches.
