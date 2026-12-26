@@ -1,16 +1,30 @@
 # Journal: turn times
 
-## Now (2026-12-26, 17:25)
+## Now (2026-12-26, 17:58, session ended here)
 
 - **More than half of a turn is waiting, not computing** (table below): Game Core stands still until the main thread has
   played the events of the last player. Two causes: animations of visible units, and 3 frames of handshake per player.
-- Three options on this branch, all in the exe's BGE part, each with a cfg switch:
-  `parallel_saves` (on), `quick_updates` (on), `event_speed=N` (1 = unchanged). **No gain is proven yet.**
-- Running: interleaved A/B, n=3, 5 turns: `testbed/tools/ab.sh`, results in
-  `~/Library/Application Support/BetterGameExperience/testbed/perf/ab1.txt` and RUNS.md (notes `off`, `saves`, `quick`, `speed8`).
-- **Not verified**: loading a save written by `parallel_saves` in the game (only decompressed so far); multiplayer; x86_64
-  (`quick_updates`, `event_speed` are arm64 only); how `event_speed` looks to a player.
-- Next: read the A/B; load such a save; then the handshake's last frames and the computing part.
+- Three options on this branch, separate files in startup_proxy/src, each with a cfg switch:
+  `parallel_saves` (macos_save.rs, on), `quick_updates` (macos_quick_updates.rs, on), `event_speed=N` (macos_event_speed.rs, 1 = unchanged).
+- **No gain is proven yet.** One valid pair, multi_t107, 3 turns, build perf-v1, series stopped by the end of the session:
+
+| variant | valid n | turns 108, 109, 110 | mean | state | lost runs |
+|---|---|---|---|---|---|
+| off (1226-174007) | 1 | 8.17, 6.22, 6.26 | 6.88 s | 36b8e79ff717 | 1 (crash turn 109, 1226-172556) |
+| parallel_saves + quick_updates (1226-174608) | 1 | 7.05, 4.97, 6.08 | 6.03 s | 36b8e79ff717, the same | 0 |
+| the same + event_speed=8 (1226-175043) | 0 | none | | | 1 (load failed, "c: in game"; also seen without BGE changes) |
+
+  Load was not equal (8.8 against 6.5, and game e ran beside `off`), so part of the 0.85 s may come from that.
+- **Next step**: multi_t107 needs mods that are missing here, so use multi_t76 (same number of mod IDs as our own saves, the
+  list itself not compared) or the Online speed AI saves of `grow`. `perf-v1` was built from 77fd16f, before the split: build again, then
+  `testbed/tools/build.sh perf-v2` and
+  `testbed/tools/ab.sh "<testbed folder>/perf/ab2.txt" multi_t76 5 3 "off:perf-v2:parallel_saves=off,quick_updates=off" "saves:perf-v2:quick_updates=off" "quick:perf-v2:parallel_saves=off" "speed8:perf-v2:parallel_saves=off,quick_updates=off,event_speed=8"`
+  (each option alone, as each becomes its own pull request; use an absolute output path).
+- **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
+  by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
+  `quick_updates` and `event_speed` are arm64 only.
+- After that: the last handshake frames, then computing (flat profile; autosave, TBB waits and 111 ms a turn of unbuffered log
+  writes stand out).
 
 ## Time of a turn (measured, multi_t107, 17 players, 83 cities, 433 units)
 
@@ -52,11 +66,18 @@ Run 1226-171339, 2 turns, 14.4 s, with logging hooks (their own cost is not meas
 
 ## Trust
 
-- Only interleaved pairs from 17:25 on. Runs 16:28 to 17:14 ran beside idle games. The breakdown above is from such a time.
+- Only interleaved pairs from 17:40 on. Runs 16:28 to 17:14 ran beside idle games. The breakdown above is from such a time.
 
 ## Entries
 
-### 17:17 quick_updates, event_speed (macos_waits.rs)
+### 17:57 Split into macos_quick_updates.rs and macos_event_speed.rs
+No change of behaviour intended; the build perf-v1 still has both in macos_waits.rs.
+
+### 17:40 Lost runs, my fault
+ab.sh did not quote its output path (it has a space): results of the first series lost. A bench that failed left game c open.
+Both fixed in tools/ab.sh.
+
+### 17:17 quick_updates, event_speed (then macos_waits.rs)
 The frame that closes the playback asks at once instead of the next one; the visuals' time runs N times faster in frames
 that only wait for a held event. Compiles, unit test, not measured.
 
