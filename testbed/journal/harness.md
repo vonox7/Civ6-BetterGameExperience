@@ -23,6 +23,9 @@
 
 ## Entries
 
+- **18:15** Timeline and natural disaster screens switched off (LEARNINGS.md, "Measuring"). To be proven by the trial on `multi_t76` in the queue
+  (`queue/4_trial.log`), the save that was stuck at turn 75.
+
 - **18:00** Overlap seen working once: games e and f booted and loaded beside each other, f then froze and waited for its turn.
   Two games logging on at the same moment (e and f) cost 60 s: starts need a gap over all runs, not only within one.
 - **17:45** `multi_t107` misses 13 mods, all other saves none (`saves.py`). The game's menu refuses such a save.
