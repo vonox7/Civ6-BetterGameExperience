@@ -7,12 +7,13 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 No game, series or agent is running. **Ask the user before starting Civ 6.** They want few repeats, and one topic at a time to save tokens.
 
 1. **Speed: `event_speed=8` shortens the wait of a player from 5.62 to 4.06 s a turn (28 %)**, tank era, same final state. The human ends the turn, no autoplay.
-   One run each on `late_t136`: repeat before quoting it. Corrected build `06c196c`, branch `event-speed` (local). The 2 times of `ab3` are withdrawn (it also sped up
+   One run each on `late_t136`: repeat before quoting it. Corrected build `f0592e7`, branch `event-speed` (local). The 2 times of `ab3` are withdrawn (it also sped up
    own moves), and autoplay cannot measure the option, as it has no local player: use `tools/human_turns.py`. `quick_updates` alone 0.17 s (3 %, small but
    the same sign in all rounds), `parallel_saves` alone 0.03 s: noise. One save (`multi_t76`), autoplay, single player. Series `ab3`, [journal/perf.md](journal/perf.md).
    Next: one more pair, then the game tests under "event_speed, before the pull request". **Profiled** (4.15 s a turn, table in
-   [journal/perf.md](journal/perf.md)): computing 1.85 s, autosave 0.52, own moves after the end of the turn 0.45, other animations 0.6, handshake and rest 0.7.
-   In this order: speed up own moves too once the turn has ended (live flag), `parallel_saves` on `late_t136`, `quick_updates` there, then the computing. For more than 2 times the computing has to go down.
+   [journal/perf.md](journal/perf.md)): computing 1.85 s, autosave 0.52, animations of others 0.6, idle between the steps 1.2.
+   Next: autosave in the background (`testbed-save-bg`, in work), `quick_updates` on `late_t136` (build `perf-v3`), the idle 0.27 s at the start; then let the AI play during the
+   player's turn (idea of the user, single player first). For more than 2 times the computing has to go down.
 2. **Congress bug (user: players see different world congresses) and other leads from streams**: [journal/streams.md](journal/streams.md). First pass only; watch the clips next.
 3. **Notification panel crash**, see "Crash" 4. Fix for players written and tested offline (`77612a3`, branch `notification-panel-fix`, local only). **Not tried in the game.**
 4. The terrain PR stays on hold: with the BGE reset 6 of 6 rejoins desynced at turn 6. BBG #690 has the published results of both rejoin series.
@@ -49,7 +50,7 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
 | `parallel_saves` | `94128b5` | BGE | no gain on `multi_t76` (0.03 s): try a late save or drop it, loading such a save, review |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | 0.17 s of 6.1 s on one save; a second save, a run of the split build, review |
-| `event_speed` (off by default, Apple silicon) | `06c196c`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | a second pair, the game tests below |
+| `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | a second pair, the game tests below |
 
 ### event_speed, before the pull request
 
