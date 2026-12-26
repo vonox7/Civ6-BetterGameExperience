@@ -3,8 +3,8 @@
 For every agent (or person) who works here, with none of the earlier conversations. You lead the work? Go on with
 [ORCHESTRATOR.md](ORCHESTRATOR.md) after this file.
 
-**Goals.** 1. No desync, stuck turn or crash in multiplayer. 2. Turn rollover 10 times faster, above all late in the
-game, with and without AIs; single player is enough for that work.
+**Goals**, their subgoals and how far we are: at the top of [README.md](README.md). In short: multiplayer without desyncs, stuck turns
+and crashes, and turn rollover 10 times faster.
 
 ## Which file holds what
 
@@ -12,9 +12,9 @@ Each fact stands in one file only. Link to it, do not repeat it.
 
 | file | holds | edited |
 |---|---|---|
-| HANDOVER.md | goals, rules | on `testbed` only |
+| HANDOVER.md | rules | on `testbed` only |
 | [LEARNINGS.md](LEARNINGS.md) | mistakes not to repeat | on `testbed` only |
-| [README.md](README.md) | how to run games, saves, tools | on `testbed` only |
+| [README.md](README.md) | goals and progress, how to run games, saves, tools | on `testbed` only |
 | [BACKLOG.md](BACKLOG.md) | where things stand, pull requests, open work | on `testbed` only |
 | [ORCHESTRATOR.md](ORCHESTRATOR.md) | how to lead: taking over, reviews, briefs of the agents | on `testbed` only |
 | `journal/<topic>.md` | what was tried, results, exact next commands | on the branch of its topic only |

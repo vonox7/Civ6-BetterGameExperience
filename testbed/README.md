@@ -2,6 +2,33 @@
 
 How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stand: [BACKLOG.md](BACKLOG.md).
 
+## Goals and how far we are
+
+As of 2026-12-26, 18:05. **Reached** is a rough estimate of the orchestrator, not a measurement; it only counts what runs have proven. "Reachable" is a
+judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
+
+| goal | reachable? | reached | what we know |
+|---|---|---|---|
+| **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
+| 1a. No desync after resuming a saved match | yes | ~70 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested |
+| 1b. No desync when a player rejoins a running match | yes, best with a change in BBG | ~20 % | the risk is understood, the test is being run, no cure written |
+| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~5 % | never played; the longest test match had 12 turns |
+| 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
+| 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
+| 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save. The only crash known from real matches is probably fixed in BGE, not proven |
+| **2. Turn rollover 10 times faster, above all late in the game** | **doubtful** | **~0 %** | no gain proven yet |
+| 2a. Know where the time goes | yes | ~70 % | more than half is waiting, the rest computing; measured on one save only |
+| 2b. Remove the waiting: about 2 times faster | probably | ~10 % | three options built (`parallel_saves`, `quick_updates`, `event_speed`), not proven |
+| 2c. Remove four fifths of the computing: needed for 10 times | doubtful: the time is spread over many places | 0 % | no plan yet |
+| **3. A testbed that runs without anybody** | yes | **~70 %** | |
+| 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
+| 3b. Failures found within seconds, with a reason | yes | ~50 % | unfinished in `wip/` |
+| 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
+| 3d. Own saves up to the late game | yes | ~20 % | turn 49 of 250 |
+| **4. Every improvement as a pull request of its own** | yes | **0 of 6** | one is ready but for a test |
+
+## Running games
+
 All games run at Online speed. Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
 (performance). Nothing needs a click. The windows can be watched meanwhile.
 
