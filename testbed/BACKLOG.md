@@ -2,10 +2,16 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-26, 18:00: session stopped, no agents running)
+## Now (2026-12-26, 18:05: no agents running, a script does the leftover runs)
 
-**First, before any run:** merge `testbed` into the topic branches (conflicts in `civ.py` and a few tools). Only `testbed` waits until the game
-knows its DLC, refuses saves with missing mods and checks for Online speed. That version was only compiled: try one `play` first.
+**Read its results first.** `BetterGameExperience/testbed/queue/run.sh` runs one after the other: a new save with many camps (done, `sync_camps_t3`),
+the 7 missing proof runs of the crash, the rejoin test (4 series of 3), a trial and then the A/B of the speed options on `multi_t76`, and
+`grow` from turn 49 to 250. `queue/progress.log` says how far it got, `queue/*.log` and `perf/ab2.txt` hold the results. Still running?
+`pgrep -fl queue/run.sh`. Nobody has judged the results yet: put them into the journals. A rejoin run only counts if RandCalls.csv
+shows `AddBarbCamps` after the rejoin.
+
+`testbed` is merged into all topic branches, and `civ.py` waits until the game knows its DLC, refuses saves with missing mods and checks for Online
+speed: seen working in one new match.
 
 - **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
 - **Desync after a resume**: mechanism reproduced and fixed (5 desyncs of 5 without, 0 of 4 with the fix), reviewed. The real match itself is
