@@ -1,16 +1,26 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-26, 17:25)
+## Now (2026-12-26, 17:45)
 
-- **Desync of turns 60 to 65: reproduced and fixed**, commit 7654f5c (product code only, can be cherry-picked).
-  Resume with only b restarted: 3 desyncs of 3 without the fix, 0 of 4 with it. Controls with both restarted: no desync.
-- Next: run `builds/sync-terrain-rng-header` (entry below), commit that fix; then the bot for governors, policies,
-  envoys, trade (draft in `testbed/tools/bot_next.lua`, never run), then matches of 50+ turns with several seeds.
-- **Not verified**: Windows (no machine; agreement with a Windows player follows from `fresh_gamecore` there, which was only
-  read); x86_64 (addresses checked by a unit test, never run); the real match itself.
-- **Not covered**: a player who rejoins a running match. The others keep their generator, the newcomer starts at 0, on Windows
-  too. A fix has to change the draws on every machine (BBG drawing from the synchronised `Game.GetRandNum`, or a reseed
-  each turn behind the POL gate on both systems). Not reproduced yet.
+- Desync of turns 60 to 65 after a resume: reproduced, and gone with 7654f5c. With only b restarted: 5 desyncs of 5 without
+  the fix, 0 of 4 with it. **But 7654f5c can also create a desync, next entry: decide on that before a release or baseline.**
+- `8704156` makes three BGE fixes install on Apple Silicon for the first time. Installed and ok in 2 short runs, no more.
+- Next: 1. in the harness, let b leave and rejoin while a plays on, and compare base with 7654f5c. 2. Draws that do not
+  depend on history, on macOS and Windows, behind the POL gate. 3. Bot for governors, policies, envoys, trade
+  (`testbed/tools/bot_next.lua`, never run). 4. Matches of 50+ turns, several seeds.
+- **Not verified**: Windows (`fresh_gamecore` was only read); x86_64 (addresses checked by a unit test, never run); the real
+  match itself.
+
+## 17:45 Where 7654f5c can split two players who agreed before (reasoned, not run)
+
+1. **A Mac player leaves and rejoins without restarting Civ.** Before: both generators had made the same draws, and still agreed
+   if no camp was added meanwhile. With the fix the one who rejoins starts at 0 and the others go on: they differ at
+   the next camp. Windows with `fresh_gamecore`, and anyone who restarted Civ, should have this problem already.
+2. **One Mac with the fix, one without, neither restarted, same games played together.** Before: same state left over. After a
+   resume, one starts at 0, the other does not. Nothing prevents it: the fix is not behind the POL gate.
+- Not affected, as far as read: a new match (the map seeds the generator after the reset), and a reload of everyone if all
+  have the fix (all at 0).
+- A full cure needs draws from synchronised data on every machine: a reseed each turn, or BBG using `Game.GetRandNum`.
 
 ## 17:25 Terrain random numbers
 
@@ -20,8 +30,8 @@
 
 | build | restarted | result | runs |
 |---|---|---|---|
-| base | b | desync at turn 4, camp and its 2 units elsewhere: 3 of 3 | 1226-165102, 171016, 171123 |
-| base | a and b | ok: 2 of 2 | 1226-170036, 170736 |
+| base | b | desync at turn 4, camp and its 2 units elsewhere: 5 of 5 | 1226-165102, 171016, 171123, 172914, 173026 |
+| base | a and b | ok: 3 of 3 | 1226-170036, 170736, 172754 |
 | fix | b | ok: 4 of 4 | 1226-171702, 171818, 171940, 172058 |
 | fix | a and b | ok: 1 of 1 | 1226-171546 |
 
@@ -37,8 +47,10 @@
 - `queue flush`, `sync hash cache` and `sync notes` (with it `reparation_synchro` and `resynchro_volume`) log "pas de mémoire
   exécutable à moins de 120 Mo", in the player's real games too. Measured in every log here.
 - Reason: a `bl` reaches 128 MB, the exe is followed by 218 MB of its own data, and no free memory was given before it.
-- Work in `patch_mac.rs`: relays go into the empty space after the exe's load commands (7 KB). Built, not run yet. These
-  features have then never run on such a Mac: test them on their own.
+- Work in `patch_mac.rs`: relays go into the empty space after the exe's load commands (7 KB). Commit `8704156`: all three
+  log "installed", and `reload_test` was ok with both restarted (1226-173520) and with b restarted (1226-173649).
+- These features had never run on such a Mac: long matches needed. The hash cache logs "0 reused, 2191 computed" at each
+  sync check, so it saved nothing here.
 
 ## 16:55 Stuck turn 59 (logs only)
 
