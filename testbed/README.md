@@ -37,7 +37,9 @@ python3 testbed/civ.py stop
   start log (`<home>/stdout.log`) says `FAILED`, and Lua stops answering once in a game.
 - Lua: `a and b:Method and ...` is a syntax error, write `b.Method`. Mods print to the same connection, so
   scripts mark their lines with `@`.
-- `bench`, `play` wait for each other (`measuring.lock`): a match running at the same time would spoil the times.
+- An idle game still uses 3 to 6 cores: one left open doubled the turn times of a bench beside it. So `bench` closes
+  its game, `bench` and `play` wait for each other (`measuring.lock`) and send the games of others to the background,
+  and a game quits by itself after 10 minutes without a Lua request. Stop a and b when you are not using them.
 - `crash.py <file.ips>...` prints the stack of the thread that crashed.
 - Quit your own game before a run: it shares the CPU, and the ports of game a.
 

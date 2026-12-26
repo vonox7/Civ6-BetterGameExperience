@@ -45,6 +45,8 @@ GAME_NAME = "bge-testbed"
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
 # FiraxisLive.log), and HostGame then never completes, even on a LAN.
 STAGGER = 5
+# Seconds without any Lua request after which a game quits by itself, should whoever started it be gone.
+IDLE_QUIT = 600
 
 
 class Player:
@@ -111,7 +113,7 @@ class Player:
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
-                   BGE_DYLIBS=str(self.bge / "dylib"), CIV_TUNER_OFFSET=str(self.offset),
+                   BGE_DYLIBS=str(self.bge / "dylib"), CIV_IDLE_QUIT=str(IDLE_QUIT), CIV_TUNER_OFFSET=str(self.offset),
                    CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
                    DYLD_INSERT_LIBRARIES=f"{self.bge / 'dylib/libBGE_Chargeur.dylib'}:{BED / 'shim.dylib'}")
         if os.environ.get("CIV_PROFILE"):
@@ -230,7 +232,8 @@ def build(name, source):
     lib, src = BED / f"{name}.dylib", HERE / source
     if not lib.exists() or lib.stat().st_mtime < src.stat().st_mtime:
         subprocess.run(["clang", "-dynamiclib", "-O2", "-Wall", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ImageIO", "-arch", "arm64", "-arch", "x86_64",
-                        "-o", lib, src], check=True)
+                        "-o", f"{lib}.new", src], check=True)
+        os.replace(f"{lib}.new", lib)  # Running games keep the old file.
     return lib
 
 
@@ -322,11 +325,21 @@ def both(f):
         return list(pool.map(f, ALL))
 
 
-def quiet():
-    """Waits until no other measured run is on, and keeps others out until this process ends."""
+LOCK = None
+
+
+def quiet(players):
+    """Waits until no other measured run is on, and keeps others out until this process ends.
+    An idle game still uses 3 to 6 cores: those of others go to the background (efficiency cores), as some may be
+    matches that must stay connected. They come out of it when their own run begins."""
     global LOCK
-    LOCK = open(BED / "measuring.lock", "w")
-    fcntl.flock(LOCK, fcntl.LOCK_EX)
+    if not LOCK:
+        LOCK = open(BED / "measuring.lock", "w")
+        fcntl.flock(LOCK, fcntl.LOCK_EX)
+    names = [p.name for p in players]
+    for p in EVERY:
+        if p.pid():
+            subprocess.run(["taskpolicy", "-B" if p.name in names else "-b", "-p", str(p.pid())], check=True)
 
 
 def new_run(kind):
@@ -353,7 +366,7 @@ def archive(run, players, began):
 
 def play(turns=10, seed=1):
     """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
-    quiet()
+    quiet(ALL)
     began, run = time.time(), new_run("play")
     bot, state = ((HERE / f).read_text() for f in ("bot.lua", "state.lua"))
     result = "ok"
@@ -430,7 +443,7 @@ def save_profile(run, marks):
 
 def bench(save, turns=5, dylibs=BGE / "dylib"):
     """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
-    quiet()
+    quiet([C])
     began, run = time.time(), new_run(f"bench-{save}")
     C.stop()
     build_shim(), steam(), keep_preference()
@@ -474,6 +487,7 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
         result = f"CRASH, {result}"
     (run / "turns.csv").write_text("\n".join(["rollover_s"] + [f"{t:.2f}" for t in times]) + "\n")
     (run / "result").write_text(result + "\n")
+    C.stop()  # Left open, it would slow down every other run.
     print(f"result: {result}, {len(times)} turns, mean {sum(times) / max(len(times), 1):.2f} s, total {sum(times):.1f} s")
     archive(run, [C], began)
 
