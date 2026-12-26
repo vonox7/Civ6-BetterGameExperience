@@ -4,14 +4,15 @@
 
 - The mechanism of the desync is reproduced (terrain random numbers left over from a previous game, `sync_t3`); **the real match
   itself is not**. With only b restarted: 5 desyncs of 5 without the fix, 0 of 4 with 7654f5c.
-- **Rejoin test: not decided.** The harness can do it (`rejoin`, `rejoin_test`), 1 run without the fix was ok (1226-175443), but it
-  proves nothing: no camp was drawn after the rejoin. `sync_t3` has room for one camp only, on turn 4. With the fix: 0 runs.
+- **18:30, a rejoin desyncs without a fix: 3 runs of 3** (`sync_camps_t3`, b leaves, is away 1 turn, nobody restarted, BBG as installed, BGE `main-fed7526`; runs
+  1226-182449, -182706, -182943): each at turn 6, 8 lines differ. A reload of everybody healed 2; the third desynced again at turn 7. The older
+  run 1226-175443 proves nothing, no camp was drawn. With the fixes: steps C and D of the queue.
 - **18:22, BBG #690 cures the resume desync in the game: 3 runs of 3 without a desync** (`sync_t3`, b restarted, 5 turns, BGE `main-fed7526` without a fix of its
   own; runs 1226-182023, -182141, -182250, and the control 1226-181912 with both restarted, clean too; the same setup without a fix desynced 5 of 5). In each run a camp was placed with 68 rolls of the
   synchronised generator, and the RandCalls.csv of both games are alike line by line; b's has 1 to 4 more at the very end, as a's was copied a moment
   earlier. So with #690 the BGE fix is not needed for camps. It still helps groups whose BBG is older and other mods that use that generator. The
   rejoin runs with and without #690 follow in the queue. Three runs are few; nobody has tried it with Windows.
-- The save `sync_camps_t3` exists, and the 12 rejoin runs below are in the queue since 18:03 (BACKLOG.md): read queue/3_*.log first.
+- The save `sync_camps_t3` exists, and the rejoin runs are in the queue (BACKLOG.md, "Now").
 - Next: 1. a save where camps keep coming (`BARBS_SETTING=2` triples BBG's maximum; `new_save` never run yet), then per build 3 runs with
   b away for 0 turns and 3 for 1 turn. `B=~/Library/Application\ Support/BetterGameExperience/testbed/builds`:
   - `python3 testbed/civ.py new_save sync_camps_t3 2 BARBS_SETTING=2 "$B/main-fed7526"` (check that it prints GAMESPEED_ONLINE)

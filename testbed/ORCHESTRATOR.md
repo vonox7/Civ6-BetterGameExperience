@@ -6,7 +6,7 @@ For the session that leads. Read [HANDOVER.md](HANDOVER.md) first (goals, rules,
 ## Taking over
 
 1. Make sure the earlier session is stopped: two sets of agents would fight over the same games.
-2. Clean up what it left. Run `stop` even if nothing runs: a kill leaves the player's full screen setting switched off.
+2. Does a script still do runs (`pgrep -fl queue/run`, see `Now` in BACKLOG.md)? Then leave it and skip this step. Else clean up. Run `stop` even if nothing runs: a kill leaves the player's full screen setting switched off.
 
    ```bash
    ps -axo pid,etime,command | grep -E "[c]iv.py|[C]iv6_Exe_Child"
