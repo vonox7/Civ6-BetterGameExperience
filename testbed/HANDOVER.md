@@ -8,7 +8,7 @@ game, with and without AIs. Fixes may go into BGE, BBG, or the game through BGE.
 
 ## Read, in this order
 
-1. [README.md](README.md): how to run games. [BACKLOG.md](BACKLOG.md): what is open.
+1. **[LEARNINGS.md](LEARNINGS.md): mistakes not to repeat.** [README.md](README.md): how to run games. [BACKLOG.md](BACKLOG.md): what is open.
 2. The journals: what was tried, what came out, what is next. Each is written in the worktree of its topic, so **the newest
    version is on that branch**, not here:
 

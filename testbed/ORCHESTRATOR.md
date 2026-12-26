@@ -31,7 +31,7 @@ journals stay.
 
 ## The agents
 
-One owner for each topic, branch and set of games. All of them: read HANDOVER.md, README.md and their own journal first; work only in
+One owner for each topic, branch and set of games. All of them: read HANDOVER.md, LEARNINGS.md, README.md and their own journal first; work only in
 their worktree; run single commands of 2 minutes at most, longer ones in the background; never stop games of others (`civ.py stop`
 without a name does); start no agents; do not push (the orchestrator does); journal and commit after every finding; put general harness changes in commits
 of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; report what is measured and what is not verified.
@@ -50,7 +50,12 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 - Pull requests against `fork` first. Fixes may go into BGE, BBG, or the game through BGE.
 - Games windowed, side by side. No game left over that burns CPU.
 - macOS crash messages stay on.
-- AI-only games provide the saves of the middle and late game, for speed and for multiplayer tests.
+- AI-only games provide the saves of the middle and late game, for speed and for multiplayer tests. Own games only, no saves with
+  mods that are not installed here.
+- All games at Online speed.
+- **Reference game**: once enough fixes are in the baseline, one session in which only AIs play, from turn 1 to the end, with a
+  save about every 5 turns, reused for everything later.
+- Lessons go into [LEARNINGS.md](LEARNINGS.md).
 - Lobby countdown and boot time: improve only what is easy.
 - Results are written to files all the time, since all agents may be killed at any moment.
 - A second Mac is available if needed. Not used so far.
@@ -74,6 +79,8 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 
 Keep this section current at every review. The journals are newer in the details.
 
+- **AI-only game**: `grow` had reached turn 49 when Online speed was decided. It starts again at turn 1, Online, a save every 5 turns: a first
+  version to work with now. The reference game follows when the user or the review says the baseline has enough fixes.
 - **Desync fix**: cures the resume with one game restarted (0 desyncs of 4, without it 5 of 5). Review: code correct, better than none
   even alone. Its two limits are real by reading, not run: a Mac player who rejoins without a restart, and Macs with mixed BGE versions.
   The sync agent runs the rejoin test with `builds/pr-terrain-rng`; then update the text `builds/pr-terrain-rng.md` and open the pull
