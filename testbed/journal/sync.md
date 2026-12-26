@@ -5,7 +5,7 @@
 - The mechanism of the desync is reproduced (terrain random numbers left over from a previous game, `sync_t3`); **the real match
   itself is not**. With only b restarted: 5 desyncs of 5 without the fix, 0 of 4 with 7654f5c.
 - **18:30, a rejoin desyncs without a fix: 3 runs of 3** (`sync_camps_t3`, b leaves, is away 1 turn, nobody restarted, BBG as installed, BGE `main-fed7526`; runs
-  1226-182449, -182706, -182943): each at turn 6, 8 lines differ. A reload of everybody healed 2; the third desynced again at turn 7. The older
+  1226-182449, -182706, -182943): each at turn 6, 8 lines differ. a had placed 3 camps, b 2: it missed the draws of the turn it was away. With away 0 (b back within the turn) 3 runs of 3 were clean. A reload of everybody healed 2; the third desynced again at turn 7. The older
   run 1226-175443 proves nothing, no camp was drawn. With the fixes: steps C and D of the queue.
 - **18:22, BBG #690 cures the resume desync in the game: 3 runs of 3 without a desync** (`sync_t3`, b restarted, 5 turns, BGE `main-fed7526` without a fix of its
   own; runs 1226-182023, -182141, -182250, and the control 1226-181912 with both restarted, clean too; the same setup without a fix desynced 5 of 5). In each run a camp was placed with 68 rolls of the
