@@ -107,7 +107,8 @@ class Player:
         options = self.user / "AppOptions.txt"
         text = options.read_text()
         for key, value in {"EnableTuner": 1, "FullScreen": 0, "RenderWidth": WINDOW[0], "RenderHeight": WINDOW[1],
-                           "EnableAudio": 0, "EnableBugCollection": 0}.items():
+                           "EnableAudio": 0, "EnableBugCollection": 0,
+                           "SuppressInfoPopups": 1}.items():  # No timeline over the map after a load.
             text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
         options.write_text(text)
         # Aspyr's preference wins over FullScreen, which the game then rewrites from it.
@@ -641,6 +642,10 @@ def bench(save, turns=5, dylibs=BASELINE):
     times, result = [], "ok"
     try:
         turn = first = C.turn()
+        # In single player the natural disaster screen holds the game until somebody closes it.
+        C.lua("NaturalDisasterPopup", """
+            if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
+            function ShowRandomEvent() end""")
         C.lua("InGame", f"""
             local me = Game.GetLocalPlayer()
             AutoplayManager.SetTurns({int(turns) + 1}) AutoplayManager.SetReturnAsPlayer(me)
