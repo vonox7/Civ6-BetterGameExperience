@@ -2,7 +2,7 @@
 
 Taking over? Start with [HANDOVER.md](HANDOVER.md).
 
-Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
+All games run at Online speed. Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
 (performance). Nothing needs a click. The windows can be watched meanwhile.
 
 ```bash
@@ -10,7 +10,7 @@ python3 testbed/civ.py start && python3 testbed/civ.py lobby && python3 testbed/
 python3 testbed/civ.py play 10
 python3 testbed/civ.py save early                       # a match on turn 3 is good for barbarian camps, below
 python3 testbed/civ.py reload_test early b 5 3 [folder]  # resume it with only b restarted, 5 turns, 3 times, after a control
-python3 testbed/civ.py bench multi_t107 5 [folder with other dylibs]
+python3 testbed/civ.py bench multi_t76 5 [folder with other dylibs]
 python3 testbed/civ.py stop
 ```
 
@@ -30,8 +30,20 @@ python3 testbed/civ.py stop
 - **`bot.lua`** plays a turn with the orders the interface sends, which travel over the network. Not smart.
 - **`state.lua`** prints the game state. `play` compares both games every turn: a different line is a desync.
   `bench` keeps it at the end: a faster build must end in the same state.
-- `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1.
+- `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1, nobody can win.
 - `bench` uses the game's autoplay. Turn N is timed from the start of N to the start of N + 1.
+
+## Saves
+
+`python3 saves.py` lists them with speed and mods. A save with mods that are not installed is refused, as the game's own menu does;
+`CIV_MISSING_MODS=1` loads it all the same and says so in RUNS.md. On 2026-12-26, all at Online speed:
+
+| save | what | mods |
+|---|---|---|
+| `ai_t2`, `_t25`, `_t49` | first trial of `grow`, victories possible | 25, all installed |
+| `sync_t3`, `sync_t9` | a and b alone, turn 3 for barbarian camps | 25, all installed |
+| `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
+| `multi_t107` | real match, **do not use**: crashes at turn 109 without its AI mod | 40, 13 not installed |
 
 ## Which BGE runs
 
@@ -60,6 +72,8 @@ Run from `testbed/`. Run folders are those of `runs/`, addresses those of the ar
 | Which vtables does a class have? | `python3 tools/vt.py gc\|exe <RTTI name>` |
 | Is a save complete? | `python3 tools/save_check.py <file>...`: decompresses it, prints a checksum of its content |
 | A quick build for arm64 | `tools/build.sh <name>`, into `builds/<name>`. For pull requests and the baseline: `macos_dylibs.sh` |
+| Which mods and speed has a save? | `python3 saves.py [save]...` |
+| Does the crash of `multi_t107` go away with room for its mod's types? | `tools/optypes.c`, injected with `CIV_INSERT` |
 | Does anything need a look? | `python3 watch.py 0` |
 
 ## Known traps
@@ -71,9 +85,8 @@ Run from `testbed/`. Run folders are those of `runs/`, addresses those of the ar
   start log (`<home>/stdout.log`) says `FAILED`, and Lua stops answering once in a game.
 - Lua: `a and b:Method and ...` is a syntax error, write `b.Method`. Mods print to the same connection, so
   scripts mark their lines with `@`.
-- An idle game still uses 3 to 6 cores: one left open doubled the turn times of a bench beside it. So `bench` closes
-  its game, `bench` and `play` wait for each other (`measuring.lock`) and send the games of others to the background,
-  and a game quits by itself after 10 minutes without a Lua request. Stop a and b when you are not using them.
+- An idle game still uses 3 to 6 cores, and a and b left open beside others slow them down: stop yours when you are done. A game
+  quits by itself after 10 minutes without a Lua request.
 - State that GameCore keeps from one game to the next: `resume` with one game restarted shows it, both restarted
   (`ab`) is the control. BBG adds barbarian camps on turns 3 to 5 of a new match, later only once one is cleared.
 - After a crash macOS shows "Civilization VI quit unexpectedly". Nothing waits for it. Never click Reopen: that starts

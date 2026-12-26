@@ -40,6 +40,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import saves
 from tuner import Tuner, TunerError
 
 HERE = Path(__file__).resolve().parent
@@ -75,6 +76,7 @@ class Player:
         self.logs = self.user / "Logs"
         self.bge = self.home / "bge"
         self.pidfile = self.home / "pid"
+        self.menu = None  # Since when it is at the main menu.
 
     # --- files
 
@@ -136,6 +138,7 @@ class Player:
             shutil.copy(Path(dylibs) / lib, self.bge / "dylib" / lib)
         (self.bge / "dylib/source").write_text(build_name(dylibs))
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
+        (self.logs / "FiraxisLive.log").unlink(missing_ok=True)  # `ready` reads the one of this start.
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_IDLE_QUIT=str(IDLE_QUIT), CIV_TUNER_OFFSET=str(self.offset),
@@ -193,8 +196,14 @@ class Player:
         return int(turn) if turn and turn.lstrip("-").isdigit() else None
 
     def ready(self):
-        """At the main menu with the online services logged on: hosting before that hangs."""
-        return self.ask("MainMenu", "UI.IsInFrontEnd() and Network.IsInternetLobbyServiceAvailable()") == "true"
+        """At the main menu with the online services logged on: hosting before that hangs. Then the game asks 2K what the
+        player owns, for half a second. A load in that time ends with "One or more Mods has not been purchased"."""
+        if self.ask("MainMenu", "UI.IsInFrontEnd() and Network.IsInternetLobbyServiceAvailable()") != "true":
+            self.menu = None
+            return False
+        self.menu = self.menu or time.monotonic()
+        log = self.logs / "FiraxisLive.log"
+        return log.exists() and "OnGetGrantedEntitlements" in log.read_text(errors="replace") or time.monotonic() - self.menu > 5
 
     def shot(self):
         """Screenshot of the game's window, taken by the shim inside the game."""
@@ -327,6 +336,7 @@ def host(player):
         GameConfiguration.SetToDefaults(GameModeTypes.LAN)
         GameConfiguration.RegenerateSeeds()
         GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
+        GameConfiguration.SetGameSpeedType(DB.MakeHash('GAMESPEED_ONLINE'))
         GameConfiguration.SetValue('GAME_NAME', '{GAME_NAME}')
         Network.HostGame(ServerType.SERVER_TYPE_LAN)""")
 
@@ -369,6 +379,9 @@ def launch(players=None):
                 p.lua("StagingRoom", "SetLocalReady(true)")
         return all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in players)
     need(wait(on_the_map, 150, 1), "everybody on the map")
+    speed = players[0].ask("InGame", "GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType")
+    if speed and speed != "GAMESPEED_ONLINE":
+        sys.exit(f"failed: the match runs at {speed}, not GAMESPEED_ONLINE")
 
 
 def save(name, player=A):
@@ -384,6 +397,18 @@ def save(name, player=A):
     shutil.copy(file, BED / "saves" / f"{name}.Civ6Save")
 
 
+def take_save(name, folder=None):
+    """Copies a save into a game's folder; without one, only checks it. Refused if mods of it are not installed."""
+    file = BED / "saves" / f"{name}.Civ6Save"
+    lost = saves.missing(file)
+    if lost and not os.environ.get("CIV_MISSING_MODS"):
+        sys.exit(f"failed: {name} needs mods that are not installed: {', '.join(lost)}. It would play with wrong rules. "
+                 "CIV_MISSING_MODS=1 loads it all the same")
+    if folder:
+        shutil.copy(file, folder / "testbed.Civ6Save")
+    return lost
+
+
 LOAD_MATCH = """
     Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.NETWORK_MULTIPLAYER,
         IsAutosave = false, IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_LAN)"""
@@ -397,7 +422,7 @@ def resume(name, restart="none", dylibs=BASELINE):
         elif p.turn():
             p.lua("InGame", "Events.ExitToMainMenu()")
     start(dylibs)
-    shutil.copy(BED / "saves" / f"{name}.Civ6Save", A.saves("Multi") / "testbed.Civ6Save")
+    take_save(name, A.saves("Multi"))
     A.lua("MainMenu", LOAD_MATCH)
     join()
     launch()
@@ -544,7 +569,7 @@ def need_turn():
 def load(save, player="c"):
     """Loads `saves/<save>.Civ6Save` of the testbed folder as a single player game, on a freshly started game."""
     p = Player(player)
-    shutil.copy(BED / "saves" / f"{save}.Civ6Save", p.saves("Single") / "testbed.Civ6Save")
+    take_save(save, p.saves("Single"))
     p.lua("MainMenu", """
         local g = {Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.SINGLE_PLAYER, IsAutosave = false,
                    IsQuicksave = false, Directory = SaveDirectories.DEFAULT}
@@ -565,6 +590,7 @@ def save_profile(run, marks):
 
 def bench(save, turns=5, dylibs=BASELINE):
     """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
+    lost = take_save(save)
     quiet([C])
     began, run = time.time(), new_run(f"bench-{save}")
     C.stop()
@@ -611,6 +637,8 @@ def bench(save, turns=5, dylibs=BASELINE):
         print("state:", hashlib.sha256("\n".join(lines).encode()).hexdigest()[:12])
     if reports_since(began):
         result = f"CRASH, {result}"
+    if lost:
+        result += f", missing mods ({len(lost)})"
     (run / "turns.csv").write_text("\n".join(["rollover_s"] + [f"{t:.2f}" for t in times]) + "\n")
     (run / "result").write_text(result + "\n")
     C.stop()  # Left open, it would slow down every other run.
@@ -628,7 +656,7 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BASELINE):
     p.start(dylibs)
     menu(p, dylibs)
     if load_from:
-        shutil.copy(BED / "saves" / f"{load_from}.Civ6Save", p.saves("Multi") / "testbed.Civ6Save")
+        take_save(load_from, p.saves("Multi"))
         p.lua("MainMenu", LOAD_MATCH)
     else:
         host(p)

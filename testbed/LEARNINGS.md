@@ -11,7 +11,8 @@ Read this before the first run. One line for the rule, then what taught it. Find
 - The game's own menu checks the mods of a save before a load; our scripts go round that check, so they have to do it themselves.
 - A save only shows a bug if its cause occurs after it: the desync needed a camp, and BBG adds those on turns 3 to 7 or after one was cleared.
 - In a sync test the history of each player counts, not only the save: restart one, both or none, and leave and rejoin.
-- A load right after the menu appears can fail with "Mods has not been purchased": the game does not know its DLC yet (guess).
+- A load right after the menu appears can fail with "Mods has not been purchased": the game is asking 2K what the player owns. Seen
+  twice in exactly that half second (run 1226-173043, and game f at 17:41); `ready()` waits for the answer.
 
 ## Measuring
 
