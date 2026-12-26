@@ -1,6 +1,6 @@
 # Journal: turn times
 
-## Now (2026-12-26, 18:39)
+## Now (2026-12-26, 18:41)
 
 - The queue has all games. E will compare three switches separately on the same build. **No speed gain proven.**
 - Next, read `queue/E_trial.log`, `perf/ab2.txt` and the run archives. Check each option in the actual game log,
@@ -8,6 +8,15 @@
 - **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
   by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
   `quick_updates` and `event_speed` are arm64 only.
+
+## 18:41 Next experiments
+
+After E, run `python3 testbed/tools/ab_report.py "$HOME/Library/Application Support/BetterGameExperience/testbed/perf/ab2.txt" multi_t76 5 3`.
+It checks the archive, installed switches, other games at the end and identical final state within each round.
+Four synthetic report tests passed including losses, absent hooks and state mismatches. Real series pending.
+Game c already has QuickMovement and QuickCombat set to 1. Next contrast 3D with the game's own strategic view
+(`UI.SetWorldRenderView(WorldRenderView.VIEW_2D)`, MinimapPanel.lua). Count event holds for moves and fights
+in each before trying to hide only nonlocal animations. Keep gameplay events and orders intact. Untested.
 
 ## 18:39 First sync check after rejoining (offline, archived LAN runs)
 
