@@ -10,7 +10,7 @@ No game, series or agent is running. **Ask the user before starting Civ 6.** The
    the same sign in all rounds), `parallel_saves` alone 0.03 s: noise. One save (`multi_t76`), autoplay, single player. Series `ab3`, [journal/perf.md](journal/perf.md).
    Next: a second, later save; how it looks to a player (nobody has watched it); then split `a7149dd` and have it reviewed. For more than 2 times the computing has to go down.
 2. **Congress bug (user: players see different world congresses) and other leads from streams**: [journal/streams.md](journal/streams.md). First pass only; watch the clips next.
-3. **Notification panel crash**, see "Crash" 4. Workaround in the testbed only.
+3. **Notification panel crash**, see "Crash" 4. Fix for players written and tested offline (`77612a3`, branch `notification-panel-fix`, local only). **Not tried in the game.**
 4. The terrain PR stays on hold: with the BGE reset 6 of 6 rejoins desynced at turn 6. BBG #690 has the published results of both rejoin series.
 5. Harness: bring the `Harness:` commits of `testbed-perf` (`435f66a` to `8b04199`) into `testbed`, without its startup_proxy changes. Until then run speed series from `.worktrees/perf`.
 6. Late game: `queue/run3.sh F` grows the AI match from turn 49. Its step E is done, as `ab3`.
@@ -41,6 +41,7 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | improvement | commit | repository | what is missing |
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
+| Notification panel emptied completely, "clear all" button rebuilt | `77612a3`, branch `notification-panel-fix`, worktree `.worktrees/pr-notifications`, on `fed7526` | BGE | runs in the game against a control (see "Crash" 4), how the button looks |
 | Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
 | `parallel_saves` | `94128b5` | BGE | no gain on `multi_t76` (0.03 s): try a late save or drop it, loading such a save, review |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | 0.17 s of 6.1 s on one save; a second save, a run of the split build, review |
@@ -98,16 +99,20 @@ Speed the same way: a result counts once it holds on at least two different late
 1. (Closed: the crash at turn 109.)
 2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports): BGE #44, see above. Probable, not proven.
 3. New crashes on the saves of `grow`.
-4. **Notification panel of the game: hang or crash, very likely cause found (2026-12-26), no product fix yet.** `ClearNotifications()` in the game's
+4. **Notification panel of the game: hang or crash, cause confirmed in the source and offline (2026-12-26), fix not tried in the game.** `ClearNotifications()` in the game's
    `NotificationPanel.lua` calls `ReleaseNotificationEntry` while it walks the same list with `ipairs`, so stacked notifications keep an entry. The panel
    then destroys its controls, and the next callback on a dead one loops for ever or writes into freed memory
    ("memory corruption of free block", noticed anywhere, often in libcrypto).
    - Seen: `multi_t76` at the end of autoplay, 7 of 7 runs that finished their turns (the perf journal's 8 of 8 counts one that stuck earlier), also with `builds/baseline`. So not from BGE's speed options.
    - In the testbed only: `bench` clears until nothing is left (`CLEAR_NOTIFICATIONS` in `civ.py`, commit `18eff00` on `testbed-perf`). 16 of 16 clean since.
-   - Potential fix for players: walk over a copy of `m_IDs`, or from the end. In the game through BGE, as a pull request of its own. First find
-     out how to deliver it (a mod or BBG may replace the same file) and make a small test that fails without it.
-   - Open: can a real match hit it? Look for callers of `ClearNotifications` and `NotificationRefreshRequested`; hotseat and observer mode
-     use the same code. Compare the crash reports from real matches. Details: [journal/perf.md](journal/perf.md) on `testbed-perf`.
+   - Fix `77612a3`: BGE wraps `ClearNotifications` and releases what the game left. It also repairs BGE's own "clear all" button, which was used
+     again after the same destruction. Offline test: passes with the fix, fails without either part. The orchestrator read the diff and repeated the tests.
+   - Reach, by reading only: a change of the local player (autoplay, hotseat with about 4 or more stacked notifications). No trigger found in
+     normal turns of single player or network matches. Loading and rejoining are open. No crash report of a real match is linked to it.
+   - To prove it: build the branch and plain `fed7526`; put a switch on `C.lua("NotificationPanel", CLEAR_NOTIFICATIONS)` in `timed_turns`
+     (`civ.py`, `testbed-perf`), else the workaround hides the result; with it off, alternate 3 runs of each of `bench multi_t76 5`. The
+     control should hang or crash at the end, the fix should not. BGE's log must say `piles de notifications vidées en entier`, and
+     `Lua.log` must not say `BGE notifications : echec`. Details of the crash: [journal/perf.md](journal/perf.md) on `testbed-perf`.
 
 **Speed**, in this order
 1. (Single options judged, see `Now`.) Hide moves and fights of others completely, with an option to show them.
