@@ -1,6 +1,6 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-26, 17:45)
+## Now (2026-12-26, 17:38)
 
 - Desync of turns 60 to 65 after a resume: reproduced, and gone with 7654f5c. With only b restarted: 5 desyncs of 5 without
   the fix, 0 of 4 with it. **But 7654f5c can also create a desync, next entry: decide on that before a release or baseline.**
@@ -11,7 +11,7 @@
 - **Not verified**: Windows (`fresh_gamecore` was only read); x86_64 (addresses checked by a unit test, never run); the real
   match itself.
 
-## 17:45 Where 7654f5c can split two players who agreed before (reasoned, not run)
+## 17:38 Where 7654f5c can split two players who agreed before (reasoned, not run)
 
 1. **A Mac player leaves and rejoins without restarting Civ.** Before: both generators had made the same draws, and still agreed
    if no camp was added meanwhile. With the fix the one who rejoins starts at 0 and the others go on: they differ at
