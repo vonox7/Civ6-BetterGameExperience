@@ -1,6 +1,10 @@
 # Journal: the testbed
 
-## Now (2026-12-26, 18:15)
+## Now (2026-12-26, 18:36)
+
+- Run `python3 testbed/watch.py 15` from the main checkout. The updated watcher sees the rejoin queue and all three topic worktrees.
+  A crash wakes it on the next poll (20 s). Verified with simulated reports only. Run `python3 -m unittest discover -s testbed` offline.
+- After the queue, bring over just the `CIV_INSERT` logging in `testbed-crash:testbed/civ.py`. The current queue still reads this file.
 
 - **Use `civ.py`**, on all branches the same. Seen working: start, lobby, launch, play, save, resume, bench, `rejoin`, `new_save`; it waits until the game
   knows its DLC, refuses saves with missing mods, checks for Online speed, keeps the timeline and disaster screens away.
@@ -14,6 +18,12 @@
 - **Not verified:** a save resumed with b in an AI's seat.
 
 ## Entries
+
+- **18:36** Tested a queue handoff with a dummy zsh, bash and Python child. Stopping only the bash process left Python running.
+  It finished normally. Terminating the stopped bash then prevented its next step from starting. No action on the live queue.
+- **18:35** During run C (1226-183342, -183412), `watch.py 0` saw 0 of 3 worktrees and 0 of 1 drivers. After the change it
+  saw 3 of 3 and the one `rejoin_test` holding the lock. Three offline tests passed, including a stale journal, an old report
+  followed by a new one, and an hour of solo `grow` without a false alarm. With a waiting driver the same old lock raised an alert.
 
 - **18:15** Timeline and natural disaster screens switched off (LEARNINGS.md, "Measuring"). To be proven by the trial on `multi_t76` in the queue
   (`queue/4_trial.log`), the save that was stuck at turn 75.
