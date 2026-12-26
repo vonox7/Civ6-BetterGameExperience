@@ -15,7 +15,7 @@ python3 testbed/civ.py stop
 
 ## How it works
 
-- **Isolation.** Each game has its own home folder (`HOME`, `CFFIXED_USER_HOME`) under `testbed/{a,b,c}` of
+- **Isolation.** Each game has its own home folder (`HOME`, `CFFIXED_USER_HOME`) under `testbed/{a,b,c,d}` of
   that folder. The player's saves, options, logs and installed BGE are not written. One thing is shared: the
   macOS preference `DisplayFullScreen`; `start` keeps its value and `stop` puts it back, so always `stop`.
 - **Control.** FireTuner, the game's own debug console (`EnableTuner 1`, TCP 4318 + offset). `tuner.py` speaks its
@@ -38,9 +38,10 @@ python3 testbed/civ.py stop
 - Lua: `a and b:Method and ...` is a syntax error, write `b.Method`. Mods print to the same connection, so
   scripts mark their lines with `@`.
 - `bench`, `play` wait for each other (`measuring.lock`): a match running at the same time would spoil the times.
+- `crash.py <file.ips>...` prints the stack of the thread that crashed.
 - Quit your own game before a run: it shares the CPU, and the ports of game a.
 
 ## Working from several agents
 
-Games a and b have one user at a time, and so does c. Work in an own git worktree, build with
+Games a and b have one user at a time, and so do c and d (`CIV_BENCH=d`). Work in an own git worktree, build with
 `bash macos_dylibs.sh <folder>` and pass that folder to `start` or `bench`. Open work: [BACKLOG.md](BACKLOG.md).

@@ -5,12 +5,12 @@
     python3 civ.py lobby            a hosts a LAN game, b joins it
     python3 civ.py launch           both ready up; waits until both are on the map
     python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
-    python3 civ.py bench <save> 5 [dylib dir]   a third game, c: times 5 AI turns from saves/<save>.Civ6Save
+    python3 civ.py bench <save> 5 [dylib dir]   a third game, c (CIV_BENCH=d: a fourth): times 5 AI turns from saves/<save>.Civ6Save
     python3 civ.py load <save> [c]  loads a save in a game at the main menu
     python3 civ.py status           processes, Lua state, turn, new crash reports
     python3 civ.py lua a InGame 'print(Game.GetCurrentGameTurn())'
-    python3 civ.py shot [a|b|c]     screenshots of the windows
-    python3 civ.py stop [a|b|c]     all of them without a name
+    python3 civ.py shot [a|b|c|d]     screenshots of the windows
+    python3 civ.py stop [a|b|c|d]     all of them without a name
 
 Runs are kept in ~/Library/Application Support/BetterGameExperience/testbed/runs, with the logs of the games.
 
@@ -39,7 +39,7 @@ EXE = SUPPORT / "Steam/steamapps/common" / CIV / "Civ6.app/Contents/MacOS/Civ6_E
 BGE = SUPPORT / "BetterGameExperience"
 BED = BGE / "testbed"
 REPORTS = HOME / "Library/Logs/DiagnosticReports"
-PLAYERS = {"a": 0, "b": 10, "c": 20}  # name -> offset of its ports; a and b play each other, c is for bench
+PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30}  # name -> offset of its ports; a and b play each other, c and d are for bench
 WINDOW = (1024, 768)
 GAME_NAME = "bge-testbed"
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
@@ -200,7 +200,8 @@ def need(value, what):
 
 
 EVERY = [Player(n) for n in PLAYERS]
-A, B, C = EVERY
+A, B = EVERY[:2]
+C = Player(os.environ.get("CIV_BENCH", "c"))  # the game bench uses
 ALL = [A, B]
 
 
@@ -418,7 +419,7 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
     build_shim(), steam(), keep_preference()
     C.start(dylibs)
     need(wait(C.ready, 60), "c: main menu, logged on")
-    load(save, "c")
+    load(save, C.name)
     time.sleep(3)
     times, result = [], "ok"
     try:
