@@ -55,6 +55,8 @@ GAME_NAME = "bge-testbed"
 STAGGER = 5
 # Seconds without any Lua request after which a game quits by itself, should whoever started it be gone.
 IDLE_QUIT = 600
+# Seconds a turn of bench may take before it counts as stuck. CIV_TURN_LIMIT raises it for slow, instrumented runs.
+TURN_LIMIT = int(os.environ.get("CIV_TURN_LIMIT", 60))
 
 
 class Player:
@@ -542,9 +544,13 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
         # The first change of turn also holds the switch to autoplay: not counted.
         t0 = None
         while turn < first + int(turns) + 1:
-            now = wait(lambda: (lambda t: t if t and t > turn else None if C.pid() else -1)(C.turn()), 120, 0.05)
+            now = wait(lambda: (lambda t: t if t and t > turn else None if C.pid() else -1)(C.turn()), TURN_LIMIT, 0.05)
             if not now or now < 0:
                 result = f"STUCK at turn {turn}" if C.pid() else f"LOST the game at turn {turn}"
+                if C.pid():  # What it was doing, before it is closed.
+                    C.shot()
+                    shutil.copy(C.home / "shot.png", run / "stuck.png")
+                    subprocess.run(["sample", str(C.pid()), "1", "-file", str(run / "stuck.sample")], capture_output=True)
                 time.sleep(5)  # The crash report is written after the process ends.
                 break
             t = time.monotonic()

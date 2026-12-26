@@ -10,6 +10,8 @@
 
 ## Entries
 
+- **17:25** Run 1226-172127 stood still at turn 109 for 2 minutes, noticed by the player. `bench` now gives up after 60 s and keeps a
+  screenshot and a `sample` of the stuck game.
 - **17:20** `watch.py`: wakes the orchestrator on idle games, long holds of the lock, silent agents. Twice before, waste was only
   noticed by the player or by chance.
 - **17:10** Idle games left open by `bench` used 2.5 to 5 cores and doubled the turn times of others. `bench` now closes its
