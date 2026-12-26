@@ -2,6 +2,12 @@
 
 ## Now (2026-12-26, 22:40)
 
+- **23:42: a gain for a real player. The human ends the turn (Shift+Enter), time until the turn is theirs again: 5.62 → 4.06 s with `event_speed=8`
+  (28 % less), final state identical (5d001b4e7ea4).** One run each, 6 turns (136 to 141), `late_t136`, build `evdiag` (0c3667e and logging),
+  `tools/human_turns.py`. Every turn was faster (4.0 to 4.2 s against 4.6 to 6.7 s).
+- Why `es-fixed1` showed nothing: during autoplay there is no local player (-1), and then the option does nothing. **Autoplay cannot measure it.**
+- Without the option about 2.6 s a turn are held by animations, nearly all moves; with it 1.0 s, of which 0.35 s right after the end of the turn, for own units, where
+  the copy of the turn-active flag is still on. The remaining 3 s or so are not animations.
 - **Correction, 23:25: the corrected `event_speed` gains nothing on `multi_t76`.** The version measured in `ab3` tested for World Builder, not for a
   human's turn (entry `+0x1b0`), so it also sped up player 0's own moves, and it clashed with `wmd_accel`. Corrected: `0c3667e`, branch `event-speed`.
   Series `es-fixed1`, build `event-speed-0c3667e`, 5 turns, alternating: off 6.10, 6.09 s; 8 times 6.15, 6.09 s; all four end in 7fa12311269d. The log

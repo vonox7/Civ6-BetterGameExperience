@@ -1,0 +1,45 @@
+"""Rollover as a player sees it: the human ends the turn (forced, no orders), time until the turn is theirs again.
+
+    python3 testbed/tools/human_turns.py late_t136 6 <event_speed> <build>      STARTS GAME C
+"""
+import sys, time, hashlib, signal
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import civ
+from civ import C, BED, wait
+signal.signal(signal.SIGTERM, lambda *a: sys.exit("terminated"))
+save, turns, speed = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+build = BED / "builds" / sys.argv[4]; cfg = C.bge / "rollover_proxy.cfg"; old = cfg.read_bytes() if cfg.exists() else None
+civ.quiet([C]); began = time.time(); C.stop(); run = civ.new_run(f"human{speed}-{save}"); times, result = [], "ok"
+try:
+    cfg.write_text(f"maj_auto=off\njob_queue=on\nevent_speed={speed}\n")
+    civ.build_shim(), civ.steam(), civ.keep_preference()
+    C.start(build); civ.menu(C, build); civ.load(save, "c"); time.sleep(3)
+    civ.no_screens(C); C.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
+    mine = "Players[Game.GetLocalPlayer()]:IsTurnActive()"
+    print("local player", C.ask("InGame", "Game.GetLocalPlayer()"), "turn", C.turn(), "active", C.ask("InGame", mine), flush=True)
+    for _ in range(turns):
+        turn = C.turn(); time.sleep(1.5); state = f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine})"
+        # Shift+Enter, again each second while the turn has not ended; the time counts from the one that worked.
+        for _ in range(8):
+            t0 = time.monotonic()
+            C.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN, {REASON = 'UserForced'})")
+            if wait(lambda: C.ask("InGame", state) != f"{turn} true", 1, 0.05): break
+        else:
+            print("blocked by", C.ask("InGame", "(function() local b = NotificationManager.GetFirstEndTurnBlocking(Game.GetLocalPlayer()) "
+                  "for k, v in pairs(EndTurnBlockingTypes) do if v == b then return k end end return tostring(b) end)()"), flush=True)
+            result = f"BLOCKED at turn {turn}"; civ.look(run); break
+        if not wait(lambda: not C.pid() or C.ask("InGame", f"Game.GetCurrentGameTurn() > {turn} and {mine}") == "true", 45, 0.05) or not C.pid():
+            result = f"STUCK at turn {turn}" if C.pid() else "LOST"; civ.look(run); break
+        times.append(time.monotonic() - t0); print(f"turn {turn}: {times[-1]:.2f} s", flush=True)
+    if result == "ok":
+        state = civ.marked(C.lua("InGame", (civ.HERE / "state.lua").read_text(), 30))
+        print("state", hashlib.sha256("\n".join(state).encode()).hexdigest()[:12]); (run / "c.state").write_text("\n".join(state) + "\n")
+finally:
+    C.stop()
+    (run / "turns.csv").write_text("\n".join(["rollover_s"] + [f"{t:.2f}" for t in times]) + "\n"); (run / "result").write_text(result + "\n")
+    civ.archive(run, [C], began, C.dylibs())
+    if old is None: cfg.unlink(missing_ok=True)
+    else: cfg.write_bytes(old)
+    civ.restore_preference()
+    print(f"speed {speed}: {result}, mean {sum(times)/max(len(times),1):.2f} s", [r.name for r in civ.reports_since(began)], flush=True)

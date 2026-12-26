@@ -690,11 +690,17 @@ SCREENS = {"WonderBuiltPopup": ("WonderCompleted", "OnWonderCompleted"), "Natura
 
 
 def no_screens(p):
-    """Nothing opens over the map while the AI plays: disasters, wonders, eras, projects, rock bands."""
+    """Nothing opens over the map: disasters, wonders, eras, projects, rock bands, leaders who want to talk."""
     # In single player the natural disaster screen holds the game until somebody closes it.
     p.lua("NaturalDisasterPopup", """
         if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
         function ShowRandomEvent() end""")
+    # Leaders who want to talk hold the turn of a human until somebody answers. Without this capability the game closes the talk itself.
+    p.lua("DiplomacyActionView", """
+        if not TestbedCapability then
+            TestbedCapability = HasCapability
+            function HasCapability(name) return name ~= "CAPABILITY_DIPLOMACY" and TestbedCapability(name) end
+        end""")
     for state, (event, handler) in SCREENS.items():
         if p.ask(state, f"(function() if not {handler} then return 'no' end Events.{event}.Remove({handler}) return 'cut' end)()") != "cut":
             print(f"screens: {state} not cut off", flush=True)
