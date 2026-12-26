@@ -40,7 +40,7 @@ static int write_instruction(uint8_t *at, uint32_t with) {
 
 static void added(const struct mach_header *image, intptr_t slide) {
     Dl_info info;
-    if (!dladdr(image, &info) || !strstr(info.dli_fname, "GameCore_XP2")) return;
+    if (!dladdr(image, &info) || !strstr(info.dli_fname, "/GameCore_XP2.dll")) return;
     uint32_t *at = (uint32_t *)((char *)image + 0x84e690);
     int result = *at == 0xb9416a61 /* ldr w1, [x19, #0x168]: number of types */
         ? write_instruction((uint8_t *)at, 0x52800201 /* mov w1, #16 */) : -2;
