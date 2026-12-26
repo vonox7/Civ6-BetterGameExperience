@@ -45,7 +45,12 @@ The user decided these on 2026-12-26.
 - `testbed*` branches are pushed to `fork` by the orchestrator, never to `origin`, never with force. The fork is public: no Steam IDs, names of
   players, tokens, saves or raw logs in commits.
 - `shim.m` keeps FireTuner open in network games, which would help cheaters: that patch never goes into BGE or a pull request.
-- A change of speed must leave the game's state identical, since other players may not have it.
+- Speed work goes two ways, and the first has to bring large gains on its own: (1) changes that leave the game's state identical; (2) changes
+  that alter what AIs do or when, only as an option and only when all players have BGE.
+- Moves and fights of others need not be shown; an option shows them again.
+- What counts is the time from ending the turn until the player can play again, in single player and multiplayer.
+- Test what people play: in single player the game's default settings, in multiplayer what is popular there (BBG, simultaneous turns). Online speed
+  stays the rule for our games.
 - Worktrees only in `.worktrees/<topic>` inside the repository.
 - Results are written to files all the time: everything may be killed at any moment.
 

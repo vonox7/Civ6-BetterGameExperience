@@ -4,7 +4,7 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-26, 18:05. **Reached** is a rough estimate of the orchestrator, not a measurement; it only counts what runs have proven. "Reachable" is a
+As of 2026-12-26, 18:15. **Reached** is a rough estimate of the orchestrator, not a measurement; it only counts what runs have proven. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
@@ -16,10 +16,13 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
 | 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
 | 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save. The only crash known from real matches is probably fixed in BGE, not proven |
-| **2. Turn rollover 10 times faster, above all late in the game** | **doubtful** | **~0 %** | no gain proven yet |
-| 2a. Know where the time goes | yes | ~70 % | more than half is waiting, the rest computing; measured on one save only |
-| 2b. Remove the waiting: about 2 times faster | probably | ~10 % | three options built (`parallel_saves`, `quick_updates`, `event_speed`), not proven |
-| 2c. Remove four fifths of the computing: needed for 10 times | doubtful: the time is spread over many places | 0 % | no plan yet |
+| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open**; 2 times is likely | **~0 %** | no gain proven yet |
+| 2a. Know where the time goes | yes | ~40 % | single player: more than half is waiting, on one save. Multiplayer with many humans: the sync check, not measured by us |
+| 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~10 % | `quick_updates`, `event_speed` built, not proven; hiding them completely not tried |
+| 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on this Mac it never ran before `8704156` |
+| 2d. Less computing, same results | partly | ~5 % | `parallel_saves` built, not proven; the rest is spread over many places |
+| 2e. The human plays while AIs and city-states still take their turns | unknown | 0 % | nothing in BGE or the game's settings does it; to be explored |
+| 2f. AIs think less often, results differ: only if all players have BGE, and as an option | probably | 0 % | allowed by the user, not started |
 | **3. A testbed that runs without anybody** | yes | **~70 %** | |
 | 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | unfinished in `wip/` |

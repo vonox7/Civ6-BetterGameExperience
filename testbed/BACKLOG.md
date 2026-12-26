@@ -17,8 +17,8 @@ speed: seen working in one new match.
 - **Desync after a resume**: mechanism reproduced and fixed (5 desyncs of 5 without, 0 of 4 with the fix), reviewed. The real match itself is
   not reproduced. The pull request waits for the rejoin test, which is undecided: no camp was drawn in the one complete run.
 - **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. 1 of 8 proof runs done, clean.
-- **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times, so 10 times needs a plan for the
-  computing part as well. Baseline still to be measured on a save whose mods are all here.
+- **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times. For more: the plan
+  below ("Speed"), after the user's answers of 18:10. Baseline still to be measured on a save whose mods are all here.
 - **AI-only game**: latest save `ai_t49`, nothing late yet.
 - **Baseline build**: baseline-1, the source of the installed BGE, no fixes added.
 
@@ -47,10 +47,20 @@ speed: seen working in one new match.
 2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports). Probably fixed in BGE since ee33d65, not proven.
 3. New crashes on the saves of `grow`.
 
-**Speed**
-1. A/B of each option alone, on a sound save.
-2. A plan for the computing part (flat profile).
-3. Times of network matches: the rollover `play` reports.
+**Speed**, in this order
+1. Judge the A/B of the single options (queue), then hide moves and fights of others completely, with an option to show them.
+2. **Measure a network turn, by part**: AIs, waits, sync check. BGE's analysis of a real match with 11 humans
+   (`analyses/passage_de_tour_reseau/README.md`): turns 50 to 54 took 14 to 17 s, of which **11 to 12 s were the sync check**; after a player came back 59 to
+   97 s. Our bench plays alone and does not see this part. Its proposals: the host's hash cache, larger pieces, a new Steam layer.
+3. Read `rollover/README.md` before profiling again: Windows measurements of the same question, with fixes that BGE already has. It found a
+   cascade of war declarations (2.7 s of one 9 s turn) that computes the yields of every city again and again (`rollover/cascade_guerre.md`).
+4. Explore playing during the turns of AIs and city-states. Known: they play one after the other before the human gets control. The game's
+   turn phases (`TurnPhases.xml`: simultaneous, dynamic, two-phase) are about humans, as far as read; two-phase is in the data but not
+   offered in the menu. To find out: can the human's turn be activated first, with their orders handled between two AIs? In
+   multiplayer the order has to be the same on every machine. Show a rough trial in single player first.
+5. AIs that think less often (option, all players with BGE): which decisions cost most, and how much weaker do they get?
+6. Benchmarks that match real games: single player with the defaults (small map, 6 players, 9 city-states, Prince); multiplayer with several humans,
+   BBG and simultaneous turns. What is popular there exactly still has to be checked (community lobbies), not guessed.
 
 **Harness**
 1. Finish `wip/`: runs overlap and only speed runs are alone (the queue is the bottleneck), dialogs are closed and retried, every run ends with a
