@@ -12,6 +12,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
 | 1a. No desync after resuming a saved match | yes | ~70 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested |
 | 1b. No desync when a player rejoins a running match | yes | ~40 % | BBG #690 should cure it, not tested in a game yet; the test is in the queue |
+| 1c. No desync with any leader, map, setting or rare event | in part: each can be tested, not all combinations | ~5 % | known: Martyr promotion, not fixed. Plan in BACKLOG.md, "Variety" |
 | 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~5 % | never played; the longest test match had 12 turns |
 | 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
 | 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
