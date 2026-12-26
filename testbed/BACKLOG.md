@@ -70,3 +70,6 @@ speed: seen working in one new match.
 4. Boot takes 21 s: about 8 s load every graphics library (`ArtDefManager`, exe `0x1017886e4`, one worker does most of it), the rest is
    not explained. Easy wins only.
 5. x86_64 (Rosetta) is not covered by the FireTuner patches.
+6. A rented Windows machine, once something is worth testing there. Needs a graphics card. Before renting, check: may the user's Steam account run
+   there beside the Mac, does Windows have the same game version as the Mac (1.0.12.54 here, BGE's Windows notes name .58 and .74), and does the
+   testbed have to be ported (`shim.m` and the start are macOS only)?

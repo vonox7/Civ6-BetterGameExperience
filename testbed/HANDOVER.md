@@ -49,6 +49,8 @@ The user decided these on 2026-12-26.
   that alter what AIs do or when, only as an option and only when all players have BGE.
 - Moves and fights of others need not be shown; an option shows them again.
 - What counts is the time from ending the turn until the player can play again, in single player and multiplayer.
+- Speedups should help Windows players too, where possible: prefer fixes in code both systems share, and say in each pull request what
+  was tested on Windows (so far nothing; the user has no Windows machine, but may rent one in the cloud).
 - Test what people play: in single player the game's default settings, in multiplayer what is popular there (BBG, simultaneous turns). Online speed
   stays the rule for our games.
 - Worktrees only in `.worktrees/<topic>` inside the repository.
