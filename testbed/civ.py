@@ -111,6 +111,13 @@ class Player:
                            "SuppressInfoPopups": 1}.items():  # No timeline over the map after a load.
             text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
         options.write_text(text)
+        # No camera moves to fights and no animation of historic moments: nobody watches, and they cost time. The game has no setting for the natural
+        # disaster screen (searched, journal/perf.md), so `bench` keeps its own way.
+        options = self.user / "UserOptions.txt"
+        text = options.read_text()
+        for key in ("LookAtPlayerTurnCombat", "LookAtPlayerOffTurnCombat", "PlayHistoricMomentAnimation"):
+            text = re.sub(rf"(?m)^{key} .*$", f"{key} 0", text)
+        options.write_text(text)
         # Aspyr's preference wins over FullScreen, which the game then rewrites from it.
         prefs = self.support / CIV / "Aspyr/Data.json"
         data = json.loads(prefs.read_text())
