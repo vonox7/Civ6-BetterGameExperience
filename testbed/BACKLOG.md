@@ -2,27 +2,25 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-26, 19:07, one series at a time)
+## Now (2026-12-26, 22:40, handed over, nothing runs)
 
-**One owner for all games.** Check `pgrep -fl queue/run`, active `civ.py` processes and
-`BetterGameExperience/testbed/queue/progress.log`. While the queue owns them, **no other games and no global stop**.
-Read the individual results in `queue/*.log` and RUNS.md. A zero exit can include desyncs.
+No game, series or agent is running. **Ask the user before starting Civ 6.** They want few repeats, and one topic at a time to save tokens.
 
-1. A through D finished. The harness stopped the queue after D1 and verified all games closed at 18:52.
-   **Hold the terrain PR.** All three same-turn rejoins and all three one-turn absences desynced at turn 6 with the BGE reset.
-   All six passed five turns after everyone reloaded. All three same-turn controls without the reset passed.
-2. The shifted rejoin tests finished. No game running. With the user's approval, the tests section of BBG #690
-   now includes both rejoin series. The user asked to conserve tokens and limit parallel work. Keep one topic active at a time.
-3. **Speed series `ab3` started on 2026-12-26, 21:57** from `.worktrees/perf` (`testbed/tools/speed_series.sh ab3`, 14 starts). Results: `perf/ab3_report.txt`
-   in the data folder. It replaces step E of `queue/run3.sh`. Step F (`run3.sh F`) grows the AI match from turn 49, still to do.
+1. **Speed: first proven gain, `event_speed=8`: 6.14 → 3.06 s a turn (2.0 times), same final state in 3 of 3 rounds.** `quick_updates` alone 0.17 s (3 %, small but
+   the same sign in all rounds), `parallel_saves` alone 0.03 s: noise. One save (`multi_t76`), autoplay, single player. Series `ab3`, [journal/perf.md](journal/perf.md).
+   Next: a second, later save; how it looks to a player (nobody has watched it); then split `a7149dd` and have it reviewed. For more than 2 times the computing has to go down.
+2. **Congress bug (user: players see different world congresses) and other leads from streams**: [journal/streams.md](journal/streams.md). First pass only; watch the clips next.
+3. **Notification panel crash**, see "Crash" 4. Workaround in the testbed only.
+4. The terrain PR stays on hold: with the BGE reset 6 of 6 rejoins desynced at turn 6. BBG #690 has the published results of both rejoin series.
+5. Harness: bring the `Harness:` commits of `testbed-perf` (`435f66a` to `8b04199`) into `testbed`, without its startup_proxy changes. Until then run speed series from `.worktrees/perf`.
+6. Late game: `queue/run3.sh F` grows the AI match from turn 49. Its step E is done, as `ab3`.
 
 - **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
 - **Desync after a resume**: reproduced (5 of 5), cured by the BGE fix (0 of 4) and by BBG #690 (0 of 3).
 - **Desync after a rejoin** occurred in 6 of 6 controls and 0 of 6 runs with BBG #690. Only the second set of three
   exercised a missed camp draw in both builds. See [the sync journal](journal/sync.md) for the controls and reload results.
 - **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. With `tools/optypes.c` 8 runs of 8 clean. **Closed; the save is not used any more.**
-- **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times. For more: the plan
-  below ("Speed"), after the user's answers of 18:10. Baseline still to be measured on a save whose mods are all here.
+- **Speed**: see 1. More than half of a turn was waiting on `multi_t107`; `event_speed` shortens the waits for moves and fights.
 - **AI-only game**: latest save `ai_t49`, nothing late yet.
 - **Baseline build**: baseline-1, the source of the installed BGE, no fixes added.
 
@@ -44,9 +42,9 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
 | Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
-| `parallel_saves` | `94128b5` | BGE | proven gain, loading such a save, review |
-| `quick_updates` | `a7149dd` (WIP, to be split) | BGE | proven gain, a run of the split build, review |
-| `event_speed` | `a7149dd` (WIP, to be split) | BGE | any measurement, how it looks, review |
+| `parallel_saves` | `94128b5` | BGE | no gain on `multi_t76` (0.03 s): try a late save or drop it, loading such a save, review |
+| `quick_updates` | `a7149dd` (WIP, to be split) | BGE | 0.17 s of 6.1 s on one save; a second save, a run of the split build, review |
+| `event_speed` | `a7149dd` (WIP, to be split) | BGE | 2.0 times on one save; a second save, multiplayer, how it looks, review |
 
 ## Open work
 
@@ -93,7 +91,8 @@ Speed the same way: a result counts once it holds on at least two different late
 2. Decide whether the BGE reset still helps once BBG #690 is installed. Check mixed builds.
 3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
 4. Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
-5. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
+5. **World congress differs between players** (seen by the user in real matches). Leads 1 to 3 in journal/streams.md. Not reproduced, cause unknown.
+6. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
 
 **Crash**
 1. (Closed: the crash at turn 109.)
@@ -103,15 +102,15 @@ Speed the same way: a result counts once it holds on at least two different late
    `NotificationPanel.lua` calls `ReleaseNotificationEntry` while it walks the same list with `ipairs`, so stacked notifications keep an entry. The panel
    then destroys its controls, and the next callback on a dead one loops for ever or writes into freed memory
    ("memory corruption of free block", noticed anywhere, often in libcrypto).
-   - Seen: `multi_t76` at the end of autoplay, 7 of 7 runs that finished their turns, also with `builds/baseline`. So not from BGE's speed options.
-   - In the testbed only: `bench` clears until nothing is left (`CLEAR_NOTIFICATIONS` in `civ.py`, commit `18eff00` on `testbed-perf`). 2 of 2 clean, no proof yet.
+   - Seen: `multi_t76` at the end of autoplay, 7 of 7 runs that finished their turns (the perf journal's 8 of 8 counts one that stuck earlier), also with `builds/baseline`. So not from BGE's speed options.
+   - In the testbed only: `bench` clears until nothing is left (`CLEAR_NOTIFICATIONS` in `civ.py`, commit `18eff00` on `testbed-perf`). 16 of 16 clean since.
    - Potential fix for players: walk over a copy of `m_IDs`, or from the end. In the game through BGE, as a pull request of its own. First find
      out how to deliver it (a mod or BBG may replace the same file) and make a small test that fails without it.
    - Open: can a real match hit it? Look for callers of `ClearNotifications` and `NotificationRefreshRequested`; hotseat and observer mode
      use the same code. Compare the crash reports from real matches. Details: [journal/perf.md](journal/perf.md) on `testbed-perf`.
 
 **Speed**, in this order
-1. Judge the A/B of the single options (queue), then hide moves and fights of others completely, with an option to show them.
+1. (Single options judged, see `Now`.) Hide moves and fights of others completely, with an option to show them.
 2. **Measure a network turn, by part**: AIs, waits, sync check. BGE's analysis of a real match with 11 humans
    (`analyses/passage_de_tour_reseau/README.md`): turns 50 to 54 took 14 to 17 s, of which **11 to 12 s were the sync check**; after a player came back 59 to
    97 s. Our bench plays alone and does not see this part. Its proposals: the host's hash cache, larger pieces, a new Steam layer.

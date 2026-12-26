@@ -1,13 +1,91 @@
 # Journal: turn times
 
-## Now (2026-12-26, 18:41)
+## Now (2026-12-26, 22:40)
 
-- The queue has all games. E will compare three switches separately on the same build. **No speed gain proven.**
-- Next, read `queue/E_trial.log`, `perf/ab2.txt` and the run archives. Check each option in the actual game log,
-  timing, contention and final states. Do not mix the 2-turn trial into the 5-turn runs.
-- **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
-  by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
-  `quick_updates` and `event_speed` are arm64 only.
+- **`event_speed=8` halves a turn on `multi_t76`: 6.14 → 3.06 s, state identical in 3 of 3 rounds** (series `ab3`, below). Nothing runs; ask the user before starting games.
+- Next: the same on a second, later save; look at the game with event_speed on; split `a7149dd` for a review.
+- **Not verified**: loading a save written by `parallel_saves`; multiplayer; how `event_speed` looks; review by another agent; time until the
+  human can play. `quick_updates` and `event_speed` are arm64 only.
+
+## 21:57 to 22:15 Series ab3: each option alone (14 starts, none lost)
+
+`speed_series.sh ab3`, perf-v2, 5 turns (76 to 80), 3 alternating rounds, mains power, load 4.1 to 7.0. Report: `perf/ab3_report.txt`.
+
+| variant | runs 1226- | mean of the 3 runs | gain in each round, s a turn | state |
+|---|---|---|---|---|
+| off | 215922, 220440, 221003 | 6.09, 6.17, 6.15 = 6.14 s | | 7fa12311269d |
+| parallel_saves | 220046, 220606, 221128 | 6.10, 6.10, 6.13 = 6.11 s | -0.01, 0.06, 0.03: noise | the same |
+| quick_updates | 220211, 220732, 221253 | 6.00, 5.96, 5.95 = 5.97 s | 0.09, 0.21, 0.20 | the same |
+| event_speed=8 | 220335, 220857, 221417 | 3.06, 3.09, 3.03 = 3.06 s | 3.03, 3.08, 3.12 | the same |
+
+- Trial, 2 turns, one run each: all on 2.53 s (215721), all off 4.88 s (215816), both f8167c09997c.
+- All 14 runs clean with the notification workaround. Camera moves to fights and moment animations were off in all variants.
+- Limits: autoplay also moves the human's units, so animations count more than in a real match; one save; no network.
+
+## 21:43 to 21:53 Why every bench of multi_t76 died (4 starts)
+
+| start | run | build | result |
+|---|---|---|---|
+| 1 | 1226-214318 | baseline | 2 turns, then no answer. Sample: the logic thread (WinMain) is in one function for all 1522 samples |
+| 2 | 1226-214737 | baseline + `hangprobe` | the same hang, then the libmalloc crash, now also on the baseline |
+| 3 | 1226-215055 | baseline, notifications cleared completely | ok, state read, no crash on quitting |
+| 4 | 1226-215238 | perf-v2, all options on, cleared too | ok, no crash on quitting |
+
+- **Where** (measured): `Control:RegisterCallback` (exe `0xa82d10`), inserting into the control's table of callbacks (`0xa86fa0`). It searches
+  an empty slot for ever: capacity 4, count 0, yet all 4 slots hold foreign numbers. `malloc_size` of the block of values is 0, so it is not
+  allocated any more: the control was destroyed. While it searches, it swaps numbers into that memory.
+- **The five crash reports of ab2 are the same**: WinMain is in the same function with the same stack in all of them. The number just inserted,
+  the Lua reference `0x1525`, also stands in the registers of three of the five libmalloc crashes. libcrypto and strdup only came across the damage.
+- **Who** (Lua stack of start 2, read from memory): the game's own `NotificationPanel.lua`, no mod. `ClearNotifications` walks through a list with
+  `ipairs` while `ReleaseNotificationEntry` removes from it, so of two or more stacked notifications some stay. `OnNotificationRefreshRequested` then
+  destroys all controls, and the entry left over still points at a dead one. Cause by reading the code, then tested: starts 3 and 4 counted
+  6 entries left over and 1 destruction of the panel each, and did not hang.
+- The refresh came once, around the end of autoplay. Which call sends it was not looked up. The same function runs when the local player changes
+  (hotseat) or observer mode starts: whether real matches can hit it is unknown.
+- Our Lua override of the disaster screen, `shim.m`, `state.lua` and the options are cleared: all were active in the clean runs.
+- Unexplained: 1226-174856 (stuck at turn 75, before the first counted turn, no popups suppressed). `multi_t107` never showed this.
+- **The state was read at an undefined moment**: starts 3 and 4 gave 4c5ac537f008 (turn 78) and ad68c46b58d6 (turn 79). All 788 lines of
+  RandCalls.csv are equal, 4 lines of the state differ. So the states are **not shown to be identical**, but the difference is explained by
+  reading during the change of turn. `bench` now waits until the human player has turn 79; `ab_report.py` insists on it.
+- Times, one run each, different builds, all options together, no proof: baseline 5.66, 4.74 s; perf-v2 with everything on 2.77, 2.62 s.
+
+## 21:55 Settings of the game (searched offline)
+
+- **There is no setting to skip the natural disaster screen.** Searched: all keys of UserOptions.txt, AppOptions.txt, every option in `Options.lua`,
+  `NaturalDisasterPopup.lua` (asks no option; it only stays away in multiplayer, hotseat and without a local player), InGame.lua, and the
+  texts of the exe. The disaster intensity of a new game (`GAME_REALISM`) changes the game itself. So the override in `bench` stays.
+- Quick movement and quick combat exist and are on (`QuickMovement 1`, `QuickCombat 1`).
+- Now 0 in the test games: `LookAtPlayerTurnCombat` (was 2), `LookAtPlayerOffTurnCombat` (was 1), `PlayHistoricMomentAnimation` (was 1).
+  **Times before and after this are not comparable.**
+
+## 21:30 Series ab2: trial lost (started by the coordinator)
+
+`all` three times: 76: 2.65, 2.74, 2.70 s; 77: 2.51, 2.54, 2.52 s. `off` twice: 76: 5.66, 5.66 s; 77: 4.73, 4.75 s. **Not valid**: no state
+compared, all options together, every run lost. A sixth run was stopped by hand. `bench` archived nothing; logs of the last run are in
+`runs/ab2_last_c_home`. Since then `bench` keeps result, logs, reports, sample and screenshot of every failure.
+
+## Lessons
+
+- A libmalloc or libcrypto crash says nothing about the cause: look at what the **other** threads are doing, and whether it is the same in all reports.
+- Compare states only at a defined moment of the turn. Two equal games looked different because one was read half a second later.
+- A crash repeated by a retry costs starts and shows nothing new. Stop at the first one.
+
+## 20:51 One script for the whole series (offline)
+
+- It refuses to start (exit 2, nothing written) if a game or another civ.py runs, a result file exists, low power mode is on or the battery is below
+  50 %. Below 25 % or in low power mode it ends the series cleanly. Game c is always closed and its config compared with before.
+- The trial runs `all` (three options on) and `off`, so every hook is seen on and off before the series. Different end states in the trial do
+  not stop it: they are a result. The report checks the switches of every single run again.
+- `test_speed_series.py`: 6 tests with the real ab.sh and ab_report.py and a fake civ.py passed. test_ab.py 6, test_ab_report.py 4 passed.
+- Names and log lines checked against 0a54f43; startup_proxy and rollover_proxy have not changed since. On: `saves: compressed by several threads`,
+  `next player: asked for as soon as`, `animations that hold up a turn: 8 times faster`. Off: `saves: compressed by one thread`,
+  `next player: asked for a frame later`; event_speed=1 logs nothing.
+- Power at 20:51: battery 84 %, powermode 0 (not low), no thermal warning, load 4.2 without any game.
+- **PID 55574 has used a whole core since 16:35**: an orphaned `dis.sh exe 1008cd3fc`, not started by this session, so left alone. Probable cause
+  (read, not reproduced): in `pos()` a failed `m.find` gives -1, and the search starts again at 0 for ever. End it before measuring.
+- Step "where does the time go" on a sound save: no archived log fits. The only `multi_t76` bench (1226-174856) was stuck with 0 turns.
+- Limits of the coming results: single player autoplay, times from turn start to turn start, no human control time, no network sync check,
+  one save only.
 
 ## 18:41 Next experiments
 
