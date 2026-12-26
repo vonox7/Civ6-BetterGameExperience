@@ -2,7 +2,12 @@
 
 ## Now (2026-12-26, 22:40)
 
-- **`event_speed=8` halves a turn on `multi_t76`: 6.14 → 3.06 s, state identical in 3 of 3 rounds** (series `ab3`, below). Nothing runs; ask the user before starting games.
+- **Correction, 23:25: the corrected `event_speed` gains nothing on `multi_t76`.** The version measured in `ab3` tested for World Builder, not for a
+  human's turn (entry `+0x1b0`), so it also sped up player 0's own moves, and it clashed with `wmd_accel`. Corrected: `0c3667e`, branch `event-speed`.
+  Series `es-fixed1`, build `event-speed-0c3667e`, 5 turns, alternating: off 6.10, 6.09 s; 8 times 6.15, 6.09 s; all four end in 7fa12311269d. The log
+  confirms the hook. The user watched: only the natural disaster ran faster. Why is open: the turn-active flag may stay on while others move,
+  or all waits here are for player 0's units. That build has no `quick_updates`, `parallel_saves` or job queue.
+- Old version (perf-v2) only: **`event_speed=8` halves a turn on `multi_t76`: 6.14 → 3.06 s, state identical in 3 of 3 rounds** (series `ab3`, below). Nothing runs; ask the user before starting games.
 - Next: the same on a second, later save; look at the game with event_speed on; split `a7149dd` for a review.
 - **Not verified**: loading a save written by `parallel_saves`; multiplayer; how `event_speed` looks; review by another agent; time until the
   human can play. `quick_updates` and `event_speed` are arm64 only.
