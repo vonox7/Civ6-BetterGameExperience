@@ -6,9 +6,13 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 No game, series or agent is running. **Ask the user before starting Civ 6.** They want few repeats, and one topic at a time to save tokens.
 
-1. **Speed: first proven gain, `event_speed=8`: 6.14 → 3.06 s a turn (2.0 times), same final state in 3 of 3 rounds.** `quick_updates` alone 0.17 s (3 %, small but
+1. **Speed: no proven gain. The corrected `event_speed=8` gains nothing on `multi_t76`: 6.10 → 6.12 s (2 rounds, same final state, series `es-fixed1`).**
+   The user watched and saw only the natural disaster run faster. The earlier 6.14 → 3.06 s belongs to the old version in `perf-v2`. Its
+   test for "a human's turn" was the test for World Builder, so it also sped up the own moves of the player on autoplay, and it clashed with `wmd_accel`.
+   Corrected and reviewed: `0c3667e`, branch `event-speed` (local), worktree `.worktrees/pr-event-speed`. **No pull request.** `quick_updates` alone 0.17 s (3 %, small but
    the same sign in all rounds), `parallel_saves` alone 0.03 s: noise. One save (`multi_t76`), autoplay, single player. Series `ab3`, [journal/perf.md](journal/perf.md).
-   Next: a second, later save; how it looks to a player (nobody has watched it); then split `a7149dd` and have it reviewed. For more than 2 times the computing has to go down.
+   Next, one logged run: for each held frame the turn-active flag and the owner of the unit. Either (a) the flag stays on while others move, then
+   the condition is wrong, or (b) here only the own units are waited for, then real players gain nothing on such a save. Both are guesses. For more than 2 times the computing has to go down.
 2. **Congress bug (user: players see different world congresses) and other leads from streams**: [journal/streams.md](journal/streams.md). First pass only; watch the clips next.
 3. **Notification panel crash**, see "Crash" 4. Fix for players written and tested offline (`77612a3`, branch `notification-panel-fix`, local only). **Not tried in the game.**
 4. The terrain PR stays on hold: with the BGE reset 6 of 6 rejoins desynced at turn 6. BBG #690 has the published results of both rejoin series.
@@ -45,7 +49,17 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
 | `parallel_saves` | `94128b5` | BGE | no gain on `multi_t76` (0.03 s): try a late save or drop it, loading such a save, review |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | 0.17 s of 6.1 s on one save; a second save, a run of the split build, review |
-| `event_speed` | `a7149dd` (WIP, to be split) | BGE | 2.0 times on one save; a second save, multiplayer, how it looks, review |
+| `event_speed` (off by default, Apple silicon) | `0c3667e`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | **a gain at all** (none on `multi_t76`), then the game tests below |
+
+### event_speed, before the pull request
+
+Review of 2026-12-26: no sign of a desync and the turn timer uses the system clock, both by reading only. In the game:
+
+1. Find out why `multi_t76` gains nothing (see `Now` 1), then a later save, `event_speed=8` against 1, alternating: time and final state.
+2. A turn played by hand: own moves and fights at normal speed, those of others faster after ending the turn. Watch camera, sound, interface.
+3. A nuclear strike by bomber and by missile with `wmd_accel` on: normal speed afterwards.
+4. Two players, simultaneous turns, the option on one machine only, fights and a turn timer: no desync, the timer ends on time.
+5. Back to the menu, load another game, quit.
 
 ## Open work
 
