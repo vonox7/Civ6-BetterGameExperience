@@ -1205,6 +1205,37 @@ piste 1.
   `sync_notes`), table `14104ead0` ; en DX11 .74 : `1407f5ac2`, `140dbc070`, `1407f53d0`,
   `14103f590`.
 
+## Faster animations between the player's turns (`event_speed`, macOS)
+
+[src/macos_event_speed.rs](src/macos_event_speed.rs), Apple silicon only.
+
+**The problem.** A unit that moves or fights in sight holds its event until its animation ends. Until
+all events are played, Game Core does not get the next player.
+
+**The setting.** `event_speed=N` (1 to 8) in `rollover_proxy.cfg` only (not in the options tab), read
+when the game starts. The default is 1: nothing is hooked. With a higher value, time runs N times faster
+in the frames that only wait for such an animation, after the local player's turn has ended: Game Core idle,
+an event held, the local player's turn not active in Game Core's own state. Your own moves and fights during your
+turn keep their speed; the queued moves that your units make after the end of the turn run faster too. What Game Core
+computes stays the same.
+
+- In those frames everything that follows the frame's time runs faster, not only the animation: also sound, map
+  overlays and the gamepad cursor, probably the camera and the interface.
+- If a unit has movement left after its queued move, the game gives the turn back: it is active again, and these moves
+  keep their speed, as after un-readying the turn in multiplayer.
+- During a strike sped up by `wmd_accel`, nothing is added.
+- `actif=off` installs nothing. Neither does an x86_64 game (Rosetta included) or an unknown version of the
+  exe; the log then says `event speed: not installed…`. Otherwise: `animations that hold up a turn: N times faster`.
+- **Measured** on 2026-12-26, Apple silicon, single player, tank era, turns 136 to 141: from the end of the player's turn until the
+  next one 5.62 → 4.06 s with `event_speed=8` (one run each), same final state. During automatic play the option does nothing.
+  This was the version before this one, which asked the interface's copy of the turn instead of Game Core's own state.
+  No gain of the change is measured: in those runs both always agreed while an event was held.
+- An earlier version, the same day: one save (`multi_t76`,
+  turns 76 to 80), single player with automatic play, `event_speed=8`: 6.14 → 3.06 s a turn (mean of 3 runs
+  each), same final state in 3 of 3 rounds. That version tested the wrong condition and also sped up the
+  local player's own moves, which automatic play makes too.
+- **Not tried**: this version in the game, multiplayer, a second late game, how it looks.
+
 ## Compiler, tester, installer
 
 ```bash
