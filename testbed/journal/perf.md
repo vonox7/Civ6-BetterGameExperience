@@ -15,7 +15,7 @@
 | the same + event_speed=8 (1226-175043) | 0 | none | | | 1 (load failed, "c: in game"; also seen without BGE changes) |
 
   Load was not equal (8.8 against 6.5, and game e ran beside `off`), so part of the 0.85 s may come from that.
-- **Next step**: multi_t107 needs mods that are missing here, so use multi_t76 (same number of mod IDs as our own saves, the
+- **Next step** (runs in the queue since 18:03, see BACKLOG.md; results in perf/ab2.txt): multi_t107 needs mods that are missing here, so use multi_t76 (same number of mod IDs as our own saves, the
   list itself not compared) or the Online speed AI saves of `grow`. `perf-v1` was built from 77fd16f, before the split: build again, then
   `testbed/tools/build.sh perf-v2` and
   `testbed/tools/ab.sh "<testbed folder>/perf/ab2.txt" multi_t76 5 3 "off:perf-v2:parallel_saves=off,quick_updates=off" "saves:perf-v2:quick_updates=off" "quick:perf-v2:parallel_saves=off" "speed8:perf-v2:parallel_saves=off,quick_updates=off,event_speed=8"`
@@ -25,6 +25,9 @@
   `quick_updates` and `event_speed` are arm64 only.
 - After that: the last handshake frames, then computing (flat profile; autosave, TBB waits and 111 ms a turn of unbuffered log
   writes stand out).
+
+**All times below are from `multi_t107`, a save without its mods that is not used any more, with the timeline screen open. Good for the rough shares
+of a turn only; measure again on a sound save.**
 
 ## Time of a turn (measured, multi_t107, 17 players, 83 cities, 433 units)
 

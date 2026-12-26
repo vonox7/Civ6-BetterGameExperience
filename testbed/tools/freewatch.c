@@ -2,7 +2,7 @@
  *
  *   clang -dynamiclib -O2 -fno-omit-frame-pointer -arch arm64 -o /tmp/freewatch.dylib testbed/tools/freewatch.c -lc++
  *   codesign -f -s - /tmp/freewatch.dylib
- *   CIV_NOTE=watchpoint CIV_INSERT=/tmp/freewatch.dylib CIV_BENCH=d python3 testbed/civ.py bench multi_t107 5
+ *   CIV_NOTE=watchpoint CIV_INSERT=/tmp/freewatch.dylib CIV_BENCH=d python3 testbed/civ.py bench <save> 5
  *
  * Read the lines "TR" of the run's stdout.log. Freed blocks are filled with a pattern and kept back; a thread looks for
  * changes ("USED AFTER FREE", with the stack of the free), then sets a hardware watchpoint on the address: "TR HIT" is

@@ -2,6 +2,36 @@
 
 How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stand: [BACKLOG.md](BACKLOG.md).
 
+## Goals and how far we are
+
+As of 2026-12-26, 18:15. **Reached** is a rough estimate of the orchestrator, not a measurement; it only counts what runs have proven. "Reachable" is a
+judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
+
+| goal | reachable? | reached | what we know |
+|---|---|---|---|
+| **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
+| 1a. No desync after resuming a saved match | yes | ~70 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested |
+| 1b. No desync when a player rejoins a running match | yes, best with a change in BBG | ~20 % | the risk is understood, the test is being run, no cure written |
+| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~5 % | never played; the longest test match had 12 turns |
+| 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
+| 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
+| 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save (8 of 8 runs clean without its cause). The only crash known from real matches is probably fixed in BGE, not proven |
+| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open**; 2 times is likely | **~0 %** | no gain proven yet |
+| 2a. Know where the time goes | yes | ~40 % | single player: more than half is waiting, on one save. Multiplayer with many humans: the sync check, not measured by us |
+| 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~10 % | `quick_updates`, `event_speed` built, not proven; hiding them completely not tried |
+| 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on this Mac it never ran before `8704156` |
+| 2d. Less computing, same results | partly | ~5 % | `parallel_saves` built, not proven; the rest is spread over many places |
+| 2e. The human plays while AIs and city-states still take their turns | unknown | 0 % | nothing in BGE or the game's settings does it; to be explored |
+| 2f. AIs think less often, results differ: only if all players have BGE, and as an option | probably | 0 % | allowed by the user, not started |
+| **3. A testbed that runs without anybody** | yes | **~70 %** | |
+| 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
+| 3b. Failures found within seconds, with a reason | yes | ~50 % | unfinished in `wip/` |
+| 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
+| 3d. Own saves up to the late game | yes | ~20 % | turn 49 of 250 |
+| **4. Every improvement as a pull request of its own** | yes | **0 of 6** | one is ready but for a test |
+
+## Running games
+
 All games run at Online speed. Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
 (performance). Nothing needs a click. The windows can be watched meanwhile.
 
@@ -43,7 +73,7 @@ python3 testbed/civ.py stop
 | `ai_t2`, `_t25`, `_t49` | first trial of `grow`, victories possible | 25, all installed |
 | `sync_t3`, `sync_t9` | a and b alone, turn 3 for barbarian camps | 25, all installed |
 | `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
-| `multi_t107` | real match, **do not use**: crashes at turn 109 without its AI mod | 40, 13 not installed |
+| `multi_t107` (moved to `never_use/`) | real match, **never use again**, for nothing: 13 mods missing, crashes at turn 109, its AI plays wrongly | 40, 13 not installed |
 
 ## Which BGE runs
 
@@ -62,7 +92,7 @@ Run from `testbed/`. Run folders are those of `runs/`, addresses those of the ar
 | question | call |
 |---|---|
 | Is one build or setting faster than another? | `tools/ab.sh <result file> <save> <turns> <n> <name>:<folder in builds>:<cfg line>,<cfg line> ...`: alternating runs in game c. Overwrites the cfg of game c |
-| How often does a run fail? | `tools/repeat.sh <label> <n> [dylib folder]`: `bench` in game d, n times, and what ran beside it |
+| How often does a run fail? | `tools/repeat.sh <label> <n> <save> [dylib folder]`: `bench` in game d, n times, and what ran beside it |
 | Where does the time of a turn go? | `CIV_PROFILE=1 python3 civ.py bench <save> 3`, then `turnprofile.py <run> threads`, `tree`, `flat`, `callers`. Slows turns by half: only the shares count |
 | What does Game Core wait for between players? | a build with `tools/diag/macos_diag_perf.rs`, then `tools/waits.py <stdout.log>` and `tools/stuck.py <stdout.log>` |
 | Who writes to freed memory? | `tools/freewatch.c`, injected with `CIV_INSERT=<dylib>`: how to build it is at its top. **Its first version hung the game itself** (its watchpoint fired for ever, journal/crash.md): suspect the tool before the game |
@@ -73,7 +103,6 @@ Run from `testbed/`. Run folders are those of `runs/`, addresses those of the ar
 | Is a save complete? | `python3 tools/save_check.py <file>...`: decompresses it, prints a checksum of its content |
 | A quick build for arm64 | `tools/build.sh <name>`, into `builds/<name>`. For pull requests and the baseline: `macos_dylibs.sh` |
 | Which mods and speed has a save? | `python3 saves.py [save]...` |
-| Does the crash of `multi_t107` go away with room for its mod's types? | `tools/optypes.c`, injected with `CIV_INSERT` |
 | Does anything need a look? | `python3 watch.py 0` |
 
 ## Known traps

@@ -1,4 +1,5 @@
-/* TESTBED ONLY, never part of BGE. Lets the game run saves made with Real Strategy, such as multi_t107, without that mod.
+/* DONE, kept as proof only: it showed the cause of the crash of multi_t107. That save is not used any more.
+ * TESTBED ONLY, never part of BGE. Lets the game run saves made with Real Strategy, such as multi_t107, without that mod.
  *
  *   clang -dynamiclib -O2 -arch arm64 -o /tmp/optypes.dylib testbed/tools/optypes.c && codesign -f -s - /tmp/optypes.dylib
  *   CIV_NOTE=optypes CIV_INSERT=/tmp/optypes.dylib CIV_BENCH=d python3 testbed/civ.py bench multi_t107 5

@@ -29,7 +29,7 @@ run holds the others up or an agent is silent; after 15 minutes anyway. **At eve
 1. Act on each `!` line. Read the new journal entries and compare them with RUNS.md, the logs and the diff. Unblock agents.
 2. Share: what only one branch has (`git log --oneline --grep '^Harness:' testbed..testbed-<topic>`) and what makes runs stabler, faster or
    easier to debug. The harness agent merges it into `testbed`; proven, reviewed fixes go into the baseline build. Tell the others.
-3. Copy the journals to `testbed`, move their `Lessons` to LEARNINGS.md, bring BACKLOG.md up to date. Look for private data, push.
+3. Copy the journals to `testbed`, move their `Lessons` to LEARNINGS.md, bring BACKLOG.md and the goals table in README.md up to date. Look for private data, push.
 4. Every second time, improve the loop: what did runs wait for, what was found late or by the user that a check could have found, which run
    gave no answer? Cheapest fix with the most effect, measured, noted in `journal/harness.md`.
 5. Start the watch again.
