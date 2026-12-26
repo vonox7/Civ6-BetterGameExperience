@@ -13,10 +13,8 @@ Read the individual results in `queue/*.log` and RUNS.md. A zero exit can includ
    All six passed five turns after everyone reloaded. All three same-turn controls without the reset passed.
 2. The shifted rejoin tests finished. No game running. With the user's approval, the tests section of BBG #690
    now includes both rejoin series. The user asked to conserve tokens and limit parallel work. Keep one topic active at a time.
-3. Outstanding queue steps can be resumed with `bash "$HOME/Library/Application Support/BetterGameExperience/testbed/queue/run3.sh" E F`.
-   E compares three speed options on `multi_t76` alone. Check `perf/ab2.txt` and game c's config before and after.
-   F grows the AI match from turn 49. Skip finished steps. Before E, have harness integrate the tested A/B cleanup
-   from `testbed-perf` (`435f66a`) and check the report tool on that branch.
+3. **Speed series `ab3` started on 2026-12-26, 21:57** from `.worktrees/perf` (`testbed/tools/speed_series.sh ab3`, 14 starts). Results: `perf/ab3_report.txt`
+   in the data folder. It replaces step E of `queue/run3.sh`. Step F (`run3.sh F`) grows the AI match from turn 49, still to do.
 
 - **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
 - **Desync after a resume**: reproduced (5 of 5), cured by the BGE fix (0 of 4) and by BBG #690 (0 of 3).
@@ -101,6 +99,16 @@ Speed the same way: a result counts once it holds on at least two different late
 1. (Closed: the crash at turn 109.)
 2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports): BGE #44, see above. Probable, not proven.
 3. New crashes on the saves of `grow`.
+4. **Notification panel of the game: hang or crash, very likely cause found (2026-12-26), no product fix yet.** `ClearNotifications()` in the game's
+   `NotificationPanel.lua` calls `ReleaseNotificationEntry` while it walks the same list with `ipairs`, so stacked notifications keep an entry. The panel
+   then destroys its controls, and the next callback on a dead one loops for ever or writes into freed memory
+   ("memory corruption of free block", noticed anywhere, often in libcrypto).
+   - Seen: `multi_t76` at the end of autoplay, 7 of 7 runs that finished their turns, also with `builds/baseline`. So not from BGE's speed options.
+   - In the testbed only: `bench` clears until nothing is left (`CLEAR_NOTIFICATIONS` in `civ.py`, commit `18eff00` on `testbed-perf`). 2 of 2 clean, no proof yet.
+   - Potential fix for players: walk over a copy of `m_IDs`, or from the end. In the game through BGE, as a pull request of its own. First find
+     out how to deliver it (a mod or BBG may replace the same file) and make a small test that fails without it.
+   - Open: can a real match hit it? Look for callers of `ClearNotifications` and `NotificationRefreshRequested`; hotseat and observer mode
+     use the same code. Compare the crash reports from real matches. Details: [journal/perf.md](journal/perf.md) on `testbed-perf`.
 
 **Speed**, in this order
 1. Judge the A/B of the single options (queue), then hide moves and fights of others completely, with an option to show them.
