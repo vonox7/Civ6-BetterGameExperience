@@ -54,7 +54,7 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 
 | improvement | commit | repository | state |
 |---|---|---|---|
-| Terrain random numbers start afresh with every game (macOS) | `7654f5c` | BGE | on hold: rejoining may desync |
+| Terrain random numbers start afresh with every game (macOS) | `7654f5c` | BGE | reviewed, prepared as `macos-terrain-rng` (`c0d8e19`, on `origin/main`); one rejoin test decides |
 | Relays when no memory is near: three sync patches get installed (macOS) | `8704156` | BGE | needs long matches and a review |
 | Crash at turn 109, military AI writes past its array | none yet | BGE | cause known |
 | `parallel_saves` | `94128b5` | BGE | no gain proven; loading such a save not tested |
@@ -65,10 +65,11 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 
 Keep this section current at every review. The journals are newer in the details.
 
-- **Desync fix** `7654f5c` (`testbed-sync`): cures the resume with one game restarted (0 desyncs of 4, without it 5 of 5). **On hold, not
-  for the baseline or a release**: by reasoning, not run, it can split players when one leaves and rejoins without a restart, or
-  when only one Mac has it. The sync agent tests that, then works on a cure that does not depend on each player's history. The
-  reviewer checks the same; branch `macos-terrain-rng`, worktree `../civ-6-bge-pr-desync`.
+- **Desync fix**: cures the resume with one game restarted (0 desyncs of 4, without it 5 of 5). Review: code correct, better than none
+  even alone. Its two limits are real by reading, not run: a Mac player who rejoins without a restart, and Macs with mixed BGE versions.
+  The sync agent runs the rejoin test with `builds/pr-terrain-rng`; then update the text `builds/pr-terrain-rng.md` and open the pull
+  request on `fork`. `fork/main` is 35 commits behind `origin/main`: against it the pull request would show those too.
+  After that the cure that does not depend on each player's history, for Windows as well.
 - **Relays** `8704156` (`testbed-sync`): three sync patches that never got installed on this Mac now are. 2 short runs ok; needs long matches.
 - **Crash at turn 109**: the code that writes past its array is known (journal/crash.md), no fix yet. It also costs speed runs.
 - **Speed**: `parallel_saves`, `quick_updates`, `event_speed` built, no gain proven. The A/B runs were going on.
