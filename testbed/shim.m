@@ -4,8 +4,8 @@
  * moves them by CIV_TUNER_OFFSET. So is the UDP port of network games, 62056: joining a game hosted on
  * the same Mac fails at once without this.
  *
- * CIV_WINDOW=left|right puts the window in the top left or bottom right corner, once: both games
- * open centered, one hiding the other.
+ * CIV_WINDOW=left|right|middle puts the window in the top left or bottom right corner, or between, once: the
+ * games open centered, one hiding the other.
  *
  * The game closes FireTuner for good once it hosts or joins a network game. The test games only play
  * each other, on this Mac: that handler is turned off. TESTBED ONLY, never in a BGE release: it keeps
@@ -90,9 +90,10 @@ static void place_window(int tries) {
     for (NSWindow *w in NSApp.windows) {
         if (!w.visible || !(w.styleMask & NSWindowStyleMaskTitled) || w.frame.size.width < 800) continue;
         NSRect screen = w.screen.visibleFrame, frame = w.frame;
-        BOOL right = strcmp(getenv("CIV_WINDOW"), "right") == 0;
-        [w setFrameOrigin:NSMakePoint(right ? NSMaxX(screen) - frame.size.width : NSMinX(screen),
-                                      right ? NSMinY(screen) : NSMaxY(screen) - frame.size.height)];
+        const char *where = getenv("CIV_WINDOW");
+        CGFloat at = strcmp(where, "left") == 0 ? 0 : strcmp(where, "right") == 0 ? 1 : 0.5;
+        [w setFrameOrigin:NSMakePoint(NSMinX(screen) + at * (NSWidth(screen) - frame.size.width),
+                                      NSMinY(screen) + (1 - at) * (NSHeight(screen) - frame.size.height))];
         return;
     }
     if (tries > 0)

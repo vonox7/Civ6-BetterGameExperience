@@ -4,13 +4,20 @@
     python3 civ.py start            both games, windowed, up to the main menu
     python3 civ.py lobby            a hosts a LAN game, b joins it
     python3 civ.py launch           both ready up; waits until both are on the map
+    python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
+    python3 civ.py bench <save> 5 [dylib dir]   a third game, c: times 5 AI turns from saves/<save>.Civ6Save
+    python3 civ.py load <save> [c]  loads a save in a game at the main menu
     python3 civ.py status           processes, Lua state, turn, new crash reports
     python3 civ.py lua a InGame 'print(Game.GetCurrentGameTurn())'
-    python3 civ.py shot [a|b]       screenshots of the windows
-    python3 civ.py stop
+    python3 civ.py shot [a|b|c]     screenshots of the windows
+    python3 civ.py stop [a|b|c]     all of them without a name
+
+Runs are kept in ~/Library/Application Support/BetterGameExperience/testbed/runs, with the logs of the games.
 
 The player's own saves, options and logs are only read, once, by `setup`. See README.md.
 """
+import fcntl
+import hashlib
 import json
 import os
 import re
@@ -32,7 +39,7 @@ EXE = SUPPORT / "Steam/steamapps/common" / CIV / "Civ6.app/Contents/MacOS/Civ6_E
 BGE = SUPPORT / "BetterGameExperience"
 BED = BGE / "testbed"
 REPORTS = HOME / "Library/Logs/DiagnosticReports"
-PLAYERS = {"a": 0, "b": 10}  # name -> offset of its tuner port
+PLAYERS = {"a": 0, "b": 10, "c": 20}  # name -> offset of its ports; a and b play each other, c is for bench
 WINDOW = (1024, 768)
 GAME_NAME = "bge-testbed"
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
@@ -105,7 +112,7 @@ class Player:
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_TUNER_OFFSET=str(self.offset),
-                   CIV_WINDOW="right" if self.offset else "left",
+                   CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
                    DYLD_INSERT_LIBRARIES=f"{self.bge / 'dylib/libBGE_Chargeur.dylib'}:{BED / 'shim.dylib'}")
         with open(self.home / "stdout.log", "wb") as out:
             # Own session: the game survives the shell or app that started it.
@@ -146,6 +153,10 @@ class Player:
             return out[-1] if out else None
         except (OSError, TunerError):
             return None
+
+    def turn(self):
+        turn = self.ask("InGame", "Game.GetCurrentGameTurn()")
+        return int(turn) if turn and turn.lstrip("-").isdigit() else None
 
     def ready(self):
         """At the main menu with the online services logged on: hosting before that hangs."""
@@ -188,8 +199,9 @@ def need(value, what):
     return value
 
 
-ALL = [Player(n) for n in PLAYERS]
-A, B = ALL
+EVERY = [Player(n) for n in PLAYERS]
+A, B, C = EVERY
+ALL = [A, B]
 
 
 # The game writes its window mode to the player's own preferences: kept at start, put back at stop.
@@ -204,7 +216,7 @@ def keep_preference():
 
 
 def restore_preference():
-    if KEPT_PREFERENCE.exists() and not any(p.pid() for p in ALL):
+    if KEPT_PREFERENCE.exists() and not any(p.pid() for p in EVERY):
         value = KEPT_PREFERENCE.read_text()
         if value in ("0", "1"):
             subprocess.run(["defaults", "write", *PREFERENCE, "-bool", "YES" if value == "1" else "NO"], check=True)
@@ -292,10 +304,158 @@ def launch():
     need(wait(on_the_map, 150, 1), "both on the map")
 
 
+def marked(lines):
+    """Only what our own scripts print: a mod's prints go to the same connection."""
+    return [line[1:] for text in lines for line in text.split("\n") if line.startswith("@")]
+
+
+def both(f):
+    with ThreadPoolExecutor() as pool:
+        return list(pool.map(f, ALL))
+
+
+def quiet():
+    """Waits until no other measured run is on, and keeps others out until this process ends."""
+    global LOCK
+    LOCK = open(BED / "measuring.lock", "w")
+    fcntl.flock(LOCK, fcntl.LOCK_EX)
+
+
+def new_run(kind):
+    run = BED / "runs" / f"{time.strftime('%m%d-%H%M%S')}-{kind}"
+    run.mkdir(parents=True)
+    return run
+
+
+def reports_since(began):
+    return [r for r in REPORTS.glob("Civ6_Exe*.ips") if r.stat().st_mtime > began]
+
+
+def archive(run, players, began):
+    """Everything needed to look into a run after the games are gone."""
+    for p in players:
+        shutil.copytree(p.logs, run / p.name / "Logs", dirs_exist_ok=True)
+        for f in (p.bge / "RolloverProxy.log", p.home / "stdout.log"):
+            if f.exists():
+                shutil.copy(f, run / p.name / f.name)
+    for r in reports_since(began):
+        shutil.copy(r, run)
+    print("run:", run)
+
+
+def play(turns=10, seed=1):
+    """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
+    quiet()
+    began, run = time.time(), new_run("play")
+    bot, state = ((HERE / f).read_text() for f in ("bot.lua", "state.lua"))
+    result = "ok"
+    try:
+        with open(run / "turns.csv", "w") as csv:
+            csv.write("turn,rollover_s\n")
+            both(lambda p: p.lua("InGame", f"TB_seed = {int(seed)}"))
+            for _ in range(int(turns)):
+                turn = need_turn()
+                a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
+                if a != b:  # Once more: one game may still have been handling the start of the turn.
+                    time.sleep(3)
+                    a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
+                if a != b:
+                    (run / "a.state").write_text("\n".join(a))
+                    (run / "b.state").write_text("\n".join(b))
+                    different = sorted(set(a) ^ set(b))
+                    print("\n".join(different[:20]))
+                    result = f"DESYNC at turn {turn}, {len(different)} lines differ"
+                    break
+                orders = both(lambda p: marked(p.lua("InGame", bot, 30)))
+                time.sleep(1)  # Orders travel and are carried out before the turn ends.
+                t0 = time.monotonic()
+                both(lambda p: p.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"))
+                if not wait(lambda: all((p.turn() or 0) > turn for p in ALL), 90, 0.1):
+                    result = f"STUCK at turn {turn}"
+                    break
+                took = time.monotonic() - t0
+                csv.write(f"{turn},{took:.2f}\n")
+                csv.flush()
+                print(f"turn {turn} -> {took:.1f} s", *(" | ".join(o) for o in orders), sep="\n  ", flush=True)
+    except (OSError, TunerError) as e:
+        result = f"LOST a game: {e!r}"
+        time.sleep(5)  # The crash report is written after the process ends.
+    if reports_since(began):
+        result = f"CRASH, {result}"
+    (run / "result").write_text(result + "\n")
+    print("result:", result)
+    archive(run, ALL, began)
+
+
+def need_turn():
+    turns = wait(lambda: (lambda t: t if t[0] and t[0] == t[1] else None)([p.turn() for p in ALL]), 60)
+    if not turns:
+        raise TunerError("the games do not agree on the turn")
+    return turns[0]
+
+
+def load(save, player="c"):
+    """Loads `saves/<save>.Civ6Save` of the testbed folder as a single player game, on a freshly started game."""
+    p = Player(player)
+    folder = p.support / CIV / CIV / "Saves/Single"
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(BED / "saves" / f"{save}.Civ6Save", folder / "testbed.Civ6Save")
+    p.lua("MainMenu", """
+        local g = {Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.SINGLE_PLAYER, IsAutosave = false,
+                   IsQuicksave = false, Directory = SaveDirectories.DEFAULT}
+        Network.LoadGame(g, ServerType.SERVER_TYPE_NONE)""")
+    need(wait(p.turn, 60, 1), f"{player}: in game")
+    p.lua("LoadScreen", "OnActivateButtonClicked()")
+
+
+def bench(save, turns=5, dylibs=BGE / "dylib"):
+    """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
+    quiet()
+    began, run = time.time(), new_run(f"bench-{save}")
+    C.stop()
+    build_shim(), steam(), keep_preference()
+    C.start(dylibs)
+    need(wait(C.ready, 60), "c: main menu, logged on")
+    load(save, "c")
+    time.sleep(3)
+    times, result = [], "ok"
+    try:
+        turn = first = C.turn()
+        C.lua("InGame", f"""
+            local me = Game.GetLocalPlayer()
+            AutoplayManager.SetTurns({int(turns) + 1}) AutoplayManager.SetReturnAsPlayer(me)
+            AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
+        # The first change of turn also holds the switch to autoplay: not counted.
+        t0 = None
+        while turn < first + int(turns) + 1:
+            now = wait(lambda: (lambda t: t if t and t > turn else None)(C.turn()), 120, 0.05)
+            if not now:
+                result = f"STUCK at turn {turn}" if C.pid() else f"LOST the game at turn {turn}"
+                break
+            t = time.monotonic()
+            if t0:
+                times.append(t - t0)
+                print(f"turn {turn}: {t - t0:.2f} s", flush=True)
+            t0, turn = t, now
+    except (OSError, TunerError) as e:
+        result = f"LOST the game: {e!r}"
+    if result == "ok":  # Two builds that play the same turns must end in the same state.
+        wait(lambda: C.ask("InGame", "AutoplayManager.IsActive()") == "false", 20)
+        lines = marked(C.lua("InGame", (HERE / "state.lua").read_text(), 30))
+        (run / "c.state").write_text("\n".join(lines) + "\n")
+        print("state:", hashlib.sha256("\n".join(lines).encode()).hexdigest()[:12])
+    if reports_since(began):
+        result = f"CRASH, {result}"
+    (run / "turns.csv").write_text("\n".join(["rollover_s"] + [f"{t:.2f}" for t in times]) + "\n")
+    (run / "result").write_text(result + "\n")
+    print(f"result: {result}, {len(times)} turns, mean {sum(times) / max(len(times), 1):.2f} s, total {sum(times):.1f} s")
+    archive(run, [C], began)
+
+
 def status():
-    for p in ALL:
+    for p in EVERY:
         print(f"{p.name}: {p.status()}")
-    first = min((p.pidfile.stat().st_mtime for p in ALL if p.pidfile.exists()), default=time.time())
+    first = min((p.pidfile.stat().st_mtime for p in EVERY if p.pidfile.exists()), default=time.time())
     for r in REPORTS.glob("Civ6_Exe*.ips"):
         if r.stat().st_mtime > first:
             print("crash report:", r)
@@ -307,14 +467,14 @@ def main(argv):
         player, state, code = args
         print("\n".join(Player(player).lua(state, code, timeout=30)))
     elif command == "shot":
-        for name in args or PLAYERS:
+        for name in args or [p.name for p in EVERY if p.pid()]:
             print(Player(name).shot())
     elif command == "stop":
         with ThreadPoolExecutor() as pool:
-            list(pool.map(Player.stop, ALL))
+            list(pool.map(Player.stop, [Player(n) for n in args] or EVERY))
         restore_preference()
         status()
-    elif command in ("start", "lobby", "launch", "status"):
+    elif command in ("start", "lobby", "launch", "play", "load", "bench", "status"):
         began = time.monotonic()
         globals()[command](*args)
         if command != "status":

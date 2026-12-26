@@ -1,0 +1,37 @@
+# Backlog
+
+Goals: no desync, stuck turn or crash in multiplayer; turn rollover 10 times faster, above all late in the
+game, with and without AI players. Fixes may go into BGE, BBG, or the game through BGE. Pull requests go to the
+`fork` remote first.
+
+## Sync
+
+1. **Desync from `TerrainBuilder`'s random numbers** (seen in real matches at turns 60 to 65). BBG places barbarian camps with
+   `TerrainBuilder.GetRandomNumber`, whose seed is only set when a map is generated. On macOS GameCore is never
+   unloaded, so a player who restarted Civ and one who did not draw different numbers. On Windows
+   `startup_proxy/src/chargeur.rs` (`fresh_gamecore`) avoids it. To do: reproduce here (load a multiplayer save
+   with one game restarted and the other not), then fix in BGE.
+2. Stuck turn at turn 59 of a real match: logs in `~/Library/Application Support/BetterGameExperience/stuck-turn-59`.
+3. Long matches (50+ turns) with `play`, several seeds; then with reloads, a player leaving and coming back.
+
+## Crashes
+
+1. **SIGSEGV on the GameCore thread, turn 109**: `single_t50` played, then `multi_t107` loaded in the same process,
+   then autoplay. Not seen when `multi_t107` is the first game of the process. A call through a wrong vtable at
+   `GameCore_XP2+0x3dba6c`. Everything is in `testbed/runs/crash-160927-turn109`.
+2. Pure virtual call on a TBB thread (`Civ6_Exe_Child-2026-12-26-112532.ips`), from a real game.
+
+## Performance
+
+Baseline, BGE 0.17.0, M4 Pro, `bench multi_t107 5` (17 players, 83 cities, 433 units): 5.6 s a turn.
+
+1. Profile whole turns. First look: GameCore works 70 % of the time and waits for the exe 30 %; the workers of
+   TBB spend about 20 % of theirs in `swtch_pri`, giving up the CPU.
+2. A later save (turn 200+): none exists yet, make one with autoplay from `multi_t107`.
+3. Times with network players: the rollover `play` reports.
+
+## Harness
+
+1. The bot leaves governors, policies, religion, trade, envoys and diplomacy alone.
+2. Resume a multiplayer save from the lobby; restart one of the two players and rejoin.
+3. x86_64 (Rosetta) is not covered by the FireTuner patches.

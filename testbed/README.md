@@ -1,0 +1,46 @@
+# Testbed: Civilization VI played by scripts, on one Mac
+
+Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
+(performance). Nothing needs a click. The windows can be watched meanwhile.
+
+```bash
+python3 testbed/civ.py start && python3 testbed/civ.py lobby && python3 testbed/civ.py launch   # about 1 min
+python3 testbed/civ.py play 10
+python3 testbed/civ.py bench multi_t107 5 [folder with other dylibs]
+python3 testbed/civ.py stop
+```
+
+`python3 testbed/civ.py` alone lists every command. Each run leaves its result, times, logs and crash reports in
+`~/Library/Application Support/BetterGameExperience/testbed/runs`.
+
+## How it works
+
+- **Isolation.** Each game has its own home folder (`HOME`, `CFFIXED_USER_HOME`) under `testbed/{a,b,c}` of
+  that folder. The player's saves, options, logs and installed BGE are not written. One thing is shared: the
+  macOS preference `DisplayFullScreen`; `start` keeps its value and `stop` puts it back, so always `stop`.
+- **Control.** FireTuner, the game's own debug console (`EnableTuner 1`, TCP 4318 + offset). `tuner.py` speaks its
+  protocol: Lua in any UI state. One client at a time.
+- **`shim.m`**, injected beside BGE: moves the ports, places the window, takes screenshots, and keeps FireTuner open
+  in network games. **That last patch must never go into a BGE release**: closing it is what stops players
+  from running Lua in games with others.
+- **`bot.lua`** plays a turn with the orders the interface sends, which travel over the network. Not smart.
+- **`state.lua`** prints the game state. `play` compares both games every turn: a different line is a desync.
+  `bench` keeps it at the end: a faster build must end in the same state.
+- `bench` uses the game's autoplay. Turn N is timed from the start of N to the start of N + 1.
+
+## Known traps
+
+- Two games logging on to 2K at the same instant: one is refused, and hosting then hangs. `start` waits 5 s
+  between them and restarts a game that is not logged on.
+- `SIGTERM` only opens the "Exit to Desktop" dialog. `stop` quits through Lua, then kills.
+- The address of every patch is checked against the bytes of game 1.0.12.54 (arm64). After a game update, the
+  start log (`<home>/stdout.log`) says `FAILED`, and Lua stops answering once in a game.
+- Lua: `a and b:Method and ...` is a syntax error, write `b.Method`. Mods print to the same connection, so
+  scripts mark their lines with `@`.
+- `bench`, `play` wait for each other (`measuring.lock`): a match running at the same time would spoil the times.
+- Quit your own game before a run: it shares the CPU, and the ports of game a.
+
+## Working from several agents
+
+Games a and b have one user at a time, and so does c. Work in an own git worktree, build with
+`bash macos_dylibs.sh <folder>` and pass that folder to `start` or `bench`. Open work: [BACKLOG.md](BACKLOG.md).
