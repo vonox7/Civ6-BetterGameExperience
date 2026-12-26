@@ -7,7 +7,7 @@ Two games play a multiplayer match against each other (sync issues, crashes); a 
 python3 testbed/civ.py start && python3 testbed/civ.py lobby && python3 testbed/civ.py launch   # about 1 min
 python3 testbed/civ.py play 10
 python3 testbed/civ.py save early                       # a match on turn 3 is good for barbarian camps, below
-python3 testbed/civ.py reload_test early b 5 3 [folder]  # resume it with only b restarted, 5 turns, 3 times
+python3 testbed/civ.py reload_test early b 5 3 [folder]  # resume it with only b restarted, 5 turns, 3 times, after a control
 python3 testbed/civ.py bench multi_t107 5 [folder with other dylibs]
 python3 testbed/civ.py stop
 ```

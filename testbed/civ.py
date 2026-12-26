@@ -7,7 +7,8 @@
     python3 civ.py save <save>      a saves the match as saves/<save>.Civ6Save
     python3 civ.py resume <save> [a|b|ab|none] [dylib dir]   a hosts that match again, b joins it. The games named are
                                     restarted first, the others only go back to the main menu
-    python3 civ.py reload_test <save> [who] [turns] [runs] [dylib dir]   resume, then play, several times
+    python3 civ.py reload_test <save> [who] [turns] [runs] [dylib dir]   resume, then play, several times;
+                                    a run with both restarted comes first
     python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
     python3 civ.py bench <save> 5 [dylib dir]   a third game, c (CIV_BENCH=d: a fourth): times 5 AI turns from saves/<save>.Civ6Save
     python3 civ.py load <save> [c]  loads a save in a game at the main menu
@@ -351,6 +352,7 @@ def resume(name, restart="none", dylibs=BGE / "dylib"):
     join()
     launch()
     print("turn", need_turn())
+    time.sleep(3)  # The end of the load drops the connection of the tuner once more.
 
 
 def marked(lines):
@@ -363,9 +365,14 @@ def both(f):
         return list(pool.map(f, ALL))
 
 
+LOCK = None
+
+
 def quiet():
     """Waits until no other measured run is on, and keeps others out until this process ends."""
     global LOCK
+    if LOCK:
+        return
     LOCK = open(BED / "measuring.lock", "w")
     fcntl.flock(LOCK, fcntl.LOCK_EX)
 
@@ -401,7 +408,9 @@ def play(turns=10, seed=1):
     try:
         with open(run / "turns.csv", "w") as csv:
             csv.write("turn,rollover_s\n")
-            both(lambda p: p.lua("InGame", f"TB_seed = {int(seed)}"))
+            # Just after a load the game may drop the connection: asked until it answers.
+            seeded = f"(function() TB_seed = {int(seed)} return 1 end)()"
+            need(wait(lambda: all(both(lambda p: p.ask("InGame", seeded))), 30), "Lua in both games")
             for _ in range(int(turns)):
                 turn = need_turn()
                 a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
@@ -503,13 +512,21 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
     archive(run, [C], began)
 
 
-def reload_test(name, restart="b", turns=8, runs=3, dylibs=BGE / "dylib"):
-    """Resumes a saved match `runs` times and plays it on: which history of the two games desyncs?"""
+def reload_test(name, restart="b", turns=5, runs=3, dylibs=BGE / "dylib"):
+    """Resumes a saved match and plays it on, `runs` times: which history of the two games desyncs?
+    The first run starts both games afresh: it is a control, and gives a game that is not restarted its history."""
+    quiet()  # Before the games start: waiting with two idle ones would spoil the times of others.
     results = []
-    for i in range(int(runs)):
-        resume(name, restart, dylibs)
-        results.append(play(turns, i + 1))
-    print("\n".join(f"restart {restart}, run {i + 1}: {r}" for i, r in enumerate(results)))
+    try:
+        for i in range(int(runs) + 1):
+            who = restart if i else "ab"
+            resume(name, who, dylibs)
+            results.append(f"restarted {who}: {play(turns, i + 1)}")
+    finally:
+        for p in ALL:  # Also after a failure: an idle game uses 5 to 6 cores.
+            p.stop()
+        restore_preference()
+        print("\n".join(results))
 
 
 def status():
