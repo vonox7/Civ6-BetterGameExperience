@@ -9,8 +9,9 @@ for i in $(seq $n); do for v in "$@"; do
  for try in 1 2 3; do
   printf 'maj_auto=off\njob_queue=on\n' > "$CFG"; echo "$lines" | tr , '\n' >> "$CFG"
   o=$(CIV_NOTE="$name: $lines" python3 testbed/civ.py bench $save $turns "$T/builds/$dir" 2>&1)
-  echo "$name load=$(sysctl -n vm.loadavg|cut -d' ' -f2) $(echo "$o" | grep -E '^turn|state|result|run:|fail' | sed -E 's/^turn ([0-9]+): /\1:/' | tr '\n' ' ')" >> $out
+  echo "$name load=$(sysctl -n vm.loadavg|cut -d' ' -f2) $(echo "$o" | grep -E '^turn|state|result|run:|fail' | sed -E 's/^turn ([0-9]+): /\1:/' | tr '\n' ' ')" >> "$out"
   echo "$o" | grep -q "result: ok" && break
+  python3 testbed/civ.py stop c > /dev/null  # A run that failed leaves its game open.
  done
 done; done
-echo DONE >> $out
+echo DONE >> "$out"
