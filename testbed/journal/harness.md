@@ -1,6 +1,10 @@
 # Journal: the testbed
 
-## Now (2026-12-26, 18:36)
+## Now (2026-12-26, 18:41)
+
+- Paused. `python3 testbed/tools/variety.py 42` previews a seeded setup. **No game tried.** Before running with `--play`,
+  test the plan, readback and cleanup offline. Both turn activation and the settings need verification in a live pilot.
+  Separate time to control and rollover in a future change to `play`. Check for crash reports after shutdown too.
 
 - Run `python3 testbed/watch.py 15` from the main checkout. The updated watcher sees the rejoin queue and all three topic worktrees.
   A crash wakes it on the next poll (20 s). Verified with simulated reports only. Run `python3 -m unittest discover -s testbed` offline.
@@ -18,6 +22,12 @@
 - **Not verified:** a save resumed with b in an AI's seat.
 
 ## Entries
+
+- **18:41** Seed 42 preview gave Peter and Qin on Continents. The 13 leaders and their civilization IDs come from the installed
+  setup files. This is a draft. The queue is still running D0. Dummy handoffs passed in 3 cases (success, missing summary,
+  coordinator killed). In the latter two the dummy queue continued.
+- **18:40** Integrated the camp check in `66ca115`. Seven offline tests passed. Run 1226-183215 had no camp roll during the
+  absence and the check returned inconclusive.
 
 - **18:36** Tested a queue handoff with a dummy zsh, bash and Python child. Stopping only the bash process left Python running.
   It finished normally. Terminating the stopped bash then prevented its next step from starting. No action on the live queue.
