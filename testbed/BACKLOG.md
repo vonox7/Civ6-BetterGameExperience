@@ -2,19 +2,25 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-26, 18:05: no agents running, a script does the leftover runs)
+## Now (2026-12-26, 18:32: handed over, no agents running, a script does the leftover runs)
 
-**Read its results first.** `BetterGameExperience/testbed/queue/run2.sh` runs one after the other: A resume with BBG #690 (done: 3 of 3 clean), B to D the rejoin test without a
-fix, with BBG #690, with the BGE fix alone; E the A/B of the speed options on `multi_t76`; F `grow` from turn 49. `queue/progress.log` says how far
-it got, `queue/*.log` and `perf/ab2.txt` hold the results. Still running? `pgrep -fl queue/run`. A rejoin run only counts if RandCalls.csv
-shows `AddBarbCamps` after the rejoin.
+**First look at the script.** `BetterGameExperience/testbed/queue/run2.sh` runs, one after the other: A resume with BBG #690 (done, 3 of 3 clean), B rejoin without a
+fix (done, 3 of 3 desync), **C rejoin with BBG #690 (started 18:30)**, D rejoin with the BGE fix alone, E A/B of the speed options on `multi_t76`, F `grow` from
+turn 49 (hours). `queue/progress.log` says how far it got; results in `queue/*.log`, `perf/ab2.txt`.
+- Still running (`pgrep -fl queue/run`)? Let it work: **no `civ.py stop`, no runs beside it**; or end it by its process id, then `civ.py stop`.
+- Gone (it belongs to the earlier session and may end with it)? `bash "$HOME/Library/Application Support/BetterGameExperience/testbed/queue/run3.sh" C D0 D1 E F`
+  runs only the steps named; leave out those with an `exit 0` in progress.log.
+- A rejoin run only counts if RandCalls.csv shows `AddBarbCamps` after the rejoin.
+
+**Then:** if C is clean, #690 cures rejoining too: ask the user before adding that to its text. If C desyncs, compare RandCalls.csv of a and b: another cause.
+If D is clean, open the pull request for `macos-terrain-rng` on `fork`. Next big things: speed plan, "Variety".
 
 `testbed` is merged into all topic branches, and `civ.py` waits until the game knows its DLC, refuses saves with missing mods and checks for Online
 speed: seen working in one new match.
 
 - **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
-- **Desync after a resume**: mechanism reproduced and fixed (5 desyncs of 5 without, 0 of 4 with the fix), reviewed. The real match itself is
-  not reproduced. The pull request waits for the rejoin test, which is undecided: no camp was drawn in the one complete run.
+- **Desync after a resume**: reproduced (5 of 5), cured by the BGE fix (0 of 4) and by BBG #690 (0 of 3).
+- **Desync after a rejoin**: reproduced, 3 of 3 when b is away for one turn, always at turn 6; a reload of everybody healed 2 of 3. Fixes being tested.
 - **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. With `tools/optypes.c` 8 runs of 8 clean. **Closed; the save is not used any more.**
 - **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times. For more: the plan
   below ("Speed"), after the user's answers of 18:10. Baseline still to be measured on a save whose mods are all here.
@@ -27,7 +33,7 @@ The user's own, opened on 2026-12-26 before the testbed worked. Know them before
 
 | pull request | what it fixes | in our tests |
 |---|---|---|
-| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Desyncs with barbarian camps: draws them from the game's synchronised generator (`Game.GetRandNum`), and the chance of the setting "Civilized" no longer depends on who rejoined. **Proven in the game for resuming: 3 of 3 clean, 5 of 5 desynced without** (journal/sync.md); its text still says "not tested in a real multiplayer game" | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
+| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Desyncs with barbarian camps: draws them from the game's synchronised generator (`Game.GetRandNum`), and the chance of the setting "Civilized" no longer depends on who rejoined. **Proven in the game for resuming: 3 of 3 clean, 5 of 5 desynced without** (journal/sync.md); in its text since 18:25. Its text lists as untested: "Civilized", rejoining, Windows | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
 Both wait for a review by the maintainers. When one is merged or changed: rebuild, and change this table. A third place in BBG still uses the
