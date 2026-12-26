@@ -2,7 +2,7 @@
 # speed_series.sh [name, ab2 by default] : STARTS GAME C. Trial, check of the hooks, series, report; stops at the first step that fails.
 # Is parallel_saves, quick_updates or event_speed=8, each alone, faster on multi_t76? A new name for every attempt: nothing is overwritten.
 # Writes perf/<name>_trial.txt, <name>.txt, <name>_report.txt and <name>_power.txt (power, load, busy processes) in the data folder.
-# ab.sh tries a lost run up to 3 times and lists each loss.
+# ab.sh tries only a failed load again; a crash or a stuck game ends everything.
 set -u
 name=${1:-ab2}; save=multi_t76; build=perf-v2
 T="$HOME/Library/Application Support/BetterGameExperience/testbed"

@@ -638,66 +638,92 @@ def save_profile(run, marks):
         (run / "turns.txt").write_text("\n".join(marks) + "\n")
 
 
+def look(run):
+    """What the bench game is doing although it does not go on, kept in `run` before it is closed."""
+    pid = C.pid()
+    if not pid:
+        return
+    try:
+        subprocess.run(["sample", str(pid), "2", "-file", str(run / "stuck.sample")], capture_output=True, timeout=30)
+        C.shot()
+        shutil.copy(C.home / "shot.png", run / "stuck.png")
+    except (OSError, TunerError, subprocess.SubprocessError) as e:
+        print("look:", repr(e))
+
+
+def timed_turns(turns, run, times):
+    """The turns of a bench: adds the seconds of each to `times`, returns "ok" or why it ended."""
+    turn = first = C.turn()
+    # In single player the natural disaster screen holds the game until somebody closes it.
+    C.lua("NaturalDisasterPopup", """
+        if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
+        function ShowRandomEvent() end""")
+    C.lua("InGame", f"""
+        local me = Game.GetLocalPlayer()
+        AutoplayManager.SetTurns({turns + 1}) AutoplayManager.SetReturnAsPlayer(me)
+        AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
+    # The first change of turn also holds the switch to autoplay: not counted.
+    t0, marks = None, []
+    while turn < first + turns + 1:
+        now = wait(lambda: (lambda t: t if t and t > turn else None if C.pid() else -1)(C.turn()), TURN_LIMIT, 0.05)
+        if not now or now < 0:
+            return f"STUCK at turn {turn}" if C.pid() else f"LOST the game at turn {turn}"
+        t = time.monotonic()
+        if t0:
+            times.append(t - t0)
+            print(f"turn {turn}: {t - t0:.2f} s", flush=True)
+        if not t0 and os.environ.get("CIV_PROFILE"):
+            os.kill(C.pid(), signal.SIGUSR2)
+        t0, turn = t, now
+        marks.append(f"{turn} {t:.4f}")
+    if marks and os.environ.get("CIV_PROFILE") and C.pid():
+        save_profile(run, marks)
+    return "ok"
+
+
 def bench(save, turns=5, dylibs=BASELINE):
-    """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
-    lost = take_save(save)
+    """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game. Whatever goes wrong:
+    result, logs and crash reports are kept. Exit code 1 unless the turns were played and the state was read, without a crash."""
+    lost, turns = take_save(save), int(turns)
     quiet([C])
     began, run = time.time(), new_run(f"bench-{save}")
-    C.stop()
-    build_shim(), steam(), keep_preference()
-    C.start(dylibs)
-    menu(C, dylibs)
-    load(save, C.name)
-    time.sleep(3)
-    times, result = [], "ok"
+    times, state, step = [], None, "LOAD FAILED"  # Only this may be tried again: ab.sh looks for it.
     try:
-        turn = first = C.turn()
-        # In single player the natural disaster screen holds the game until somebody closes it.
-        C.lua("NaturalDisasterPopup", """
-            if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
-            function ShowRandomEvent() end""")
-        C.lua("InGame", f"""
-            local me = Game.GetLocalPlayer()
-            AutoplayManager.SetTurns({int(turns) + 1}) AutoplayManager.SetReturnAsPlayer(me)
-            AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
-        # The first change of turn also holds the switch to autoplay: not counted.
-        t0, marks = None, []
-        while turn < first + int(turns) + 1:
-            now = wait(lambda: (lambda t: t if t and t > turn else None if C.pid() else -1)(C.turn()), TURN_LIMIT, 0.05)
-            if not now or now < 0:
-                result = f"STUCK at turn {turn}" if C.pid() else f"LOST the game at turn {turn}"
-                if C.pid():  # What it was doing, before it is closed.
-                    C.shot()
-                    shutil.copy(C.home / "shot.png", run / "stuck.png")
-                    subprocess.run(["sample", str(C.pid()), "1", "-file", str(run / "stuck.sample")], capture_output=True)
-                time.sleep(5)  # The crash report is written after the process ends.
-                break
-            t = time.monotonic()
-            if t0:
-                times.append(t - t0)
-                print(f"turn {turn}: {t - t0:.2f} s", flush=True)
-            if not t0 and os.environ.get("CIV_PROFILE"):
-                os.kill(C.pid(), signal.SIGUSR2)
-            t0, turn = t, now
-            marks.append(f"{turn} {t:.4f}")
-        if marks and os.environ.get("CIV_PROFILE") and C.pid():
-            save_profile(run, marks)
+        C.stop()
+        build_shim(), steam(), keep_preference()
+        C.start(dylibs)
+        menu(C, dylibs)
+        load(save, C.name)
+        time.sleep(3)
+        step = "FAILED while playing"
+        result = timed_turns(turns, run, times)
+        if result == "ok":  # Two builds that play the same turns must end in the same state.
+            step = f"NO STATE after {len(times)} turns"
+            wait(lambda: not C.pid() or C.ask("InGame", "AutoplayManager.IsActive()") == "false", 20)
+            state = marked(C.lua("InGame", (HERE / "state.lua").read_text(), 30))
     except (OSError, TunerError) as e:
-        result = f"LOST the game: {e!r}"
-    if result == "ok":  # Two builds that play the same turns must end in the same state.
-        wait(lambda: C.ask("InGame", "AutoplayManager.IsActive()") == "false", 20)
-        lines = marked(C.lua("InGame", (HERE / "state.lua").read_text(), 30))
-        (run / "c.state").write_text("\n".join(lines) + "\n")
-        print("state:", hashlib.sha256("\n".join(lines).encode()).hexdigest()[:12])
-    if reports_since(began):
+        result = f"{step}, the game {'did not answer' if C.pid() else 'was gone'}: {e!r}"
+    print(f"bench: {result} at {time.strftime('%T')}", flush=True)
+    if state:
+        (run / "c.state").write_text("\n".join(state) + "\n")
+        print("state:", hashlib.sha256("\n".join(state).encode()).hexdigest()[:12])
+    elif result == "ok":
+        result = "NO STATE, empty answer"
+    if result != "ok":
+        look(run)
+    C.stop()  # Left open, it would slow down every other run.
+    # A crash may come only at the end, and macOS writes the report after the process is gone.
+    if wait(lambda: reports_since(began), 3 if result == "ok" else 15):
         result = f"CRASH, {result}"
+    good = result == "ok"
     if lost:
         result += f", missing mods ({len(lost)})"
     (run / "turns.csv").write_text("\n".join(["rollover_s"] + [f"{t:.2f}" for t in times]) + "\n")
     (run / "result").write_text(result + "\n")
-    C.stop()  # Left open, it would slow down every other run.
     print(f"result: {result}, {len(times)} turns, mean {sum(times) / max(len(times), 1):.2f} s, total {sum(times):.1f} s")
     archive(run, [C], began, C.dylibs())
+    if not good:
+        sys.exit(1)
 
 
 def grow(name, until=250, every=25, load_from=None, dylibs=BASELINE):

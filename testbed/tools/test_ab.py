@@ -15,6 +15,8 @@ if [[ $2 == stop ]]; then [[ $3 == c && $MODE != stop_failed ]]; exit; fi
 cat "$HOME/Library/Application Support/BetterGameExperience/testbed/c/bge/rollover_proxy.cfg" >> "$HOME/seen"
 if [[ $MODE == interrupt ]]; then touch "$HOME/running"; exec sleep 15; fi
 echo 'turn 51: 1.00 s'
+if [[ $MODE == load ]]; then echo 'result: LOAD FAILED, the game did not answer, 0 turns'; exit 1; fi
+if [[ $MODE == crash ]]; then echo 'result: CRASH, NO STATE after 1 turns, 1 turns'; echo 'run: /fake/1226-121212-bench-game'; exit 1; fi
 echo 'state: abcdef012345'
 echo 'result: ok, 1 turns, mean 1.00 s, total 1.0 s'
 if [[ $MODE == incomplete ]]; then exit 0; fi
@@ -59,8 +61,19 @@ class Series(unittest.TestCase):
     def test_failure_after_ok(self):
         self.assertNotEqual(self.series("fail").returncode, 0)
         self.assertTrue(self.out.read_text().endswith("\nINCOMPLETE\n"))
-        self.assertEqual(self.calls.read_text().count("bench game"), 6)
+        self.assertEqual(self.calls.read_text().count("bench game"), 1)
         self.assertEqual(self.cfg.read_bytes(), b"prior config\r\n")
+
+    def test_crash_ends_the_series(self):
+        self.assertNotEqual(self.series("crash").returncode, 0)
+        self.assertEqual(self.calls.read_text().count("bench game"), 1)
+        self.assertEqual(self.calls.read_text().splitlines()[-1], "stop c")
+        self.assertIn("CRASH, NO STATE", self.out.read_text())
+        self.assertEqual(self.cfg.read_bytes(), b"prior config\r\n")
+
+    def test_failed_load_is_tried_again(self):
+        self.assertNotEqual(self.series("load").returncode, 0)
+        self.assertEqual(self.calls.read_text().count("bench game"), 3)
 
     def test_no_archive_or_previous_config(self):
         self.cfg.unlink()

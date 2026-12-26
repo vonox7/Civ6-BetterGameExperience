@@ -48,7 +48,6 @@ for v in "$@"; do
     version=$(head -1 "$T/builds/$dir/VERSION" 2>/dev/null || cat "$T/builds/$dir/NOTE" 2>/dev/null || echo "no VERSION file")
     echo "# $name = builds/$dir ($version) $lines" >&3
 done
-failed=0
 for ((i=1; i<=n; i++)); do
     for v in "$@"; do
         IFS=: read -r name dir lines <<<"$v"
@@ -68,8 +67,11 @@ for ((i=1; i<=n; i++)); do
             fi
             tail -8 "$work/log" >&2
             python3 testbed/civ.py stop c >/dev/null
-            if (( try == 3 )); then failed=1; fi
+            # Only a load that failed is worth another start. A crash or a stuck game ends the series: it has to be understood first.
+            if ! grep -q '^result: LOAD FAILED' "$work/log" || (( try == 3 )); then
+                echo "Series ended by $name, round $i" >&2
+                exit 1
+            fi
         done
     done
 done
-exit "$failed"
