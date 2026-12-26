@@ -34,5 +34,5 @@ Baseline, BGE 0.17.0, M4 Pro, `bench multi_t107 5` (17 players, 83 cities, 433 u
 ## Harness
 
 1. The bot leaves governors, policies, religion, trade, envoys and diplomacy alone.
-2. Resume a multiplayer save from the lobby; restart one of the two players and rejoin.
+2. A player who leaves and rejoins while the other plays on (`resume` brings both back from a save).
 3. x86_64 (Rosetta) is not covered by the FireTuner patches.
