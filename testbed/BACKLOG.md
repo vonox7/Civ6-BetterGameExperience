@@ -4,7 +4,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-26, 18:05: no agents running, a script does the leftover runs)
 
-**Read its results first.** `BetterGameExperience/testbed/queue/run2.sh` runs one after the other: A resume with BBG #690, B to D the rejoin test without a
+**Read its results first.** `BetterGameExperience/testbed/queue/run2.sh` runs one after the other: A resume with BBG #690 (done: 3 of 3 clean), B to D the rejoin test without a
 fix, with BBG #690, with the BGE fix alone; E the A/B of the speed options on `multi_t76`; F `grow` from turn 49. `queue/progress.log` says how far
 it got, `queue/*.log` and `perf/ab2.txt` hold the results. Still running? `pgrep -fl queue/run`. A rejoin run only counts if RandCalls.csv
 shows `AddBarbCamps` after the rejoin.
@@ -27,7 +27,7 @@ The user's own, opened on 2026-12-26 before the testbed worked. Know them before
 
 | pull request | what it fixes | in our tests |
 |---|---|---|
-| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Desyncs with barbarian camps: draws them from the game's synchronised generator (`Game.GetRandNum`), and the chance of the setting "Civilized" no longer depends on who rejoined. Not tested in a real game by its text | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
+| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Desyncs with barbarian camps: draws them from the game's synchronised generator (`Game.GetRandNum`), and the chance of the setting "Civilized" no longer depends on who rejoined. **Proven in the game for resuming: 3 of 3 clean, 5 of 5 desynced without** (journal/sync.md); its text still says "not tested in a real multiplayer game" | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
 Both wait for a review by the maintainers. When one is merged or changed: rebuild, and change this table. A third place in BBG still uses the
