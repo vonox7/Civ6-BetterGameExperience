@@ -29,7 +29,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | unfinished in `wip/` |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~20 % | turn 49 of 250 |
-| **4. Every improvement as a pull request of its own** | yes | **2 open** | BBG #690 and BGE #44 wait for review; one more is ready but for a test |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **2 open** | BBG #690 and BGE #44 wait for review; one more is ready but for a test |
 
 ## Running games
 

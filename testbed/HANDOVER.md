@@ -39,7 +39,7 @@ The user decided these on 2026-12-26.
 - All games at Online speed, windowed, side by side. No game left over that burns CPU.
 - Test on own games, with only the mods installed here.
 - macOS crash messages stay on; they block nothing.
-- Fixes may go into BGE, BBG, or the game through BGE. **Every improvement ends as a pull request of its own**, in the repository where it
+- Fixes may go into BGE, BBG, or the game through BGE. **Every distinct fix ends as one pull request of its own; only fixes that relate very closely (same cause, same kind of change) may share one**, in the repository where it
   belongs, once it is proven by runs and reviewed by an agent that did not write it. Product code only, nothing from `testbed/`.
 - Pull requests for BGE go to `fork` first. Before the first one to a repository of others (`origin`, BBG) the user is asked.
 - `testbed*` branches are pushed to `fork` by the orchestrator, never to `origin`, never with force. The fork is public: no Steam IDs, names of
