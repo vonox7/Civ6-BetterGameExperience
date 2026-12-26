@@ -79,6 +79,8 @@ mod plantage;
 mod jobs;
 #[path = "macos_save.rs"]
 mod save;
+#[path = "macos_waits.rs"]
+mod waits;
 #[path = "../../proxy/src/mods_texte.rs"]
 #[allow(dead_code)]
 mod mods_texte;
@@ -322,6 +324,9 @@ unsafe fn installer() {
     }
     if let Err(e) = save::install(mh, slide) {
         log(&format!("saves: {e}"));
+    }
+    if let Err(e) = waits::install(slide) {
+        log(&format!("turn waits: {e}"));
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
