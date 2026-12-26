@@ -1,12 +1,71 @@
 # Journal: turn times
 
-## Now (2026-12-26, 17:58, session ended here)
+## Now (2026-12-26, 18:41)
+
+- The queue has all games. E will compare three switches separately on the same build. **No speed gain proven.**
+- Next, read `queue/E_trial.log`, `perf/ab2.txt` and the run archives. Check each option in the actual game log,
+  timing, contention and final states. Do not mix the 2-turn trial into the 5-turn runs.
+- **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
+  by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
+  `quick_updates` and `event_speed` are arm64 only.
+
+## 18:41 Next experiments
+
+After E, run `python3 testbed/tools/ab_report.py "$HOME/Library/Application Support/BetterGameExperience/testbed/perf/ab2.txt" multi_t76 5 3`.
+It checks the archive, installed switches, other games at the end and identical final state within each round.
+Four synthetic report tests passed including losses, absent hooks and state mismatches. Real series pending.
+Game c already has QuickMovement and QuickCombat set to 1. Next contrast 3D with the game's own strategic view
+(`UI.SetWorldRenderView(WorldRenderView.VIEW_2D)`, MinimapPanel.lua). Count event holds for moves and fights
+in each before trying to hide only nonlocal animations. Keep gameplay events and orders intact. Untested.
+
+## 18:39 First sync check after rejoining (offline, archived LAN runs)
+
+```bash
+python3 testbed/tools/network_turns.py 1226-{181354,181544,181738,182449,182706,182943,183215,183412,183610}-play
+```
+
+The host sends the returning player a full save (`NetSnapshot`, about 1 MB). This finishes **before** the next
+end-of-turn check. At that check (`NetSyncSnapshot`) all three B controls and three C runs send 180,292 bytes
+in 155 chunks (17 archive deltas), at the end of turn 5. Only B then diverges on turn 6. The three earlier
+within-turn rejoin controls also send 17 deltas (180,244 bytes) at the end of turn 4. In all six clean runs the
+next four checks send 50 bytes each (zero deltas). The first delta transfer is common to all nine rejoins,
+so it does not show recovery from a camp desync. Which archives needed deltas is unverified.
+
+`play` stops each timer at the turn number change. All three C logs show one second between the start of the new
+turn and player 0 becoming active in all 12 transitions with both events present. Timestamps have only one-second
+resolution. In all six clean runs the last transition lacks player 0 activation when the archive is taken.
+This can undercount actual time to control. For live timing, wait until each human's player reports
+`IsTurnActive()` (as in WorldInput.lua) and record both times. On the host, time the interval from
+`StartGameSyncCheck` to `GameSyncComplete` at higher resolution before breaking down the rest.
+
+The Windows [rollover benchmark](../../rollover/README.md) already showed 15.43 → 8.98 s for **two**
+turns with the earlier proxy changes. One [war cascade](../../rollover/cascade_guerre.md) cost 2.74 s.
+Count declarations in DiplomacySummary.csv when explaining spikes instead of assuming slow animations.
+[The 11-human network case](../../analyses/passage_de_tour_reseau/README.md) had repeated 5.5–5.9 MB
+transfers after a rejoin. These LAN runs do not reproduce it. One remote peer also cannot measure reuse of
+the host's archive hashes between peers. Need at least two remote peers and confirmation of hook installation.
+
+## 18:36 A/B preparation
+
+`python3 testbed/saves.py multi_t76 ai_t49` found Online speed and all 27 and 25 mod IDs installed respectively.
+The version file names source 0a54f43 for perf-v2. No changes in either proxy since then. Its job queue and crash
+code differ from baseline-1, so only compare against perf-v2 with all three options off. Autoplay in single player
+times turn start to next turn start, including the human's moves. The first transition into autoplay is excluded.
+It cannot measure when a human can play again or the network check.
+
+The old `ab.sh` appends to existing results, always writes DONE (even after failed retries) and leaves game c
+with the last option set. 435f66a fixes these. Six offline tests passed with a fake driver
+(`python3 testbed/tools/test_ab.py -v`), including TERM during a run, an interrupted series with its backup left,
+a false success followed by nonzero exit, and a missing archive. No games started. The active queue still uses
+the old script. Restore c's isolated cfg after E to `maj_auto=off` and `job_queue=on`.
+
+## Earlier measurements (17:58)
 
 - **More than half of a turn is waiting, not computing** (table below): Game Core stands still until the main thread has
   played the events of the last player. Two causes: animations of visible units, and 3 frames of handshake per player.
 - Three options on this branch, separate files in startup_proxy/src, each with a cfg switch:
   `parallel_saves` (macos_save.rs, on), `quick_updates` (macos_quick_updates.rs, on), `event_speed=N` (macos_event_speed.rs, 1 = unchanged).
-- **No gain is proven yet.** One valid pair, multi_t107, 3 turns, build perf-v1, series stopped by the end of the session:
+- **No gain is proven.** One pair with unequal load, multi_t107, 3 turns, build perf-v1, series stopped by the end of the session:
 
 | variant | valid n | turns 108, 109, 110 | mean | state | lost runs |
 |---|---|---|---|---|---|
@@ -15,17 +74,6 @@
 | the same + event_speed=8 (1226-175043) | 0 | none | | | 1 (load failed, "c: in game"; also seen without BGE changes) |
 
   Load was not equal (8.8 against 6.5, and game e ran beside `off`), so part of the 0.85 s may come from that.
-- **Next step** (runs in the queue since 18:03, see BACKLOG.md; results in perf/ab2.txt): multi_t107 needs mods that are missing here, so use multi_t76 (same number of mod IDs as our own saves, the
-  list itself not compared) or the Online speed AI saves of `grow`. `perf-v1` was built from 77fd16f, before the split: build again, then
-  `testbed/tools/build.sh perf-v2` and
-  `testbed/tools/ab.sh "<testbed folder>/perf/ab2.txt" multi_t76 5 3 "off:perf-v2:parallel_saves=off,quick_updates=off" "saves:perf-v2:quick_updates=off" "quick:perf-v2:parallel_saves=off" "speed8:perf-v2:parallel_saves=off,quick_updates=off,event_speed=8"`
-  (each option alone, as each becomes its own pull request; use an absolute output path).
-- **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
-  by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
-  `quick_updates` and `event_speed` are arm64 only.
-- After that: the last handshake frames, then computing (flat profile; autosave, TBB waits and 111 ms a turn of unbuffered log
-  writes stand out).
-
 **All times below are from `multi_t107`, a save without its mods that is not used any more, with the timeline screen open. Good for the rough shares
 of a turn only; measure again on a sound save.**
 

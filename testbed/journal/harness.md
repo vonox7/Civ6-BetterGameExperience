@@ -1,6 +1,16 @@
 # Journal: the testbed
 
-## Now (2026-12-26, 18:15)
+## Now (2026-12-26, 18:52)
+
+- Queue handed off after D1. No games running. E and F have not started.
+
+- Paused. `python3 testbed/tools/variety.py 42` previews a seeded setup. **No game tried.** Before running with `--play`,
+  test the plan, readback and cleanup offline. Both turn activation and the settings need verification in a live pilot.
+  Separate time to control and rollover in a future change to `play`. Check for crash reports after shutdown too.
+
+- Run `python3 testbed/watch.py 15` from the main checkout. The updated watcher sees the rejoin queue and all three topic worktrees.
+  A crash wakes it on the next poll (20 s). Verified with simulated reports only. Run `python3 -m unittest discover -s testbed` offline.
+- After the queue, bring over just the `CIV_INSERT` logging in `testbed-crash:testbed/civ.py`. The current queue still reads this file.
 
 - **Use `civ.py`**, on all branches the same. Seen working: start, lobby, launch, play, save, resume, bench, `rejoin`, `new_save`; it waits until the game
   knows its DLC, refuses saves with missing mods, checks for Online speed, keeps the timeline and disaster screens away.
@@ -14,6 +24,21 @@
 - **Not verified:** a save resumed with b in an AI's seat.
 
 ## Entries
+
+- **18:52** The queue parent paused at D1. The driver finished in 469 s with three turn 6 desyncs and three clean reloads.
+  Retired the waiting parent, logged the handoff in `queue/progress.log`. `civ.py stop` confirmed games a to f were all closed.
+
+- **18:41** Seed 42 preview gave Peter and Qin on Continents. The 13 leaders and their civilization IDs come from the installed
+  setup files. This is a draft. The queue is still running D0. Dummy handoffs passed in 3 cases (success, missing summary,
+  coordinator killed). In the latter two the dummy queue continued.
+- **18:40** Integrated the camp check in `66ca115`. Seven offline tests passed. Run 1226-183215 had no camp roll during the
+  absence and the check returned inconclusive.
+
+- **18:36** Tested a queue handoff with a dummy zsh, bash and Python child. Stopping only the bash process left Python running.
+  It finished normally. Terminating the stopped bash then prevented its next step from starting. No action on the live queue.
+- **18:35** During run C (1226-183342, -183412), `watch.py 0` saw 0 of 3 worktrees and 0 of 1 drivers. After the change it
+  saw 3 of 3 and the one `rejoin_test` holding the lock. Three offline tests passed, including a stale journal, an old report
+  followed by a new one, and an hour of solo `grow` without a false alarm. With a waiting driver the same old lock raised an alert.
 
 - **18:15** Timeline and natural disaster screens switched off (LEARNINGS.md, "Measuring"). To be proven by the trial on `multi_t76` in the queue
   (`queue/4_trial.log`), the save that was stuck at turn 75.
