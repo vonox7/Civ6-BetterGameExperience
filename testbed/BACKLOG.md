@@ -46,6 +46,29 @@ unsynchronised generator, `scripts/bbg_unitcommands.lua` 142 (Martyr), not cover
 
 ## Open work
 
+### Variety: bugs that need a certain leader, map or setting (idea of the user, 2026-12-26; nothing built yet)
+
+Many desyncs only show in rare situations: the camp desync needs a camp to be placed, the Martyr one a condemned unit with that promotion. Repeating one save
+finds none of the others. So **new test games should differ from each other**, and rare events be provoked instead of waited for.
+
+1. **Read first, it is the cheapest.** Search BBG and the other installed mods for what can differ between two machines: `TerrainBuilder.GetRandomNumber`,
+   `math.random`, `Game.GetLocalPlayer` in gameplay code, values kept in script variables (lost on a rejoin), the order of `pairs`. First pass over BBG 7.5.1:
+   three uses of the first (two fixed by #690, Martyr open), none of the second; the variables, `pairs`, the other mods and SQL are not looked at.
+2. **Leaders with code of their own in BBG's scripts come first:** Mvemba, Qin (Unifier), Gilgamesh, Ludwig, Julius Caesar, Wu Zetian, Hammurabi, Basil;
+   Inca, Sumeria, Macedon, Byzantium, Russia, Mali, Canada. Then all others, as the game's own code has special cases too.
+3. **Settings read by BBG's scripts:** `BARBS_SETTING` (2 = more camps, 3 = "Civilized"), `BBCC_SETTING`, `BBCC_SETTING_YIELD`, `VICTORY_TRADITIONAL_DOMINATION`,
+   `TRADITIONAL_DOMINATION_LEVEL`. Then map script and size, disaster intensity, city-states, number of AIs, game modes. What multiplayer groups commonly
+   use comes before the exotic.
+4. **Harness:** `new_save <name> <turns> <settings>` already takes settings; leaders and map are missing. Wanted: a run that draws leaders, map and settings
+   from a seed, writes them into RUNS.md, plays about 30 turns with a and b, then a rejoin and 10 more. The seed repeats a failure. Vary everything at
+   once, and only after a failure take things away one at a time.
+5. **Provoke events** through FireTuner on both machines alike or, better, with a save just before them: condemn a Martyr, religious fights, disasters,
+   captured cities, nukes, wonders, great people, emergencies, congress. One save for each, kept as a regression test.
+6. **Coverage table** in journal/sync.md: which leaders, maps, settings and events have run without a desync, and how many turns.
+
+Speed the same way: a result counts once it holds on at least two different late games, as the share of AIs, city-states and units differs.
+
+
 **Sync**
 1. The rejoin test, on a save where camps keep coming.
 2. BBG #690 is the cure that does not depend on each player's history: prove it in the game (queue, A to C). With it, is the BGE fix still needed?
