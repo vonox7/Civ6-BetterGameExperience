@@ -364,6 +364,67 @@ Le type de l'objet n'était pas connu : c'est l'objet des points 2 et 3. Le Mac 
 de fils choisi par le jeu (`MaxJobThreads -1`) ; la mesure du chargement
 ([analyses/chargement](../chargement/README.md)) tournait avec `MaxJobThreads 6`.
 
+**Crash of 2026-12-26** (same Mac, two-player multiplayer, BBG and BBM, turn 24, main 0.17.0 and later):
+the same crash at the same place (`Civ6_Exe_Child+0x8cbbec`). In both reports the main thread is in
+`JobManager::Wait`, called at `0x1014be7b8`: the view update (`0x1014be1b0`) builds the "Water Update" job
+on its stack, pushes it at `0x1014be5d0`, waits for its group (`0x10e429510`), then destroys it. The vtable
+called is the one of `Platform::Job`, left by `~Job`: the job was already destroyed. The same group serves,
+later in the same frame, the terrain jobs (`0x1014beb80`, called at `0x1013907d0`), with their own wait at
+`0x1014bfd8c`. The main thread is at the water's wait and not at the terrain's, so the job left behind is
+more likely a terrain job of the previous frame.
+
+**Why a wait returns too early**: a race in the game's libtbb (TBB 2017, interface 9006).
+`internal_spawn` stores the task, then reads the arena state with no full barrier in between; a thread that
+finds nothing can declare the arena empty at that moment, and nobody is woken for the task. The wait
+returns with the task still queued, and the next push runs it. The path through `internal_enqueue` has the
+barrier. [macos_jobs.rs](../../startup_proxy/src/macos_jobs.rs) gives the addresses. Reproduced outside the
+game with its own libtbb (M4 Pro, arm64, test `race`, second send aimed at the empty check):
+
+| path | rounds | waits returned too early |
+|---|---|---|
+| original (`internal_spawn`) | 359,094 | 56 |
+| queue (`internal_enqueue`) | 389,653 | 0 |
+
+It fits everything seen in the two crashes, but that they come from it is **not proven**. Not reproduced in
+x86_64 (not run).
+
+**The change**: the exe's import of `internal_spawn` leads to `internal_enqueue` (`job_queue=on|off|measure`, on by
+default). In arm64, a task whose job is destroyed is also skipped and logged (`jobs: task skipped…`), and the
+crash log names the job the thread was running (`jobs: this thread was …`). If either names a job while
+the log says `queue path`, the race above is not the (only) cause.
+
+**Cost** (M4 Pro, game's libtbb, 9 threads as in the game, both paths in turn within one process, about 2,000 to
+2,800 rounds each, two runs). Time of the main thread from the first push to the end of the wait:
+
+| batch | original, mean | queue, mean | difference (95 %) |
+|---|---|---|---|
+| 1 job of 30 µs (like the water) | 109 / 106 µs | 112 / 107 µs | +2.5 ± 5.6 / +1.5 ± 5.0 µs |
+| 8 jobs of 50 µs (like the terrain) | 136 / 133 µs | 131 / 127 µs | −4.4 ± 5.0 / −5.2 ± 5.0 µs |
+| 8 jobs of 500 µs | 563 / 557 µs | 551 / 549 µs | −12.4 ± 3.7 / −8.3 ± 3.1 µs |
+| 64 jobs of 5 µs | 153 / 211 µs | 131 / 201 µs | −21.2 ± 5.7 / −9.5 ± 19.0 µs |
+| 64 jobs of 100 µs | 842 / 844 µs | 836 / 841 µs | −6.3 ± 0.9 / −2.8 ± 10.3 µs |
+
+The send itself takes 0.02 to 0.06 µs more in batches. Jobs that push jobs and wait for them do not hang on
+either path (up to 64 at once, 9 and 2 threads) and take the same time, except 32 jobs sharing one inner group
+with 9 threads: 2.0 ms instead of 1.6 (2.5 instead of 2.7 with 2 threads). The log adds about 70 ns per push.
+Job lengths are made up; `job_queue=measure`, which switches paths every 10 s and logs the frame times of
+each, gives the cost in a real game.
+
+**In the game** (2026-12-26, M4 Pro, one session, 5 periods of 60 s per path):
+
+| | original | queue |
+|---|---|---|
+| frames per second | 117.8 | 117.9 |
+| mean frame | 8.49 ms | 8.48 ms |
+| 99 % of frames under (mean of the periods) | 10.3 ms | 10.6 ms |
+| sends per frame | 224 | 227 |
+| time sending per frame, all threads | 0.055 ms | 0.075 ms |
+| longest send | 0.45 ms | 6.9 ms |
+
+The frame rate is close to 120, probably the display's limit, which can hide a small cost. The longest send of
+each period was longer through the queue (0.6 to 6.9 ms); why, and on which thread, is not known. No destroyed
+job was seen on either path, which says nothing about the cause: the race is too rare for ten minutes.
+
 ## Plan
 
 1. ~~Refaire l'essai sur un Mac dont SIP est actif~~ : fait, voir plus haut.

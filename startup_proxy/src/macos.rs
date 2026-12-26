@@ -75,6 +75,8 @@ mod ui;
 mod mods;
 #[path = "macos_plantage.rs"]
 mod plantage;
+#[path = "macos_jobs.rs"]
+mod jobs;
 #[path = "../../proxy/src/mods_texte.rs"]
 #[allow(dead_code)]
 mod mods_texte;
@@ -312,6 +314,9 @@ unsafe fn installer() {
     }
     if let Err(e) = reload::installer_fin_de_chargement() {
         log(&format!("reload: {e}"));
+    }
+    if let Err(e) = jobs::install(mh, slide) {
+        log(&format!("jobs: {e}"));
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));

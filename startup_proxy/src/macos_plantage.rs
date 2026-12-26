@@ -64,7 +64,7 @@ const MAX_NOM: usize = 256;
 static mut ANCIENS: [SigAction; 6] = [SigAction { handler: 0, mask: 0, flags: 0 }; 6];
 static DEJA: AtomicBool = AtomicBool::new(false);
 
-unsafe fn lire_u64(at: usize) -> Option<u64> {
+pub(super) unsafe fn lire_u64(at: usize) -> Option<u64> {
     let mut v = 0u64;
     let mut lu = 0u64;
     (at != 0 && mach_vm_read_overwrite(mach_task_self_, at as u64, 8, &mut v as *mut u64 as u64, &mut lu) == 0 && lu == 8).then_some(v)
@@ -263,7 +263,14 @@ unsafe fn objets_de_la_pile(sp: usize, pure_virtual: usize) -> Vec<String> {
         }
         if let Some(o) = objet_cpp(v, &lire, &dans, pure_virtual) {
             vus.push(v);
-            lignes.push(format!("  sp+{:#x} {v:#x} {}", 8 * k, decrire_objet(&o)));
+            let mut ligne = format!("  sp+{:#x} {v:#x} {}", 8 * k, decrire_objet(&o));
+            // A game task: the job it runs (at + 8), even destroyed.
+            if o.type_mangle.as_deref() == Some(b"N8Platform7JobTaskE") {
+                if let Some(t) = lire_u64(v + 8) {
+                    ligne += &format!(": {}", super::jobs::describe(t as usize, &lire));
+                }
+            }
+            lignes.push(ligne);
             if lignes.len() == MAX_OBJETS_PILE {
                 break;
             }
@@ -318,6 +325,7 @@ extern "C" fn gestionnaire(sig: c_int, info: *const u8, uc: *const u8) {
                 for (nom, v) in &ctx.valeurs {
                     lignes.push(format!("  {nom:>3} {v:#018x}{}", decrire_valeur(*v, pure)));
                 }
+                lignes.push(super::jobs::current(&|a| lire_u64(a)));
                 let objets = objets_de_la_pile(sp, pure);
                 lignes.push(format!("plantage : {} objet(s) C++ en haut de la pile", objets.len()));
                 lignes.extend(objets);
