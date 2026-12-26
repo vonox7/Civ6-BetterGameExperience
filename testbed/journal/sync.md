@@ -1,33 +1,58 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-26, session stopped)
+## Now (2026-12-26, 18:36)
 
-- The mechanism of the desync is reproduced (terrain random numbers left over from a previous game, `sync_t3`); **the real match
-  itself is not**. With only b restarted: 5 desyncs of 5 without the fix, 0 of 4 with 7654f5c.
-- **18:30, a rejoin desyncs without a fix: 3 runs of 3** (`sync_camps_t3`, b leaves, is away 1 turn, nobody restarted, BBG as installed, BGE `main-fed7526`; runs
-  1226-182449, -182706, -182943): each at turn 6, 8 lines differ. a had placed 3 camps, b 2: it missed the draws of the turn it was away. With away 0 (b back within the turn) 3 runs of 3 were clean. A reload of everybody healed 2; the third desynced again at turn 7. The older
-  run 1226-175443 proves nothing, no camp was drawn. With the fixes: steps C and D of the queue.
-- **18:22, BBG #690 cures the resume desync in the game: 3 runs of 3 without a desync** (`sync_t3`, b restarted, 5 turns, BGE `main-fed7526` without a fix of its
-  own; runs 1226-182023, -182141, -182250, and the control 1226-181912 with both restarted, clean too; the same setup without a fix desynced 5 of 5). In each run a camp was placed with 68 rolls of the
-  synchronised generator, and the RandCalls.csv of both games are alike line by line; b's has 1 to 4 more at the very end, as a's was copied a moment
-  earlier. So with #690 the BGE fix is not needed for camps. It still helps groups whose BBG is older and other mods that use that generator. The
-  rejoin runs with and without #690 follow in the queue. Three runs are few; nobody has tried it with Windows.
-- The save `sync_camps_t3` exists, and the rejoin runs are in the queue (BACKLOG.md, "Now").
-- Next: 1. a save where camps keep coming (`BARBS_SETTING=2` triples BBG's maximum; `new_save` never run yet), then per build 3 runs with
-  b away for 0 turns and 3 for 1 turn. `B=~/Library/Application\ Support/BetterGameExperience/testbed/builds`:
-  - `python3 testbed/civ.py new_save sync_camps_t3 2 BARBS_SETTING=2 "$B/main-fed7526"` (check that it prints GAMESPEED_ONLINE)
-  - `python3 testbed/civ.py rejoin_test sync_camps_t3 none 1 0 5 3 "$B/main-fed7526"`, the same with `1 1 5 3`, then both with
-    `"$B/pr-terrain-rng"` (c0d8e19, the PR branch), and once with `b` for `none`.
-  - Count a run only if `AddBarbCamps` is in RandCalls.csv before and after the rejoin (and, for away 1, in between).
-  - Expected: base ok when away 0, desync when away 1; fix desync in both. After a desync the command reloads everyone and plays on: heals?
-  - Then a new match of 10+ turns with the fix, and one game with the fix beside one without (`"$B/dir1:$B/dir2"`).
-- Then the cure that needs no history (idea, nothing written): `Game.GetRandNum` instead of `TerrainBuilder.GetRandomNumber` in BBG
-  (`bbg_script.lua` 3021 and 3649, `bbg_unitcommands.lua` 142). Best in BBG itself: works for everybody. Or BGE replaces the text of the
-  two scripts in its `luaL_loadbuffer` hook (`macos_lua.rs`, `options.rs`), asking `Civ6Proxy_PolActifs` at each draw: map scripts
-  and UI stay as they are, no addresses, the same on Windows. In GameCore both functions use the same draw (arm64 `0xa984f0`), the
-  synchronised one on the game's own generator (`0xd8a0`, game `+0xf8`), which is saved with the game.
-- `8704156` (relays) stays a commit of its own: ok in 2 short runs. Bot (`tools/bot_next.lua`) never run; no match of 50+ turns yet.
-- **Not verified**: Windows; x86_64 at run time; the real match.
+- With BBG #690, 3/3 clean on resume and 3/3 clean after a rejoin. **None of those rejoins missed a camp draw.**
+  With BBG as installed, 3/3 rejoining after missing a camp draw desynced. D0 and D1 are testing the BGE terrain reset alone.
+- Next, once the queue releases a and b and the orchestrator gives the go-ahead, merge `testbed`. Shift both series
+  forward one turn so that b should miss a draw in each build. Run one command at a time in the background.
+
+```bash
+B="$HOME/Library/Application Support/BetterGameExperience/testbed/builds"
+CIV_BBG="$B/bbg-pr690" CIV_NOTE="BBG 690, away on turn 6" python3 -u testbed/civ.py rejoin_test sync_camps_t3 none 2 1 5 3 "$B/main-fed7526"
+CIV_BBG=none CIV_NOTE="control, away on turn 6" python3 -u testbed/civ.py rejoin_test sync_camps_t3 none 2 1 5 3 "$B/main-fed7526"
+```
+
+- In each run check `RandCalls.csv` for `AddBarbCamps` before departure on both, on turn 6 on a only, and after returning
+  on both (expected turn 7). Check `Shuffling table entry - Lua` too for #690. Other open tests include Civilized,
+  mixed builds, Windows, x86_64 at runtime and the real match. Relay fix `8704156` has only two short runs.
+  `tools/bot_next.lua` has never run. No 50-turn match yet.
+
+## 18:36 Camp draws around a rejoin
+
+One save `sync_camps_t3`, Online, Small Pangaea, `BARBS_SETTING=2` requested, two human slots, four AI.
+Six leaders in the save header are Catherine de Medici, Gitarja, Hammurabi, Laurier, Pedro and Robert the Bruce.
+Both processes start fresh on `main-fed7526`, play from turn 3 to 4, then b returns through the menu without restarting.
+
+| BBG | turns away | post-rejoin runs (1226-) | result | AddBarbCamps on a / b |
+|---|---|---|---|---|
+| installed | 0 | 181354, 181544, 181738 | 3/3 clean over 5 turns | both 4, 5, 6, 7, 9 |
+| installed (B) | 1 | 182449, 182706, 182943 | 3/3 desync at 6, 8 lines differ | 4, 5, 6 / 4, 6 |
+| #690 (C) | 1 | 183215, 183412, 183610 | 3/3 clean over 5 turns | both 4, 6, 7, 9, 10 |
+
+- B, both reloaded from a's save without restarting. 182527 desynced at 7 (21 lines), 182743 and 183019 stayed
+  together for 5 turns. Both games logged `AddBarbCamps` again on turn 7 in all three.
+- C, all three pairs of logs match exactly on the camp and shuffle rows. Each logged 73, 0, 60, 64, 0, 65, 59
+  synchronized shuffle draws on turns 4 through 10 respectively. On turn 5 a logged only the BBG camp check.
+  This tests camp placement after a rejoin. A shuffle during the absence remains untested with #690.
+- The previous 1226-175443 lacked even a post-rejoin camp draw.
+
+## 18:35 Variety, Martyr appears inactive
+
+- In installed BBG 7.5.1 and #690, `scripts/bbg_script.lua:33` comments out the include of `bbg_unitcommands`.
+  The manifest does not load it. `BBGCommand_Burn` is sent only in the legacy UnitPanel, while the manifest
+  selects `unitpanel_bbg.lua`. Run 183215 registered `bbg_script.lua` and no separate unit command script.
+- The draw in `scripts/bbg_unitcommands.lua:142` is inside that dormant handler. Even there the pressure argument
+  is zero. No evidence of a live Martyr desync and no basis yet for changing #690. No condemnation was played.
+  Recheck if the mod re-enables it. Then verify handler execution on both sides before changing the generator,
+  since a synchronized draw on just one machine would itself split the games.
+
+## 18:22 Resume with BBG #690
+
+- On `sync_t3`, five turns, BGE `main-fed7526`, only b restarted. With BBG #690, 1226-182023, -182141 and -182250
+  stayed in sync, as did the control 1226-181912 with both restarted. With BBG as installed, 5 of 5 desynced.
+  Each resume with #690 had 68 synchronized shuffle draws on turn 4. A's log also retains preceding games in the series.
+  No BGE terrain reset was needed in this case. Windows and the original real match remain untested.
 
 ## 18:00 Rejoining in the harness
 
