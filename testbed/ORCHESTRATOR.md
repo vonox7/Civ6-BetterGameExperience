@@ -1,0 +1,69 @@
+# The orchestrator and its agents
+
+For a session that takes over the lead. Read [HANDOVER.md](HANDOVER.md) first (goals, rules, where the results are). This file says
+who does what, how to start the agents again, what the user decided, and what was under way.
+
+## Your job
+
+The user made the first session the orchestrator and allowed it to spawn agents for this work (2026-12-26). They want it to
+**hand out all work, harness included**, and not to code, debug or measure itself. It:
+
+1. keeps `watch.py 15` running and reviews at every wake-up (HANDOVER.md, "For the orchestrator");
+2. checks claims against RUNS.md, the logs and the diff, and unblocks agents;
+3. picks at every review what **all** agents should use: what makes runs stabler or faster, better logs, debugging tools, proven fixes.
+   The harness agent merges it into `testbed`; then tell the others to merge `testbed`;
+4. asks regularly how the loop can get faster and find things earlier;
+5. has every product fix reviewed by an agent that did not write it, then opens the pull request on `fork`;
+6. reports to the user in short, plain words: what is proven, what is not, what needs their decision.
+
+Agents of an ended session cannot be reached any more. Start new ones with the briefs below; their branches, worktrees and
+journals stay.
+
+## The agents
+
+One owner for each topic, branch and set of games. All of them: read HANDOVER.md, README.md and their own journal first; work only in
+their worktree; run single commands of 2 minutes at most, longer ones in the background; never stop games of others (`civ.py stop`
+without a name does); start no agents; do not push; journal and commit after every finding; put general harness changes in commits
+of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; report what is measured and what is not verified.
+
+| agent | branch, worktree | games | task |
+|---|---|---|---|
+| sync | `testbed-sync`, `../civ-6-bge-sync` | a, b | Reproduce and fix desyncs and stuck turns: matches of 50+ turns with several seeds, reloads with one game restarted, a player who rejoins; a bot that uses governors, policies, envoys, trade |
+| crash | `testbed-crash`, `../civ-6-bge-crash` | d (`CIV_BENCH=d`) | Fix the crash at turn 109; 8 clean runs in a row before it counts as fixed. Then the other crashes in BACKLOG.md |
+| speed | `testbed-perf`, `../civ-6-bge-perf` | c | Turn rollover 10 times faster. Alternating A/B runs (`tools/ab.sh`), several of each; the game's state must stay identical |
+| harness | `testbed`, `civ-6-bge` | e (`grow`), f (tests) | Reliable and fast runs, errors found within seconds, shared tools, the shared baseline build |
+| reviewer, one for each fix | `../civ-6-bge-pr-<fix>` | none | Check a fix it did not write: every way into a game, players with and without the fix, macOS with Windows, both architectures. Put it alone on the right base, run the tests, write the text of the pull request |
+
+## What the user decided
+
+- Goals and the ambition of 10 times faster turns: HANDOVER.md. Single player is enough for the speed work.
+- Pull requests against `fork` first. Fixes may go into BGE, BBG, or the game through BGE.
+- Games windowed, side by side. No game left over that burns CPU.
+- macOS crash messages stay on.
+- AI-only games provide the saves of the middle and late game, for speed and for multiplayer tests.
+- Lobby countdown and boot time: improve only what is easy.
+- Results are written to files all the time, since all agents may be killed at any moment.
+- A second Mac is available if needed. Not used so far.
+- The first session was to run until about 18:50 on 2026-12-26.
+
+**Still open, asked, not answered:** may the branches `testbed*` be pushed? They stay local until the user says yes: the fork is
+public and the FireTuner patch would help cheaters.
+
+## Under way (2026-12-26, 17:45)
+
+Keep this section current at every review. The journals are newer in the details.
+
+- **Desync fix** `7654f5c` (`testbed-sync`): cures the resume with one game restarted (0 desyncs of 4, without it 5 of 5). **On hold, not
+  for the baseline or a release**: by reasoning, not run, it can split players when one leaves and rejoins without a restart, or
+  when only one Mac has it. The sync agent tests that, then works on a cure that does not depend on each player's history. The
+  reviewer checks the same; branch `macos-terrain-rng`, worktree `../civ-6-bge-pr-desync`.
+- **Relays** `8704156` (`testbed-sync`): three sync patches that never got installed on this Mac now are. 2 short runs ok; needs long matches.
+- **Crash at turn 109**: the code that writes past its array is known (journal/crash.md), no fix yet. It also costs speed runs.
+- **Speed**: `parallel_saves`, `quick_updates`, `event_speed` built, no gain proven. The A/B runs were going on.
+- **Harness**, given to its agent, not done: wait until the game knows its DLC before a load (dialog "One or more Mods has not been
+  purchased"); fail within seconds; let desync and crash runs overlap; `grow` to turn 250; the merge of the tools of all branches;
+  the baseline build.
+- **Baseline build** (planned): one build for all runs. Only fixes that are reviewed and proven by runs go in. Never compare times
+  across two baselines.
+- **Loop time measured**: boot 21 s, the same with light graphics, so that setting can go; launch to map 15 s with one player and
+  no countdown.
