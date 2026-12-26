@@ -683,13 +683,27 @@ CLEAR_NOTIFICATIONS = """
     end"""
 
 
+# Full screen scenes with a camera flight. The game has no setting for them, unlike for historic moments (see `settings`): their events are cut off.
+SCREENS = {"WonderBuiltPopup": ("WonderCompleted", "OnWonderCompleted"), "NaturalWonderPopup": ("NaturalWonderRevealed", "OnNaturalWonderRevealed"),
+           "EraCompletePopup": ("LocalPlayerTurnBegin", "OnCheckGameEraChanged"), "ProjectBuiltPopup": ("CityProjectCompletedNarrative", "OnProjectComplete"),
+           "RockBandMoviePopup": ("PostTourismBomb", "OnRockBandConcert")}
+
+
+def no_screens(p):
+    """Nothing opens over the map while the AI plays: disasters, wonders, eras, projects, rock bands."""
+    # In single player the natural disaster screen holds the game until somebody closes it.
+    p.lua("NaturalDisasterPopup", """
+        if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
+        function ShowRandomEvent() end""")
+    for state, (event, handler) in SCREENS.items():
+        if p.ask(state, f"(function() if not {handler} then return 'no' end Events.{event}.Remove({handler}) return 'cut' end)()") != "cut":
+            print(f"screens: {state} not cut off", flush=True)
+
+
 def timed_turns(turns, run, times):
     """The turns of a bench: adds the seconds of each to `times`, returns "ok" or why it ended."""
     turn = first = C.first = C.turn()
-    # In single player the natural disaster screen holds the game until somebody closes it.
-    C.lua("NaturalDisasterPopup", """
-        if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
-        function ShowRandomEvent() end""")
+    no_screens(C)
     C.lua("NotificationPanel", CLEAR_NOTIFICATIONS)
     C.lua("InGame", f"""
         local me = Game.GetLocalPlayer()
