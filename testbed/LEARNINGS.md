@@ -15,6 +15,7 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
   twice in exactly that half second (run 1226-173043, and game f at 17:41); `ready()` waits for the answer.
 - Check a fact before acting on it: `grow` was stopped at turn 49 for a wrong speed, but all our saves had been at Online speed all along.
 - A sync run proves nothing if the event it is about never came: look for it in RandCalls.csv (`AddBarbCamps`) before counting the run.
+- Compare events on both sides before, during and after a rejoin. BBG #690 changed the order of rolls. With the same save and orders, a camp was drawn on turn 5 only in the control.
 - Builds to compare must differ in the one change only: the `testbed*` branches hold an older `macos_jobs.rs` than the baseline.
 
 ## Measuring
@@ -28,6 +29,7 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 - Profilers change the times: ours makes a turn 8.8 s instead of 5.6 s. Take shares from it, never seconds.
 - A short `sample` misleads: it said 28 % of a turn is waiting, whole turns showed more than half.
 - The bench overstates animations: it also moves the units of the human player.
+- A new turn number does not mean the human has control. The last archived rollover in six clean LAN runs ended before player 0 became active. Report the two times separately.
 - Two identical runs do not always end in the same state. An equal state proves something, one different state does not.
 - Count a crashed or lost run as lost, never as a pass or a time.
 
@@ -41,6 +43,7 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 - Ask of every fix whom it could hurt: players without it, on another system, or who rejoin. The desync fix looked perfect in 4 of 4
   runs, and only that question showed its two limits.
 - A fix has to be seen working in the log. Three BGE sync fixes had never been installed on this Mac, and nobody had noticed the line.
+- Check that a script is actually loaded. BBG 7.5.1 includes a suspect Martyr draw in a file its manifest never loads.
 - An agent that did not write a fix reviews it, and reads the logs instead of the claims.
 - Read the registers of a crash before calling it new: three crashes while quitting showed a table address of the game plus 2 or 5 times
   2^32, the same damage as at turn 109. The place alone made them look like bugs of their own.
@@ -51,6 +54,7 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 ## Harness
 
 - Runs end with a reason within seconds. No long timeouts, and every game is closed also after a failure.
+- Read the outcome of each attempt. A rejoin series can exit successfully with three desyncs. Check for crash reports after shutdown too, as `bench` records its verdict before quitting.
 - Quit games through Lua: `SIGTERM` only opens a dialog. Start them 5 s apart: two logins to 2K at once make hosting hang.
 - The connection to a game may drop just after a load: ask again instead of giving up.
 - Never `pkill` by name, never `civ.py stop` without a name while others work: only what you started.
