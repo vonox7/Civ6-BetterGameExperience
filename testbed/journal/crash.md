@@ -37,7 +37,8 @@ GameCore+0x2bdb58. Same cause probably, not proven. `MallocScribble` does nothin
 `0x3db308` is `AI::Control::Manager::DoTurnActivate(bool)`. It sends the player's off-turn signal (`[player+0x7a0]+0x258`) through
 `0x3db944`, `ProtoSignal::Dispatch`; listeners are CityManager, CultureAi, Diplomatic, Economic, Espionage, Governors,
 GrandStrategic, Military, Religious and Research. Each is a `std::function` whose 32-byte object is on the heap.
-Ruled out: a fault in the listener list itself. Its reference counts are right when read one step at a time, and the list was intact.
+Ruled out: a fault in the listener list itself. This is from reading the code
+(reference counts balance on one thread); the list was never seen in memory at a crash.
 BGE's `partie_chargee`, which reorders such lists after a load, was suspected; it is off with `actif=off`.
 
 ## Counts, `bench multi_t107 5`, game d, `actif=off`
