@@ -13,6 +13,9 @@ Read this before the first run. One line for the rule, then what taught it. Find
 - In a sync test the history of each player counts, not only the save: restart one, both or none, and leave and rejoin.
 - A load right after the menu appears can fail with "Mods has not been purchased": the game is asking 2K what the player owns. Seen
   twice in exactly that half second (run 1226-173043, and game f at 17:41); `ready()` waits for the answer.
+- Check a fact before acting on it: `grow` was stopped at turn 49 for a wrong speed, but all our saves had been at Online speed all along.
+- A sync run proves nothing if the event it is about never came: look for the draw in RandCalls.csv before counting it.
+- Builds to compare must differ in the one change only: the `testbed*` branches hold an older `macos_jobs.rs` than the baseline.
 
 ## Measuring
 
