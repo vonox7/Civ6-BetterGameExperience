@@ -29,7 +29,7 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 | agent | branch, worktree | games | task |
 |---|---|---|---|
 | sync | `testbed-sync`, `../civ-6-bge-sync` | a, b | Reproduce and fix desyncs and stuck turns: matches of 50+ turns with several seeds, reloads with one game restarted, a player who rejoins; a bot that uses governors, policies, envoys, trade |
-| crash | `testbed-crash`, `../civ-6-bge-crash` | d (`CIV_BENCH=d`) | Fix the crash at turn 109; 8 clean runs in a row before it counts as fixed. Then the other crashes in BACKLOG.md |
+| crash | `testbed-crash`, `../civ-6-bge-crash` | d (`CIV_BENCH=d`) | Crashes from real matches and the others in BACKLOG.md. For each: can it happen with the mods of the save installed? 8 clean runs in a row before one counts as fixed |
 | speed | `testbed-perf`, `../civ-6-bge-perf` | c | Turn rollover 10 times faster. Alternating A/B runs (`tools/ab.sh`), several of each; the game's state must stay identical |
 | harness | `testbed`, `civ-6-bge` | e (`grow`), f (tests) | Reliable and fast runs, errors found within seconds, shared tools, the shared baseline build |
 | reviewer, one for each fix | `../civ-6-bge-pr-<fix>` | none | Check a fix it did not write: every way into a game, players with and without the fix, macOS with Windows, both architectures. Put it alone on the right base, run the tests, write the text of the pull request |
@@ -56,7 +56,6 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `7654f5c` | BGE | reviewed, prepared as `macos-terrain-rng` (`c0d8e19`, on `origin/main`); one rejoin test decides |
 | Relays when no memory is near: three sync patches get installed (macOS) | `8704156` | BGE | needs long matches and a review |
-| Crash at turn 109, military AI writes past its array | none yet | BGE | cause known |
 | `parallel_saves` | `94128b5` | BGE | no gain proven; loading such a save not tested |
 | `quick_updates`, `event_speed` | `77fd16f` | BGE | no gain proven |
 | Barbarian camps drawn from the synchronised generator | none yet | BBG | an idea, compared by the sync agent |
@@ -71,7 +70,10 @@ Keep this section current at every review. The journals are newer in the details
   request on `fork`. `fork/main` is 35 commits behind `origin/main`: against it the pull request would show those too.
   After that the cure that does not depend on each player's history, for Windows as well.
 - **Relays** `8704156` (`testbed-sync`): three sync patches that never got installed on this Mac now are. 2 short runs ok; needs long matches.
-- **Crash at turn 109**: the code that writes past its array is known (journal/crash.md), no fix yet. It also costs speed runs.
+- **Crash at turn 109**: comes from our test save, not from BGE. `multi_t107` was saved with 12 mods (Real Strategy among them) that are
+  not installed here; the AI then writes past an array (journal/crash.md). No change in BGE. The crash agent still proves that this
+  is the only cause, then goes on to crashes from real matches. `civ.py` is to refuse saves whose mods are missing; speed runs move
+  to the `ai_*` saves.
 - **Speed**: `parallel_saves`, `quick_updates`, `event_speed` built, no gain proven. The A/B runs were going on.
 - **Harness**, given to its agent, not done: wait until the game knows its DLC before a load (dialog "One or more Mods has not been
   purchased"); fail within seconds; let desync and crash runs overlap; `grow` to turn 250; the merge of the tools of all branches;
