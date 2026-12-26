@@ -1,17 +1,86 @@
 # Journal: crashes
 
-## Now (2026-12-26, 17:58; stopped by hand, everything of game d is closed)
+## Now (2026-12-26, 18:36, offline)
 
-- **Turn 109 crash and the crashes while quitting: caused by our test save, not by BGE.** `multi_t107` was played with the AI mod Real
-  Strategy, which is not installed here. Its operations of type 9 are counted past the end of an array of 7. No BGE commit (agreed).
-- **Shown**: with the array made larger (`tools/optypes.c`), 0 writes to freed memory in 5 turns, 5 watchpoint hits in 3 turns without.
-- **Closed: 8 runs of 8 clean** with `tools/optypes.c` and BGE's normal options (queue/2_crash.log). `multi_t107` is not used any more.
-- **Not tested: whether the load menu refuses `multi_t107`.** From its code only: `LoadSaveMenu_Shared.lua` line 536 disables the button
-  if `Modding.CheckRequirements` has errors. `tools/menu_check.py` is written for this and has **never run**.
-- TBB pure virtual call, the only crash known from real matches: BGE has a fix since ee33d65, cause probable, not proven (17:44).
-- Game d's cfg is back to normal (`maj_auto=off`, `job_queue=on`).
+- No new Civ6 reports from 17:58 through 18:36:12. Game d stays offline while the queue owns the games.
+- The libtbb race fits both real-match reports. Causation remains unproven. Baseline-1 has #44's queue fix but **no detector for destroyed jobs**.
+  The skipped-task check suggested at 17:44 cannot work with this build.
+- The missing-mod crash stays closed. After the queue releases d, merge `testbed`
+  and run the `ai_t49` check below. No load or shutdown tested in this pass.
 
-Next: new crashes on the saves of `grow`. Do not run `multi_t107` again; the entries below that do are history.
+## 18:35 Offline regression plan for grow (2026-12-26)
+
+`saves.py ai_t2 ai_t25 ai_t49` found Online speed and 25 installed mod IDs on each. `tools/save_check.py` decoded
+9,752,828 / 11,610,410 / 12,999,640 bytes respectively. All three end the compressed payload with `00 00 ff ff`
+and decode to the same lengths with a final empty DEFLATE block appended in memory. The tool's `eof False`
+is expected for this flush (see [perf](perf.md)). This checks the streams only. No `bench-ai_t*` in RUNS.md yet.
+
+**Gap in `civ.py` at testbed `0336efc`.** `grow` never calls `archive`. `bench` checks reports and writes
+`result` **before** stopping d, then archives immediately. A quit crash can leave `ok` and a late report
+can miss the archive too. Check DiagnosticReports again after shutdown. The report filter uses mtime alone,
+so run alone and match the process and time if anything appears.
+
+From this worktree root **only once the queue is finished**, with d reserved, idle and still on its normal cfg
+(`maj_auto=off`, `job_queue=on` checked offline). Merge first and resolve any conflicts before running.
+Check the preflight still prints Online and all mods installed. Run the bench in a background session if needed.
+
+```bash
+git merge refs/heads/testbed
+python3 -B testbed/saves.py ai_t49
+```
+
+```bash
+tb="$HOME/Library/Application Support/BetterGameExperience/testbed"
+since=$(date '+%Y-%m-%d %H:%M:%S')
+(
+  head -1 "$tb/builds/baseline/VERSION" || exit 1
+  unset CIV_INSERT CIV_PROFILE CIV_MISSING_MODS CIV_BBG
+  trap 'python3 testbed/civ.py stop d' EXIT
+  CIV_BENCH=d CIV_NOTE=grow-quit python3 testbed/civ.py bench ai_t49 5 "$tb/builds/baseline"
+)
+```
+
+In the same shell, allow for report creation and repeat the last check before the next run.
+
+```bash
+sleep 5
+run=$(find "$tb/runs" -maxdepth 1 -type d -name '*-bench-ai_t49' -newermt "$since" -print)
+if [ -d "$run" ]; then
+  cat "$run/result" "$run/turns.csv"
+  grep -F "jobs: sent through libtbb's queue" "$run/d/RolloverProxy.log"
+fi
+find "$tb/runs" "$HOME/Library/Logs/DiagnosticReports" -name 'Civ6*.ips' -newermt "$since" -print
+```
+
+Require five recorded turns after the autoplay handoff, `ok`, the hook line, and no new matching report through
+exit. Missing evidence, a lost process or a stall is inconclusive. This tests single-player reload, play and exit
+from a LAN save. Even a clean run cannot establish the race caused either multiplayer crash.
+
+## 18:34 Check the queue's reports and the build behind #44
+
+Read-only check of DiagnosticReports, BGE's crash copies and archived runs since 17:58 found 0 new Civ6 `.ips`.
+At 18:35:30 the newest filename still ended in 172647. All 23 play rows from 1226-181325-play through
+1226-183412-play used `builds/main-fed7526` (19 ok, 4 desync). None exercised #44.
+
+Rechecked the two distinct reports cited at 17:44. Both faulting TBB threads show SIGABRT,
+`__cxa_pure_virtual`, exe +0x8cbbec and libtbb +0x18eb0. Both show exe +0x8cac80 and +0x14be7b8 on thread
+index 3, consistent with the view update wait in [the analysis](../../analyses/macos/README.md).
+The stacks do not identify the stale job. The separate `race` test reported in #44's README at `f1b38d7`
+observed 18 early returns in 154,036 rounds on spawn and 0 in 223,249 on enqueue, outside the game.
+No race test rerun here.
+
+`builds/baseline/VERSION` says baseline-1, source `5a2fe5d`. `git diff 5a2fe5d f1b38d7` (local fork tip for #44)
+changes only README text and three comment lines in `startup_proxy/src/macos_jobs.rs`. Both versions redirect the
+exe's spawn import to enqueue. Neither counts sends nor checks the job before execution. The 17:44 counters and
+`jobs: task skipped` belong to the instrumented code (see `ee33d65`), not to this baseline. Here `job_queue=off`
+just disables the hook. The baseline loader binary contains the queue and disabled messages and no skipped-task string.
+Check installation in the log, never infer zero stale jobs from silence.
+
+## 17:58 Closed the missing-mod investigation
+
+8 of 8 clean with `tools/optypes.c` and BGE's usual options (queue/2_crash.log), no product change.
+The menu refusal was inferred from `LoadSaveMenu_Shared.lua` line 536 only. `tools/menu_check.py` never ran.
+Do not reopen this save. Earlier entries are historical.
 
 ## 17:49 With a larger array nothing is written to freed memory
 
