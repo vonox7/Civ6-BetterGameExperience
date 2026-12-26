@@ -23,6 +23,9 @@
     python3 civ.py shot [a|b|c|d]     screenshots of the windows
     python3 civ.py stop [a|b|c|d]     all of them without a name
 
+Without a dylib folder, games run the shared build in builds/baseline (its VERSION file says what is in it).
+CIV_INSERT=<dylib> injects one more library, CIV_PROFILE=1 records a bench for turnprofile.py.
+
 Runs are kept in ~/Library/Application Support/BetterGameExperience/testbed/runs, with the logs of the games. RUNS.md there
 lists them all; CIV_NOTE="what this run is for" in the environment adds a note.
 
@@ -50,9 +53,11 @@ CIV = "Sid Meier's Civilization VI"
 EXE = SUPPORT / "Steam/steamapps/common" / CIV / "Civ6.app/Contents/MacOS/Civ6_Exe_Child"
 BGE = SUPPORT / "BetterGameExperience"
 BED = BGE / "testbed"
+# The build every command uses when none is given. The orchestrator decides what goes in: see README.md.
+BASELINE = BED / "builds/baseline" if (BED / "builds/baseline/VERSION").exists() else BGE / "dylib"
 REPORTS = HOME / "Library/Logs/DiagnosticReports"
-PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30, "e": 40}  # name -> offset of its ports; a and b play each other, c and d are
-                                                         # for bench, e for grow
+PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30, "e": 40, "f": 50}  # name -> offset of its ports; a and b play each other, c and d are
+                                                         # for bench, e for grow, f to test the testbed
 WINDOW = (1024, 768)
 GAME_NAME = "bge-testbed"
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
@@ -61,8 +66,6 @@ STAGGER = 5
 # Seconds without any Lua request after which a game quits by itself, should whoever started it be gone.
 IDLE_QUIT = 600
 # Seconds a turn of bench may take before it counts as stuck. CIV_TURN_LIMIT raises it for slow, instrumented runs.
-# Games with light graphics. Not those of bench: its times must be those of a player.
-LIGHT = "abe"
 TURN_LIMIT = int(os.environ.get("CIV_TURN_LIMIT", 60))
 
 
@@ -103,14 +106,6 @@ class Player:
                            "EnableAudio": 0, "EnableBugCollection": 0}.items():
             text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
         options.write_text(text)
-        if self.name in LIGHT:
-            graphics = self.user / "GraphicsOptions.txt"
-            text = graphics.read_text()
-            for key, value in {"VSync": 0, "ReducedAssetTextures": 1, "ReducedTerrainMaterials": 1, "TerrainQuality": 0,
-                               "ShadowMapResolution": 1024, "EnableShadows": 0, "EnableBloom": 0, "EnableDynamicLighting": 0,
-                               "EnableCloudShadows": 0, "MSAA": 0}.items():
-                text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
-            graphics.write_text(text)
         # Aspyr's preference wins over FullScreen, which the game then rewrites from it.
         prefs = self.support / CIV / "Aspyr/Data.json"
         data = json.loads(prefs.read_text())
@@ -144,13 +139,15 @@ class Player:
             # A new file each time: macOS kills a process that maps a signed file rewritten in place.
             (self.bge / "dylib" / lib).unlink(missing_ok=True)
             shutil.copy(Path(dylibs) / lib, self.bge / "dylib" / lib)
-        (self.bge / "dylib/source").write_text(str(dylibs))
+        (self.bge / "dylib/source").write_text(build_name(dylibs))
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_IDLE_QUIT=str(IDLE_QUIT), CIV_TUNER_OFFSET=str(self.offset),
                    CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
-                   DYLD_INSERT_LIBRARIES=f"{self.bge / 'dylib/libBGE_Chargeur.dylib'}:{BED / 'shim.dylib'}")
+                   DYLD_INSERT_LIBRARIES=":".join(filter(None, [
+                       str(self.bge / "dylib/libBGE_Chargeur.dylib"), str(BED / "shim.dylib"), os.environ.get("CIV_INSERT"),
+                       os.environ.get("CIV_PROFILE") and str(build("sampler", "sampler.c"))])))
         with open(self.home / "stdout.log", "wb") as out:
             # Own session: the game survives the shell or app that started it.
             # The argument overrides, for this process only, a macOS preference that ignores HOME: it is
@@ -160,7 +157,7 @@ class Player:
         self.pidfile.write_text(str(p.pid))
 
     def dylibs(self):
-        """The folder its BGE came from."""
+        """The build it was started with, as in RUNS.md."""
         source = self.bge / "dylib/source"
         return source.read_text() if source.exists() else "?"
 
@@ -266,12 +263,25 @@ def restore_preference():
         KEPT_PREFERENCE.unlink()
 
 
-def build_shim():
-    lib, src = BED / "shim.dylib", HERE / "shim.m"
+def build_name(dylibs):
+    """For RUNS.md: the folder, and the first line of its VERSION. Two baselines never look the same."""
+    version = Path(dylibs) / "VERSION"
+    name = str(dylibs).replace(str(BED / "builds"), "builds").replace(str(HOME), "~")
+    return f"{name} ({version.read_text().splitlines()[0]})" if version.exists() else name
+
+
+def build(name, source):
+    """A library to inject, from its source in this folder."""
+    lib, src = BED / f"{name}.dylib", HERE / source
     if not lib.exists() or lib.stat().st_mtime < src.stat().st_mtime:
         subprocess.run(["clang", "-dynamiclib", "-O2", "-Wall", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ImageIO", "-arch", "arm64", "-arch", "x86_64",
                         "-o", f"{lib}.new", src], check=True)
         os.replace(f"{lib}.new", lib)  # Running games keep the old file.
+    return lib
+
+
+def build_shim():
+    build("shim", "shim.m")
 
 
 def steam():
@@ -299,7 +309,7 @@ def menu(p, dylibs):
         need(wait(p.ready, 60), f"{p.name}: main menu, logged on")
 
 
-def start(dylibs=BGE / "dylib", players=None):
+def start(dylibs=BASELINE, players=None):
     BED.mkdir(parents=True, exist_ok=True)
     build_shim()
     steam()
@@ -387,7 +397,7 @@ LOAD_MATCH = """
         IsAutosave = false, IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_LAN)"""
 
 
-def resume(name, restart="none", dylibs=BGE / "dylib"):
+def resume(name, restart="none", dylibs=BASELINE):
     """Both games back in a saved match, through the lobby."""
     for p in ALL:
         if p.name in restart.replace("none", ""):
@@ -403,7 +413,7 @@ def resume(name, restart="none", dylibs=BGE / "dylib"):
     time.sleep(3)  # The end of the load drops the connection of the tuner once more.
 
 
-def rejoin(restart="none", away=0, dylibs=BGE / "dylib"):
+def rejoin(restart="none", away=0, dylibs=BASELINE):
     """b leaves the match a is playing, over the main menu or by a restart of its game, and joins it again.
     Meanwhile a plays `away` turns alone, with an AI in b's place."""
     name = A.ask("InGame", "GameConfiguration.GetValue('GAME_NAME')")
@@ -497,13 +507,16 @@ def log_run(run, dylibs):
     times = [float(line.split(",")[-1]) for line in (run / "turns.csv").read_text().split("\n")[1:] if line]
     mean = f"{sum(times) / len(times):.2f}" if times else ""
     others = " ".join(p.name for p in EVERY if p.pid() and not (run / p.name).exists())
+    # Switches of BGE in the first game, if they are not the usual ones.
+    cfgs = [(p.bge / "rollover_proxy.cfg").read_text().split() for p in EVERY if (run / p.name).exists()]
+    cfg = "".join(f" {line}" for line in cfgs[0] if line not in ("maj_auto=off", "job_queue=on")) if cfgs else ""
     index = BED / "runs/RUNS.md"
     if not index.exists():
         index.write_text("One line per run, written by civ.py. `+`: with uncommitted changes. Others: games open beside it at the end.\n\n"
                          "| run | result | turns | mean s | load | others | harness | BGE | note |\n|---|---|---|---|---|---|---|---|---|\n")
     with open(index, "a") as f:
         f.write(f"| {run.name} | {(run / 'result').read_text().strip()} | {len(times)} | {mean} | {os.getloadavg()[0]:.0f} | {others} "
-                f"| {source} | {str(dylibs).replace(str(HOME), '~')} | {os.environ.get('CIV_NOTE', '')} |\n")
+                f"| {source} | {dylibs}{cfg} | {os.environ.get('CIV_NOTE', '')} |\n")
 
 
 def play(turns=10, seed=1):
@@ -574,7 +587,17 @@ def load(save, player="c"):
     p.lua("LoadScreen", "OnActivateButtonClicked()")
 
 
-def bench(save, turns=5, dylibs=BGE / "dylib"):
+def save_profile(run, marks):
+    """Stops the sampler of a bench and keeps what it wrote, for turnprofile.py."""
+    written = C.home / "profile.bin"
+    written.unlink(missing_ok=True)
+    os.kill(C.pid(), signal.SIGUSR2)
+    if wait(written.exists, 30):
+        shutil.move(written, run / "profile.bin")
+        (run / "turns.txt").write_text("\n".join(marks) + "\n")
+
+
+def bench(save, turns=5, dylibs=BASELINE):
     """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
     quiet([C])
     began, run = time.time(), new_run(f"bench-{save}")
@@ -592,7 +615,7 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
             AutoplayManager.SetTurns({int(turns) + 1}) AutoplayManager.SetReturnAsPlayer(me)
             AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
         # The first change of turn also holds the switch to autoplay: not counted.
-        t0 = None
+        t0, marks = None, []
         while turn < first + int(turns) + 1:
             now = wait(lambda: (lambda t: t if t and t > turn else None if C.pid() else -1)(C.turn()), TURN_LIMIT, 0.05)
             if not now or now < 0:
@@ -607,7 +630,12 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
             if t0:
                 times.append(t - t0)
                 print(f"turn {turn}: {t - t0:.2f} s", flush=True)
+            if not t0 and os.environ.get("CIV_PROFILE"):
+                os.kill(C.pid(), signal.SIGUSR2)
             t0, turn = t, now
+            marks.append(f"{turn} {t:.4f}")
+        if marks and os.environ.get("CIV_PROFILE") and C.pid():
+            save_profile(run, marks)
     except (OSError, TunerError) as e:
         result = f"LOST the game: {e!r}"
     if result == "ok":  # Two builds that play the same turns must end in the same state.
@@ -621,10 +649,10 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
     (run / "result").write_text(result + "\n")
     C.stop()  # Left open, it would slow down every other run.
     print(f"result: {result}, {len(times)} turns, mean {sum(times) / max(len(times), 1):.2f} s, total {sum(times):.1f} s")
-    archive(run, [C], began, dylibs)
+    archive(run, [C], began, C.dylibs())
 
 
-def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
+def grow(name, until=250, every=25, load_from=None, dylibs=BASELINE):
     """Game e hosts a LAN match alone and lets the AI play every civilization, up to turn `until`. Keeps a save
     `<name>_t<turn>` every `every` turns, for bench and for resume. `load_from`: goes on from such a save."""
     p, until, every = Player("e"), int(until), int(every)
@@ -666,7 +694,7 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
     p.stop()
 
 
-def reload_test(name, restart="b", turns=5, runs=3, dylibs=BGE / "dylib"):
+def reload_test(name, restart="b", turns=5, runs=3, dylibs=BASELINE):
     """Resumes a saved match and plays it on, `runs` times: which history of the two games desyncs?
     The first run starts both games afresh: it is a control, and gives a game that is not restarted its history."""
     quiet(ALL)  # Before the games start: waiting with two idle ones would spoil the times of others.
@@ -683,7 +711,7 @@ def reload_test(name, restart="b", turns=5, runs=3, dylibs=BGE / "dylib"):
         print("\n".join(results))
 
 
-def rejoin_test(name, restart="none", before=1, away=0, after=4, runs=3, dylibs=BGE / "dylib"):
+def rejoin_test(name, restart="none", before=1, away=0, after=4, runs=3, dylibs=BASELINE):
     """Plays a saved match `before` turns, lets b leave and join again after `away` turns, and plays `after` more.
     Both games start afresh. A desync is followed by a reload of everyone, without restarts: does that heal it?"""
     quiet(ALL)

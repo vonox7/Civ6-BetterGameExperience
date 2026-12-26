@@ -33,6 +33,35 @@ python3 testbed/civ.py stop
 - `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1.
 - `bench` uses the game's autoplay. Turn N is timed from the start of N to the start of N + 1.
 
+## Which BGE runs
+
+- **`builds/baseline`** (in the data folder, `BetterGameExperience/testbed`), for every command without a dylib folder. The first
+  line of its `VERSION` is its number and source, the rest lists the fixes in it. The player's installed BGE is not used.
+- The column BGE of RUNS.md names the folder, that line, and switches in `rollover_proxy.cfg` other than the usual two. The file
+  stays as it is in the game's home from run to run: put it back after a test.
+- Only the orchestrator changes the baseline: fixes that are reviewed and proven by runs. Never compare times across two
+  baselines, and name both builds in every comparison.
+- Give your own builds a `VERSION` too: first line `<what>, source <commit>`.
+
+## Shared tools
+
+Run from `testbed/`. Run folders are those of `runs/`, addresses those of the arm64 disassembly.
+
+| question | call |
+|---|---|
+| Is one build or setting faster than another? | `tools/ab.sh <result file> <save> <turns> <n> <name>:<folder in builds>:<cfg line>,<cfg line> ...`: alternating runs in game c. Overwrites the cfg of game c |
+| How often does a run fail? | `tools/repeat.sh <label> <n> [dylib folder]`: `bench` in game d, n times, and what ran beside it |
+| Where does the time of a turn go? | `CIV_PROFILE=1 python3 civ.py bench <save> 3`, then `turnprofile.py <run> threads`, `tree`, `flat`, `callers`. Slows turns by half: only the shares count |
+| What does Game Core wait for between players? | a build with `tools/diag/macos_diag_perf.rs`, then `tools/waits.py <stdout.log>` and `tools/stuck.py <stdout.log>` |
+| Who writes to freed memory? | `tools/freewatch.c`, injected with `CIV_INSERT=<dylib>`: how to build it is at its top. **Its first version hung the game itself** (its watchpoint fired for ever, journal/crash.md): suspect the tool before the game |
+| Which code crashed? | `python3 crash.py <file.ips>...`: stack of the thread that crashed |
+| What does the function at an address do? | `tools/dis.sh gc\|exe <hex address>` |
+| Who calls it? | `python3 tools/callers.py gc\|exe <hex address without 0x>...`, once `dis.sh` has run |
+| Which vtables does a class have? | `python3 tools/vt.py gc\|exe <RTTI name>` |
+| Is a save complete? | `python3 tools/save_check.py <file>...`: decompresses it, prints a checksum of its content |
+| A quick build for arm64 | `tools/build.sh <name>`, into `builds/<name>`. For pull requests and the baseline: `macos_dylibs.sh` |
+| Does anything need a look? | `python3 watch.py 0` |
+
 ## Known traps
 
 - Two games logging on to 2K at the same instant: one is refused, and hosting then hangs. `start` waits 5 s
