@@ -462,13 +462,15 @@ def log_run(run, dylibs):
     times = [float(line.split(",")[-1]) for line in (run / "turns.csv").read_text().split("\n")[1:] if line]
     mean = f"{sum(times) / len(times):.2f}" if times else ""
     others = " ".join(p.name for p in EVERY if p.pid() and not (run / p.name).exists())
+    inserted = [Path(lib).name for lib in os.environ.get("CIV_INSERT", "").split(":") if lib]
+    note = ", ".join(filter(None, [os.environ.get("CIV_NOTE")] + [f"with {lib}" for lib in inserted]))
     index = BED / "runs/RUNS.md"
     if not index.exists():
         index.write_text("One line per run, written by civ.py. `+`: with uncommitted changes. Others: games open beside it at the end.\n\n"
                          "| run | result | turns | mean s | load | others | harness | BGE | note |\n|---|---|---|---|---|---|---|---|---|\n")
     with open(index, "a") as f:
         f.write(f"| {run.name} | {(run / 'result').read_text().strip()} | {len(times)} | {mean} | {os.getloadavg()[0]:.0f} | {others} "
-                f"| {source} | {str(dylibs).replace(str(HOME), '~')} | {os.environ.get('CIV_NOTE', '')} |\n")
+                f"| {source} | {str(dylibs).replace(str(HOME), '~')} | {note} |\n")
 
 
 def play(turns=10, seed=1):
