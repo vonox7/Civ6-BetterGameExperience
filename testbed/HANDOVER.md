@@ -42,6 +42,14 @@ python3 testbed/civ.py stop                                       # closes the t
 - One user per game: a and b sync, c speed, d crashes, e `grow`.
 - macOS crash messages stay on (the player's choice); they block nothing.
 
+## For the orchestrator
+
+- Always have `python3 testbed/watch.py 15` running in the background. It ends, and so wakes you, when a game burns CPU with
+  nobody driving it, a run holds the others up, or an agent stops committing or writing its journal; after 15 minutes anyway.
+- At every wake-up: act on each `!` line, read the new journal entries, compare RUNS.md with what agents claim, tell an agent
+  that is stuck or repeats itself, then start the watch again. Do not wait for agents to report.
+- Before opening a pull request: read the diff, and see the runs that prove it.
+
 ## Keeping the journal
 
 Written for the next agent, after **every** finding, failed idea or fix, not at the end: you can be killed at any moment.

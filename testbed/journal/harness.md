@@ -10,6 +10,8 @@
 
 ## Entries
 
+- **17:20** `watch.py`: wakes the orchestrator on idle games, long holds of the lock, silent agents. Twice before, waste was only
+  noticed by the player or by chance.
 - **17:10** Idle games left open by `bench` used 2.5 to 5 cores and doubled the turn times of others. `bench` now closes its
   game; games nobody drives for 10 minutes quit (tested with 25 s).
 - **16:20** FireTuner in network games needs two patches: no close at "network session" (0x1014a7a44), and its update of each

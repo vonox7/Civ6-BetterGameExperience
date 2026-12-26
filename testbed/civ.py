@@ -398,8 +398,11 @@ def quiet(players):
     matches that must stay connected. They come out of it when their own run begins."""
     global LOCK
     if not LOCK:
-        LOCK = open(BED / "measuring.lock", "w")
+        LOCK = open(BED / "measuring.lock", "a")
         fcntl.flock(LOCK, fcntl.LOCK_EX)
+        LOCK.truncate(0)  # For watch: who has it.
+        LOCK.write(f"{os.getpid()} {' '.join(sys.argv[1:])[:80]}")
+        LOCK.flush()
     names = [p.name for p in players]
     for p in EVERY:
         if p.pid():
