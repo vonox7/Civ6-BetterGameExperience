@@ -10,7 +10,9 @@ No game, series or agent is running. **Ask the user before starting Civ 6.** The
    One run each on `late_t136`: repeat before quoting it. Corrected build `06c196c`, branch `event-speed` (local). The 2 times of `ab3` are withdrawn (it also sped up
    own moves), and autoplay cannot measure the option, as it has no local player: use `tools/human_turns.py`. `quick_updates` alone 0.17 s (3 %, small but
    the same sign in all rounds), `parallel_saves` alone 0.03 s: noise. One save (`multi_t76`), autoplay, single player. Series `ab3`, [journal/perf.md](journal/perf.md).
-   Next: one more pair, then the game tests under "event_speed, before the pull request". About 3 s of the rest are not animations: profile them. For more than 2 times the computing has to go down.
+   Next: one more pair, then the game tests under "event_speed, before the pull request". **Profiled** (4.15 s a turn, table in
+   [journal/perf.md](journal/perf.md)): computing 1.85 s, autosave 0.52, own moves after the end of the turn 0.45, other animations 0.6, handshake and rest 0.7.
+   In this order: speed up own moves too once the turn has ended (live flag), `parallel_saves` on `late_t136`, `quick_updates` there, then the computing. For more than 2 times the computing has to go down.
 2. **Congress bug (user: players see different world congresses) and other leads from streams**: [journal/streams.md](journal/streams.md). First pass only; watch the clips next.
 3. **Notification panel crash**, see "Crash" 4. Fix for players written and tested offline (`77612a3`, branch `notification-panel-fix`, local only). **Not tried in the game.**
 4. The terrain PR stays on hold: with the BGE reset 6 of 6 rejoins desynced at turn 6. BBG #690 has the published results of both rejoin series.
