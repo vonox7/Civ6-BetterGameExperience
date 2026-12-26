@@ -4,14 +4,14 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-26, 18:51. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
+As of 2026-12-26, 19:07. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
 |---|---|---|---|
 | **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
 | 1a. No desync after resuming a saved match | yes | ~80 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested; also 3 of 3 clean with BBG #690 alone |
-| 1b. No desync when a player rejoins a running match | yes | ~50 % | BGE reset alone desynced in all 6 tests, including 3 same-turn returns. BBG #690 passed 3 of 3 but no camp was drawn during the absence |
+| 1b. No desync when a player rejoins a running match | yes | ~70 % | BBG #690 passed 6 of 6 on one save, including 3 missed camp shuffles. Unpatched BBG desynced in all 6 controls. BGE reset alone regressed same-turn returns |
 | 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~5 % | never played; the longest test match had 12 turns |
 | 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
 | 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |

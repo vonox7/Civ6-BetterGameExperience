@@ -2,7 +2,7 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-26, 18:52, one series at a time)
+## Now (2026-12-26, 19:07, one series at a time)
 
 **One owner for all games.** Check `pgrep -fl queue/run`, active `civ.py` processes and
 `BetterGameExperience/testbed/queue/progress.log`. While the queue owns them, **no other games and no global stop**.
@@ -11,15 +11,17 @@ Read the individual results in `queue/*.log` and RUNS.md. A zero exit can includ
 1. A through D finished. The harness stopped the queue after D1 and verified all games closed at 18:52.
    **Hold the terrain PR.** All three same-turn rejoins and all three one-turn absences desynced at turn 6 with the BGE reset.
    All six passed five turns after everyone reloaded. All three same-turn controls without the reset passed.
-2. Sync has the next series alone. Run the shifted rejoin test in [its journal](journal/sync.md).
-   The user approved updating the tests section of BBG #690 with verified rejoin results.
+2. The shifted rejoin tests finished. No game running. With the user's approval, the tests section of BBG #690
+   now includes both rejoin series. The user asked to conserve tokens and limit parallel work. Keep one topic active at a time.
 3. Outstanding queue steps can be resumed with `bash "$HOME/Library/Application Support/BetterGameExperience/testbed/queue/run3.sh" E F`.
    E compares three speed options on `multi_t76` alone. Check `perf/ab2.txt` and game c's config before and after.
-   F grows the AI match from turn 49. Skip finished steps.
+   F grows the AI match from turn 49. Skip finished steps. Before E, have harness integrate the tested A/B cleanup
+   from `testbed-perf` (`435f66a`) and check the report tool on that branch.
 
 - **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
 - **Desync after a resume**: reproduced (5 of 5), cured by the BGE fix (0 of 4) and by BBG #690 (0 of 3).
-- **Desync after a rejoin** occurred in all three controls when b missed a camp draw on turn 5. BBG #690 stayed in sync in three runs with camps after rejoining, but no camp during the absence. Shift the absence to turn 6 in both builds.
+- **Desync after a rejoin** occurred in 6 of 6 controls and 0 of 6 runs with BBG #690. Only the second set of three
+  exercised a missed camp draw in both builds. See [the sync journal](journal/sync.md) for the controls and reload results.
 - **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. With `tools/optypes.c` 8 runs of 8 clean. **Closed; the save is not used any more.**
 - **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times. For more: the plan
   below ("Speed"), after the user's answers of 18:10. Baseline still to be measured on a save whose mods are all here.
@@ -32,7 +34,7 @@ The user's own, opened on 2026-12-26. Both fixes are in the default configuratio
 
 | pull request | what it fixes | in our tests |
 |---|---|---|
-| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Desyncs with barbarian camps: draws them from the game's synchronised generator (`Game.GetRandNum`), and the chance of the setting "Civilized" no longer depends on who rejoined. **Proven in the game for resuming: 3 of 3 clean, 5 of 5 desynced without** (journal/sync.md); in its text since 18:25. Its text lists as untested: "Civilized", rejoining, Windows | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
+| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
 Both were open at 18:35. Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
@@ -50,7 +52,7 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 
 ## Open work
 
-### Variety: bugs that need a certain leader, map or setting (idea of the user, 2026-12-26; nothing built yet)
+### Variety: bugs that need a certain leader, map or setting (draft in `tools/variety.py`, preview only)
 
 Many desyncs only show in rare situations: the camp desync needs a camp to be placed, the Martyr one a condemned unit with that promotion. Repeating one save
 finds none of the others. So **new test games should differ from each other**, and rare events be provoked instead of waited for.
@@ -89,7 +91,7 @@ Speed the same way: a result counts once it holds on at least two different late
 
 
 **Sync**
-1. Test a rejoin with a camp drawn during the absence and another after it. Test Civilized separately.
+1. Test Civilized separately. The turn 6 absence already covers a missed camp shuffle followed by another on turn 7.
 2. Decide whether the BGE reset still helps once BBG #690 is installed. Check mixed builds.
 3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
 4. Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.

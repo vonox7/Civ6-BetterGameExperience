@@ -1,11 +1,18 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-26, 18:36)
+## Now (2026-12-26, 19:07)
 
-- With BBG #690, 3/3 clean on resume and 3/3 clean after a rejoin. **None of those rejoins missed a camp draw.**
-  With BBG as installed, 3/3 rejoining after missing a camp draw desynced. D0 and D1 are testing the BGE terrain reset alone.
-- Next, once the queue releases a and b and the orchestrator gives the go-ahead, merge `testbed`. Shift both series
-  forward one turn so that b should miss a draw in each build. Run one command at a time in the background.
+- Both games closed. BBG #690 alone passed 3/3 resumes and 3/3 rejoins with a missed camp shuffle.
+  Without it the matched runs desynced 5/5 and 3/3. **Hold the BGE terrain reset**. It introduced a same-turn rejoin failure.
+- Next, after merging `testbed` and only when a and b are free, repeat with b restarted instead of returning through the menu.
+  In the commands below change `none 2 1 5 3` to `b 2 1 5 3`. Use the pre-rejoin archive for b's earlier history.
+  Civilized, mixed builds, Windows, x86_64 at runtime and the real match remain untested. Relay fix `8704156` has only two short runs.
+  `tools/bot_next.lua` has never run. No 50-turn match yet.
+
+## 19:07 Rejoin during a camp shuffle
+
+Same save and players as 18:36. Two LAN clients on one Mac, no process restart during the rejoin.
+Testbed-sync `1311895`, no BGE terrain reset. Logs in `queue/{C2,B2}_rejoin_turn6.log`.
 
 ```bash
 B="$HOME/Library/Application Support/BetterGameExperience/testbed/builds"
@@ -13,10 +20,31 @@ CIV_BBG="$B/bbg-pr690" CIV_NOTE="BBG 690, away on turn 6" python3 -u testbed/civ
 CIV_BBG=none CIV_NOTE="control, away on turn 6" python3 -u testbed/civ.py rejoin_test sync_camps_t3 none 2 1 5 3 "$B/main-fed7526"
 ```
 
-- In each run check `RandCalls.csv` for `AddBarbCamps` before departure on both, on turn 6 on a only, and after returning
-  on both (expected turn 7). Check `Shuffling table entry - Lua` too for #690. Other open tests include Civilized,
-  mixed builds, Windows, x86_64 at runtime and the real match. Relay fix `8704156` has only two short runs.
-  `tools/bot_next.lua` has never run. No 50-turn match yet.
+| BBG | post-rejoin runs (1226-) | game state on turns 6–10 | after all reloaded |
+|---|---|---|---|
+| #690 (C2) | 185435, 185633, 185830 | 3/3 clean | unnecessary |
+| installed (B2) | 190032, 190315, 190558 | desync at 10, 8, 10 (10, 34, 10 lines) | 190117 clean, 190357 desync at 12, 190647 desync at 13 |
+
+- `python3 testbed/tools/rejoin_camps.py --before 2 --away 1 --shuffle 1226-{185435,185633,185830}-play` passed all three.
+  Both clients logged 73 draws on turn 4. On 6 a alone shuffled 60 times. Both shuffled on 7 (64, 57, 64 draws
+  respectively). First and third pairs shuffled again on 9 and 10 (65 and 59 draws). Every shared shuffle row matched.
+- B2 checked with the same tool without `--shuffle`. All had `AddBarbCamps` on 4 and 5 on both, 6 on a only,
+  7 on both, then 9 and 10 in the first and third or 8 in the second. Terrain draws are not logged with installed BBG.
+  All three state diffs include the plot hash and barbarian units. After reload, all three had another camp call on both
+  clients on the next turn. Only the first stayed clean across five state comparisons.
+
+## 18:52 The terrain reset alone regresses same-turn rejoining
+
+Installed BBG and `pr-terrain-rng` (`c0d8e19`), same save. All six desynced at turn 6. Only b reset on rejoining,
+after 73 draws. All differences were barbarian units and the plot hash.
+
+| turns away | runs (1226-) | AddBarbCamps on a / b | differing lines | both reloaded, clean on 6–10 |
+|---|---|---|---|---|
+| 0 (D0) | 183805, 184043, 184321 | both 4, 5, 6 | 8 | 183845, 184127, 184400 |
+| 1 (D1) | 184557, 184833, 185110 | 4, 5, 6 / 4, 6 | 12 | 184633, 184911, 185146 |
+
+On reload a reset after 207 draws and b after 134 (D0) or 70 (D1). Both had camp calls on 7, 9 and 10.
+Without the reset the same-turn control was clean 3/3.
 
 ## 18:36 Camp draws around a rejoin
 
