@@ -14,12 +14,12 @@ game, with and without AIs. Fixes may go into BGE, BBG, or the game through BGE.
 
 | topic | branch and worktree | read with |
 |---|---|---|
-| desyncs, stuck turns | `testbed-sync`, `../civ-6-bge-sync` | `git show testbed-sync:testbed/journal/sync.md` |
-| crashes | `testbed-crash`, `../civ-6-bge-crash` | `git show testbed-crash:testbed/journal/crash.md` |
-| turn times | `testbed-perf`, `../civ-6-bge-perf` | `git show testbed-perf:testbed/journal/perf.md` |
+| desyncs, stuck turns | `testbed-sync`, `.worktrees/sync` | `git show testbed-sync:testbed/journal/sync.md` |
+| crashes | `testbed-crash`, `.worktrees/crash` | `git show testbed-crash:testbed/journal/crash.md` |
+| turn times | `testbed-perf`, `.worktrees/perf` | `git show testbed-perf:testbed/journal/perf.md` |
 | the testbed itself | `testbed`, this folder | [journal/harness.md](journal/harness.md) |
 
-3. `git log testbed..testbed-<topic>` and `git -C ../civ-6-bge-<topic> status`: work that is not in the journal yet.
+3. `git log testbed..testbed-<topic>` and `git -C .worktrees/<topic> status`: work that is not in the journal yet.
 4. `~/Library/Application Support/BetterGameExperience/testbed/runs/RUNS.md`: every run, written by `civ.py` itself. The folder
    of a run has its logs, game states and crash reports.
 

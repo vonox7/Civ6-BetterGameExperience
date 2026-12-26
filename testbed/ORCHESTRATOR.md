@@ -38,11 +38,11 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 
 | agent | branch, worktree | games | task |
 |---|---|---|---|
-| sync | `testbed-sync`, `../civ-6-bge-sync` | a, b | Reproduce and fix desyncs and stuck turns: matches of 50+ turns with several seeds, reloads with one game restarted, a player who rejoins; a bot that uses governors, policies, envoys, trade |
-| crash | `testbed-crash`, `../civ-6-bge-crash` | d (`CIV_BENCH=d`) | Crashes from real matches and the others in BACKLOG.md. For each: can it happen with the mods of the save installed? 8 clean runs in a row before one counts as fixed |
-| speed | `testbed-perf`, `../civ-6-bge-perf` | c | Turn rollover 10 times faster. Alternating A/B runs (`tools/ab.sh`), several of each; the game's state must stay identical |
+| sync | `testbed-sync`, `.worktrees/sync` | a, b | Reproduce and fix desyncs and stuck turns: matches of 50+ turns with several seeds, reloads with one game restarted, a player who rejoins; a bot that uses governors, policies, envoys, trade |
+| crash | `testbed-crash`, `.worktrees/crash` | d (`CIV_BENCH=d`) | Crashes from real matches and the others in BACKLOG.md. For each: can it happen with the mods of the save installed? 8 clean runs in a row before one counts as fixed |
+| speed | `testbed-perf`, `.worktrees/perf` | c | Turn rollover 10 times faster. Alternating A/B runs (`tools/ab.sh`), several of each; the game's state must stay identical |
 | harness | `testbed`, `civ-6-bge` | e (`grow`), f (tests) | Reliable and fast runs, errors found within seconds, shared tools, the shared baseline build |
-| reviewer, one for each fix | `../civ-6-bge-pr-<fix>` | none | Check a fix it did not write: every way into a game, players with and without the fix, macOS with Windows, both architectures. Put it alone on the right base, run the tests, write the text of the pull request |
+| reviewer, one for each fix | `.worktrees/pr-<fix>` | none | Check a fix it did not write: every way into a game, players with and without the fix, macOS with Windows, both architectures. Put it alone on the right base, run the tests, write the text of the pull request |
 
 ## What the user decided
 
@@ -56,6 +56,7 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 - **Reference game**: once enough fixes are in the baseline, one session in which only AIs play, from turn 1 to the end, with a
   save about every 5 turns, reused for everything later.
 - Lessons go into [LEARNINGS.md](LEARNINGS.md).
+- Worktrees always inside the repository, in `.worktrees/<topic>` (ignored through `.git/info/exclude`): `git worktree add .worktrees/<topic> <branch>`.
 - Lobby countdown and boot time: improve only what is easy.
 - Results are written to files all the time, since all agents may be killed at any moment.
 - A second Mac is available if needed. Not used so far.
@@ -75,27 +76,25 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 | `quick_updates`, `event_speed` | `77fd16f` | BGE | no gain proven |
 | Barbarian camps drawn from the synchronised generator | none yet | BBG | an idea, compared by the sync agent |
 
-## Under way (2026-12-26, 17:45)
+## Under way (2026-12-26, 18:00: session stopped, no agents running)
 
-Keep this section current at every review. The journals are newer in the details.
+Keep this section current at every review. The `Now` part of each journal has the exact commands.
 
-- **AI-only game**: `grow` had reached turn 49 when Online speed was decided. It starts again at turn 1, Online, a save every 5 turns: a first
-  version to work with now. The reference game follows when the user or the review says the baseline has enough fixes.
-- **Desync fix**: cures the resume with one game restarted (0 desyncs of 4, without it 5 of 5). Review: code correct, better than none
-  even alone. Its two limits are real by reading, not run: a Mac player who rejoins without a restart, and Macs with mixed BGE versions.
-  The sync agent runs the rejoin test with `builds/pr-terrain-rng`; then update the text `builds/pr-terrain-rng.md` and open the pull
-  request on `fork`. `fork/main` was brought up to `origin/main` for it.
-  After that the cure that does not depend on each player's history, for Windows as well.
-- **Relays** `8704156` (`testbed-sync`): three sync patches that never got installed on this Mac now are. 2 short runs ok; needs long matches.
-- **Crash at turn 109**: comes from our test save, not from BGE. `multi_t107` was saved with 12 mods (Real Strategy among them) that are
-  not installed here; the AI then writes past an array (journal/crash.md). No change in BGE. The crash agent still proves that this
-  is the only cause, then goes on to crashes from real matches. `civ.py` is to refuse saves whose mods are missing; speed runs move
-  to the `ai_*` saves.
-- **Speed**: `parallel_saves`, `quick_updates`, `event_speed` built, no gain proven. The A/B runs were going on.
-- **Harness**, given to its agent, not done: wait until the game knows its DLC before a load (dialog "One or more Mods has not been
-  purchased"); fail within seconds; let desync and crash runs overlap; `grow` to turn 250; the merge of the tools of all branches;
-  the baseline build.
-- **Baseline build** (planned): one build for all runs. Only fixes that are reviewed and proven by runs go in. Never compare times
-  across two baselines.
-- **Loop time measured**: boot 21 s, the same with light graphics, so that setting can go; launch to map 15 s with one player and
-  no countdown.
+**First, before any agent starts runs:** merge `testbed` into the topic branches. Only `testbed` waits until the game knows its DLC
+(the dialog "One or more Mods has not been purchased", which the user saw twice), refuses saves with missing mods and checks for Online speed.
+That version was only compiled, so try it with one `play` first. `testbed-sync` changed `host()` and `civ.py` too: expect a conflict.
+
+- **Harness**: the larger rework is unfinished in `testbed/wip/` (runs overlap, error dialogs closed and retried, `grow` every 5 turns). Known
+  problems: a bench on `multi_t76` was stuck on its first turn; `grow` does not switch the victories off.
+- **AI-only game**: `ai_t49` is the latest save, Online speed. Nothing of the late game yet. The reference game comes later, once the
+  baseline has enough fixes.
+- **Desync fix**, branch `macos-terrain-rng` (`c0d8e19`): reviewed. The pull request waits for the rejoin test, which is **undecided**: the one
+  complete run drew no camp after the rejoin. Needs a save where camps keep coming. Then a cure without history, best in BBG
+  (`Game.GetRandNum` in 3 places); ask the user before a pull request there.
+- **Relays** `8704156`: three BGE sync fixes get installed on this Mac for the first time. 2 short runs ok; needs long matches and a review.
+- **Crash at turn 109**: comes from the save `multi_t107` without its mods, not from BGE. 1 of 8 proof runs done, clean. The crash of
+  real matches (TBB, 2 reports) is probably fixed in BGE since ee33d65, not proven.
+- **Speed**: more than half of a turn is waiting. One valid pair, 6.88 s against 6.03 s with `parallel_saves` and `quick_updates`, same end state,
+  under unequal load: **no proven gain**. Removing all waits would give about 2 times; 10 times needs four fifths of the computing gone too.
+  The user has not been asked what to do about that yet: propose a plan for the computing part.
+- **Baseline build** `builds/baseline`: exists, no fixes in it yet.
