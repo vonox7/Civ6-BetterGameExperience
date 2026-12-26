@@ -678,7 +678,7 @@ CLEAR_NOTIFICATIONS = """
 
 def timed_turns(turns, run, times):
     """The turns of a bench: adds the seconds of each to `times`, returns "ok" or why it ended."""
-    turn = first = C.turn()
+    turn = first = C.first = C.turn()
     # In single player the natural disaster screen holds the game until somebody closes it.
     C.lua("NaturalDisasterPopup", """
         if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
@@ -725,7 +725,10 @@ def bench(save, turns=5, dylibs=BASELINE):
         result = timed_turns(turns, run, times)
         if result == "ok":  # Two builds that play the same turns must end in the same state.
             step = f"NO STATE after {len(times)} turns"
-            wait(lambda: not C.pid() or C.ask("InGame", "AutoplayManager.IsActive()") == "false", 20)
+            # At one moment only: autoplay is over and the human player has the turn. Before, one of two equal games said turn 78, the other 79.
+            if not wait(lambda: not C.pid() or C.ask("InGame", "not AutoplayManager.IsActive() and Game.GetCurrentGameTurn() > "
+                                                     f"{C.first + turns + 1} and Players[Game.GetLocalPlayer()]:IsTurnActive()") == "true", 20):
+                print("state: read although the human player does not have the turn")
             state = marked(C.lua("InGame", (HERE / "state.lua").read_text(), 30))
             print("notifications: list left over", C.ask("NotificationPanel", "TestbedLeft"), "times, panel destroyed",
                   C.ask("NotificationPanel", "TestbedRefreshed"), "times")

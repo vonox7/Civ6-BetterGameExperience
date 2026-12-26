@@ -36,7 +36,8 @@ class Game:
         return []
 
     def ask(self, state, expression):
-        return "false"
+        self.asked = expression
+        return "true"
 
     def start(self, dylibs):
         if self.fail == "load":
@@ -77,6 +78,7 @@ class Bench(unittest.TestCase):
         code, result, turns, run, out = self.bench(None)
         self.assertEqual((code, result, turns), (0, "ok", 2))
         self.assertTrue((run / "c.state").exists())
+        self.assertNotIn("although", out)
         self.assertIn("result: ok, 2 turns,", out)
 
     def test_crash_while_reading_the_state(self):

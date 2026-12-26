@@ -28,7 +28,7 @@ if not (mode == "nohook" and "quick_updates=off" not in cfg):
     log.append("next player: asked for " + ("a frame later" if "quick_updates=off" in cfg else "as soon as"))
 if "event_speed=8" in cfg: log.append("animations that hold up a turn: 8 times faster")
 (run / "c/RolloverProxy.log").write_text("\\n".join(log))
-state = f"turn {76 + turns}\\nplayer 0\\nplots {n if mode == 'states' else 1}"
+state = f"turn {77 + turns}\\nplayer 0\\nplots {n if mode == 'states' else 1}"
 (run / "c.state").write_text(state + "\\n"); (run / "result").write_text("ok\\n")
 (run / "turns.csv").write_text("rollover_s\\n" + "2.00\\n" * turns)
 with open(T / "runs/RUNS.md", "a") as f:

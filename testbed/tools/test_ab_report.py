@@ -37,7 +37,7 @@ class Archive(unittest.TestCase):
             "jobs: sent through the queue\nsaves: compressed by one thread\nnext player: asked for " + mode)
         (run / "result").write_text("ok\n")
         (run / "turns.csv").write_text(f"rollover_s\n{seconds}\n")
-        state = f"turn 3\nplayer 0\nplots {plots}"
+        state = f"turn 4\nplayer 0\nplots {plots}"
         (run / "c.state").write_text(state + "\n")
         digest = hashlib.sha256(state.encode()).hexdigest()[:12]
         self.lines.append(f"{name} load=6 2:{seconds} s state: {digest} result: ok, 1 turns, run: {run} ")

@@ -52,7 +52,8 @@ def audit(line, run, row, build, name, cfg, turns):
     first = int(labels[0][0])
     check(labels == [(str(first + i), value) for i, value in enumerate(times)], "wrong turn list")
     state = (run / "c.state").read_text().removesuffix("\n")
-    check(state.startswith(f"turn {first + turns}\nplayer ") and re.search(r"\nplots \d+$", state), "truncated state")
+    check(state.startswith(f"turn {first + turns + 1}\nplayer ") and re.search(r"\nplots \d+$", state),
+          "state truncated or not from the human player's turn after autoplay")
     digest = hashlib.sha256(state.encode()).hexdigest()[:12]
     check(f"state: {digest} " in line, "state hash mismatch")
     return mean(map(float, times)), state
