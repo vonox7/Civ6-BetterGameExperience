@@ -1,13 +1,40 @@
 # Journal: turn times
 
-## Now (2026-12-26, 18:41)
+## Now (2026-12-26, evening)
 
-- The queue has all games. E will compare three switches separately on the same build. **No speed gain proven.**
-- Next, read `queue/E_trial.log`, `perf/ab2.txt` and the run archives. Check each option in the actual game log,
-  timing, contention and final states. Do not mix the 2-turn trial into the 5-turn runs.
-- **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
+- **Waiting for the user's go-ahead: start no game before it.** No game was started in this session. **No speed gain proven.**
+- Ready: `testbed/tools/speed_series.sh` does everything in one go (trial, check of the hooks, 4 variants x 3 rounds, report). Start, from the
+  repository:
+
+  ```bash
+  cd .worktrees/perf && nohup bash testbed/tools/speed_series.sh ab2 > "$HOME/Library/Application Support/BetterGameExperience/testbed/perf/ab2_console.log" 2>&1 &
+  ```
+
+  Ends with `Finished with exit code 0`. Results in `perf/ab2_report.txt`, power and load in `perf/ab2_power.txt`.
+  After a failed attempt take a new name (`ab3`), nothing is overwritten.
+- **Expected: about 20 minutes, a guess.** Based on `multi_t107`: undisturbed 5-turn runs took 69 to 71 s from start to end
+  (1226-180338 to -181112), 2- and 3-turn runs 53 to 62 s. 12 x 75 s + 2 x 60 s = 17 minutes. `multi_t76` has never completed a bench.
+  Lost runs are tried up to 3 times, so failures can make it much longer.
+- **Not verified**: the script with a real game; `perf-v2` in a game at all (compiles, unit tests pass); loading a save written
   by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
   `quick_updates` and `event_speed` are arm64 only.
+
+## 20:51 One script for the whole series (offline)
+
+- It refuses to start (exit 2, nothing written) if a game or another civ.py runs, a result file exists, low power mode is on or the battery is below
+  50 %. Below 25 % or in low power mode it ends the series cleanly. Game c is always closed and its config compared with before.
+- The trial runs `all` (three options on) and `off`, so every hook is seen on and off before the series. Different end states in the trial do
+  not stop it: they are a result. The report checks the switches of every single run again.
+- `test_speed_series.py`: 6 tests with the real ab.sh and ab_report.py and a fake civ.py passed. test_ab.py 6, test_ab_report.py 4 passed.
+- Names and log lines checked against 0a54f43; startup_proxy and rollover_proxy have not changed since. On: `saves: compressed by several threads`,
+  `next player: asked for as soon as`, `animations that hold up a turn: 8 times faster`. Off: `saves: compressed by one thread`,
+  `next player: asked for a frame later`; event_speed=1 logs nothing.
+- Power at 20:51: battery 84 %, powermode 0 (not low), no thermal warning, load 4.2 without any game.
+- **PID 55574 has used a whole core since 16:35**: an orphaned `dis.sh exe 1008cd3fc`, not started by this session, so left alone. Probable cause
+  (read, not reproduced): in `pos()` a failed `m.find` gives -1, and the search starts again at 0 for ever. End it before measuring.
+- Step "where does the time go" on a sound save: no archived log fits. The only `multi_t76` bench (1226-174856) was stuck with 0 turns.
+- Limits of the coming results: single player autoplay, times from turn start to turn start, no human control time, no network sync check,
+  one save only.
 
 ## 18:41 Next experiments
 
