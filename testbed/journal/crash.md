@@ -1,16 +1,28 @@
 # Journal: crashes
 
-## Now (2026-12-26, 17:35)
+## Now (2026-12-26, 17:55)
 
-- **Turn 109 crash: the writer is found.** `AI::Military` (function `0x854c9c`, called by its `DoTurnActivate` `0x855648`) does at
-  `GameCore+0x8552e0..0x8552f0`: `array[operation[+0xd4]] += 1`, array at `Military+0x1a8`, its count at `+0x1b8`. A negative
-  index is refused, one that is too high is not. It writes past the end of the array, into any neighbour on the heap.
-- **Being looked at:** what sizes the array, and why an operation has a higher index. Then the fix.
-- It also happens with `actif=off`, so BGE's GameCore patches and its job queue are not needed for it. **Not verified:** a run
-  with no BGE at all; BGE's loader, some of its exe patches and the testbed's shim were still loaded.
-- No fix yet. A fix needs 8 clean runs in a row at least.
-- Not looked into: SIGBUS while quitting (162515.ips), pure virtual call on a TBB thread (112532.ips, a real match).
-- The cfg of game d is on `actif=off` now; put back `maj_auto=off`, `job_queue=on` alone to test a fix.
+- **Turn 109 crash: caused by our test save, not by BGE.** `multi_t107` was played with the AI mod Real Strategy, which is not
+  installed here; `civ.py` loads it all the same. Its operations "Naval Op Early" have type 9, but without the mod
+  there are 7 types: the AI counts them past the end of an array and damages a neighbour on the heap.
+- Players should not meet this: the game's load menus ask `Modding.CheckRequirements` first, and `civ.py` does not.
+  So no fix in BGE (agreed with the coordinator). **Not tried:** whether the menu really refuses this save.
+- **Not proven yet: that nothing else causes this crash.** Running: `tools/optypes.c` makes the array larger; once with the
+  watchpoint (0 hits expected), then 8 runs with BGE's normal options.
+- Until then use `multi_t76`: its save has the 7 types and no such operation.
+- Next: pure virtual call on a TBB thread (112532.ips, a real match), then SIGBUS while quitting (162515.ips), then other crash
+  reports of real matches. For each, settle first whether it can happen with the save's mods installed.
+
+## 17:42 Where the type 9 comes from
+
+- Run 1226-173717 (watchpoint, 3 turns, no crash): 5 hits, players 2, 6 and 14, always index 9 with a count and capacity of 7
+  (`Military+0x1a8`). Index 9 of a 32-byte block is +4 of the next one, which is what the 17:05 entry saw.
+- The operation holds a copy of its definition at `+0xb0` (name first, hash at `+0xd0`, type at `+0xd4`). It is read from the save as
+  it was; only the arrays are matched again with the current types on load.
+- Hash 0xdb103f2d is "Naval Op Early" (CRC32 without the last inversion). It is in the unpacked save 4 times, with type 9, and
+  in no file of the game or the installed mods. The save lists 10 operation types; `multi_t76` and `ai_t49` list 7.
+- Its mod list has 12 mods that are not installed, Real Strategy and Multiplayer Helper among them.
+- Dead end: "the array itself was freed and is still used" (index 1). Refuted by the count and the address above.
 
 ## 17:22 The watchpoint names the writer; the hang was the tool
 

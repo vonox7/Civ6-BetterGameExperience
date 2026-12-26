@@ -16,9 +16,8 @@ game, with and without AI players. Fixes may go into BGE, BBG, or the game throu
 
 ## Crashes
 
-1. **SIGSEGV/SIGBUS on the GameCore thread at turn 109 of `bench multi_t107 5`**, in about one run of three, always with the same
-   stack: a call through a wrong vtable at `GameCore_XP2+0x3dba6c`. First seen in `testbed/runs/crash-160927-turn109`,
-   again in `1226-162512-bench-multi_t107`. Unknown: BGE's fault or the game's.
+1. **SIGSEGV/SIGBUS at turn 109 of `bench multi_t107 5`** (`GameCore_XP2+0x3dba6c`): our test save, not BGE. It needs the mod Real
+   Strategy, which is not installed. Use `multi_t76`, or `tools/optypes.c`. Proof runs are going on, see `journal/crash.md`.
 2. SIGBUS on WinMain while quitting a game (`Civ6_Exe_Child-2026-12-26-162515.ips`), `GameCore_XP2+0x43d118`.
 3. Pure virtual call on a TBB thread (`Civ6_Exe_Child-2026-12-26-112532.ips`), from a real game.
 
