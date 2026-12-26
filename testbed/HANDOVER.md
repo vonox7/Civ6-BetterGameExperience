@@ -44,6 +44,8 @@ python3 testbed/civ.py stop                                       # closes the t
 
 ## For the orchestrator
 
+Your job, the briefs to start the agents again, the decisions of the user and what is under way: [ORCHESTRATOR.md](ORCHESTRATOR.md).
+
 - Always have `python3 testbed/watch.py 15` running in the background. It ends, and so wakes you, when a game burns CPU with
   nobody driving it, a run holds the others up, or an agent stops committing or writing its journal; after 15 minutes anyway.
 - At every wake-up: act on each `!` line, read the new journal entries, compare RUNS.md with what agents claim, tell an agent
