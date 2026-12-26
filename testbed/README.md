@@ -17,9 +17,9 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
 | 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save (8 of 8 runs clean without its cause). The only crash known from real matches is probably fixed by BGE #44, not proven |
 | 1g. No desync with any leader, map, setting or rare event | in part | ~5 % | Camp tests cover one Small Pangaea save. The suspected Martyr handler appears inactive |
-| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open** | **~10 %** | no proven gain for players: 2.0 times only with an `event_speed` that also sped up the own moves, nothing with the corrected one (one save); multiplayer and late game not measured |
+| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open** | **~10 %** | 28 % less waiting with `event_speed=8` in the tank era (5.62 → 4.06 s, one run each, single player); multiplayer not measured |
 | 2a. Know where the time goes | yes | ~40 % | Single player spent more than half the time waiting on one save. Multiplayer timing ends before the human can play. The sync check with many humans remains unmeasured here |
-| 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~40 % | `event_speed` corrected after a review: no gain on one save, cause open; `quick_updates` 3 %; hiding them completely not tried |
+| 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~40 % | `event_speed=8`: 28 % less waiting on one late save, one run each; `quick_updates` 3 %; hiding them completely not tried |
 | 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on this Mac it never ran before `8704156` |
 | 2d. Less computing, same results | partly | ~5 % | `parallel_saves` built, no gain on `multi_t76`; the rest is spread over many places |
 | 2e. The human plays while AIs and city-states still take their turns | unknown | 0 % | nothing in BGE or the game's settings does it; to be explored |
@@ -75,6 +75,7 @@ python3 testbed/civ.py stop
 | `sync_t3`, `sync_t9` | a and b alone, turn 3 for barbarian camps | 25, all installed |
 | `sync_camps_t3` | Small Pangaea, turn 3, repeated camp draws around a rejoin | see [sync journal](journal/sync.md) |
 | `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
+| `late_t80`, `_t90`, `_t101`, `_t111`, `_t121`, `_t131`, `_t136` | `multi_t76` played on by the AI; tanks are common from `_t126` on. `_t131` starts an era: its dedication blocks a human's turn | as `multi_t76` |
 | `multi_t107` (moved to `never_use/`) | real match, **never use again**, for nothing: 13 mods missing, crashes at turn 109, its AI plays wrongly | 40, 13 not installed |
 
 ## Which BGE runs
