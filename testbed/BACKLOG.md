@@ -59,7 +59,7 @@ finds none of the others. So **new test games should differ from each other**, a
      game. Code of their own in the scripts too, so these first: Mvemba, Qin (Unifier), Gilgamesh, Ludwig, Julius Caesar, Wu Zetian, Hammurabi, Basil; Inca,
      Sumeria, Macedon, Byzantium, Russia, Mali, Canada.
    - *BBG, new leaders* (`sql/BBG_Expanded`: Te Kinich, Trisong, Ahiram, Al Hasan, Thule, Olympia, Vercingetorix, Spearthrower, Goths, Austria, Taino,
-     Stanislaw): they need the separate mod "BBG Expanded", **not installed here**. Its leaders stay untested until the user subscribes to it.
+     Stanislaw): they need the separate mod "BBG Expanded", not installed here. **Left out, decided by the user on 2026-12-26:** do not test them, do not ask again.
    - *BGE:* rewrites functions of the game that depend on leader and civilization, such as `improvements.rs` (may this player build this improvement: traits,
      remembered for each player). A wrong shortcut may show with one leader only. Such options have a mode `verify` that computes both ways and counts
      differences: **run varied games with it, it finds errors without waiting for a desync.**
