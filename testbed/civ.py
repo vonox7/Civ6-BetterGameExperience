@@ -4,8 +4,14 @@
     python3 civ.py start            both games, windowed, up to the main menu
     python3 civ.py lobby            a hosts a LAN game, b joins it
     python3 civ.py launch           both ready up; waits until both are on the map
+    python3 civ.py save <save>      a saves the match as saves/<save>.Civ6Save
+    python3 civ.py resume <save> [a|b|ab|none] [dylib dir]   a hosts that match again, b joins it. The games named are
+                                    restarted first, the others only go back to the main menu
+    python3 civ.py reload_test <save> [who] [turns] [runs] [dylib dir]   resume, then play, several times
     python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
     python3 civ.py bench <save> 5 [dylib dir]   a third game, c (CIV_BENCH=d: a fourth): times 5 AI turns from saves/<save>.Civ6Save
+    python3 civ.py grow <save> 250 25   a game e where AIs play every civilization; keeps <save>_t25, _t50... for
+                                    bench and resume
     python3 civ.py load <save> [c]  loads a save in a game at the main menu
     python3 civ.py status           processes, Lua state, turn, new crash reports
     python3 civ.py lua a InGame 'print(Game.GetCurrentGameTurn())'
@@ -39,7 +45,8 @@ EXE = SUPPORT / "Steam/steamapps/common" / CIV / "Civ6.app/Contents/MacOS/Civ6_E
 BGE = SUPPORT / "BetterGameExperience"
 BED = BGE / "testbed"
 REPORTS = HOME / "Library/Logs/DiagnosticReports"
-PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30}  # name -> offset of its ports; a and b play each other, c and d are for bench
+PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30, "e": 40}  # name -> offset of its ports; a and b play each other, c and d are
+                                                         # for bench, e for grow
 WINDOW = (1024, 768)
 GAME_NAME = "bge-testbed"
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
@@ -92,6 +99,12 @@ class Player:
         data.setdefault("Prefs", {})["ASL_DisplayFullScreen"] = False
         prefs.write_text(json.dumps(data, indent="\t"))
 
+    def saves(self, kind):
+        """Folder of the saves, `kind`: Single or Multi."""
+        folder = self.support / CIV / CIV / "Saves" / kind
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
     # --- process
 
     def pid(self):
@@ -109,6 +122,8 @@ class Player:
         self.setup()
         self.settings()
         for lib in ("libBGE_Chargeur.dylib", "BGD_GameCore_XP2.dylib"):
+            # A new file each time: macOS kills a process that maps a signed file rewritten in place.
+            (self.bge / "dylib" / lib).unlink(missing_ok=True)
             shutil.copy(Path(dylibs) / lib, self.bge / "dylib" / lib)
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
@@ -251,6 +266,15 @@ def steam():
             sys.exit("failed: Steam is not logged on")
 
 
+def menu(p, dylibs):
+    """Waits for the main menu of a game just started; one that crashed or is not logged on gets a second start."""
+    if not wait(lambda: p.ready() or not p.pid(), 60) or not p.pid():
+        print(f"{p.name}: {'not logged on' if p.pid() else 'CRASHED while starting'}, starting it again", flush=True)
+        p.stop()
+        p.start(dylibs)
+        need(wait(p.ready, 60), f"{p.name}: main menu, logged on")
+
+
 def start(dylibs=BGE / "dylib"):
     BED.mkdir(parents=True, exist_ok=True)
     build_shim()
@@ -261,27 +285,33 @@ def start(dylibs=BGE / "dylib"):
             p.start(dylibs)
             time.sleep(STAGGER)
     for p in ALL:
-        if not wait(p.ready, 60):
-            print(f"{p.name}: not logged on, restarting it")
-            p.stop()
-            p.start(dylibs)
-            need(wait(p.ready, 60), f"{p.name}: main menu, logged on")
+        menu(p, dylibs)
 
 
 def lobby():
-    A.lua("MainMenu", f"""
+    host(A)
+    join()
+
+
+def host(player):
+    player.lua("MainMenu", f"""
         GameConfiguration.SetToDefaults(GameModeTypes.LAN)
         GameConfiguration.RegenerateSeeds()
         GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
         GameConfiguration.SetValue('GAME_NAME', '{GAME_NAME}')
         Network.HostGame(ServerType.SERVER_TYPE_LAN)""")
-    need(wait(lambda: A.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 40), "a: hosting")
+
+
+def join():
+    """b joins the LAN game a is hosting."""
+    need(wait(lambda: A.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "a: hosting")
+    name = A.ask("StagingRoom", "GameConfiguration.GetValue('GAME_NAME')")
     B.lua("Lobby", f"""
         if TB_update then Events.MultiplayerGameListUpdated.Remove(TB_update) end
         TB_joined = false
         function TB_update(action, id)
             local game = Matchmaking.GetGameListEntry(id)
-            if not TB_joined and game and game[1] and game[1].serverName == '{GAME_NAME}' then
+            if not TB_joined and game and game[1] and game[1].serverName == [==[{name}]==] then
                 TB_joined = true
                 Network.JoinGame(game[1].serverID)
             end
@@ -299,14 +329,48 @@ def lobby():
         end""")))
 
 
-def launch():
+def launch(players=None):
+    players = players or ALL
     def on_the_map():
         # A change of the configuration, which BGE sends again when the host is ready, unreadies: ask again.
-        for p in (B, A):
+        for p in reversed(players):
             if p.ask("StagingRoom", "PlayerConfigurations[Network.GetLocalPlayerID()]:GetReady()") == "false":
                 p.lua("StagingRoom", "SetLocalReady(true)")
-        return all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in ALL)
-    need(wait(on_the_map, 150, 1), "both on the map")
+        return all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in players)
+    need(wait(on_the_map, 150, 1), "everybody on the map")
+
+
+def save(name, player=A):
+    """Keeps the running match in the testbed's saves."""
+    files = player.saves("Multi")
+    file = files / "testbed.Civ6Save"
+    file.unlink(missing_ok=True)
+    player.lua("InGame", """Network.SaveGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE,
+        Type = SaveTypes.NETWORK_MULTIPLAYER, IsAutosave = false, IsQuicksave = false})""")
+    # Written when its size no longer changes.
+    size = lambda: file.stat().st_size if file.exists() else 0
+    need(wait(lambda: size() and (time.sleep(0.5), size())[1] == size(), 20), f"{player.name}: save written")
+    shutil.copy(file, BED / "saves" / f"{name}.Civ6Save")
+
+
+LOAD_MATCH = """
+    Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.NETWORK_MULTIPLAYER,
+        IsAutosave = false, IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_LAN)"""
+
+
+def resume(name, restart="none", dylibs=BGE / "dylib"):
+    """Both games back in a saved match, through the lobby."""
+    for p in ALL:
+        if p.name in restart.replace("none", ""):
+            p.stop()
+        elif p.turn():
+            p.lua("InGame", "Events.ExitToMainMenu()")
+    start(dylibs)
+    shutil.copy(BED / "saves" / f"{name}.Civ6Save", A.saves("Multi") / "testbed.Civ6Save")
+    A.lua("MainMenu", LOAD_MATCH)
+    join()
+    launch()
+    print("turn", need_turn())
 
 
 def marked(lines):
@@ -334,6 +398,14 @@ def quiet(players):
     for p in EVERY:
         if p.pid():
             subprocess.run(["taskpolicy", "-B" if p.name in names else "-b", "-p", str(p.pid())], check=True)
+
+
+def loud():
+    """Lets another measured run go first."""
+    global LOCK
+    LOCK.close()
+    LOCK = None
+    time.sleep(2)
 
 
 def new_run(kind):
@@ -402,6 +474,7 @@ def play(turns=10, seed=1):
     (run / "result").write_text(result + "\n")
     print("result:", result)
     archive(run, ALL, began)
+    return result
 
 
 def need_turn():
@@ -414,9 +487,7 @@ def need_turn():
 def load(save, player="c"):
     """Loads `saves/<save>.Civ6Save` of the testbed folder as a single player game, on a freshly started game."""
     p = Player(player)
-    folder = p.support / CIV / CIV / "Saves/Single"
-    folder.mkdir(parents=True, exist_ok=True)
-    shutil.copy(BED / "saves" / f"{save}.Civ6Save", folder / "testbed.Civ6Save")
+    shutil.copy(BED / "saves" / f"{save}.Civ6Save", p.saves("Single") / "testbed.Civ6Save")
     p.lua("MainMenu", """
         local g = {Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.SINGLE_PLAYER, IsAutosave = false,
                    IsQuicksave = false, Directory = SaveDirectories.DEFAULT}
@@ -432,7 +503,7 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
     C.stop()
     build_shim(), steam(), keep_preference()
     C.start(dylibs)
-    need(wait(C.ready, 60), "c: main menu, logged on")
+    menu(C, dylibs)
     load(save, C.name)
     time.sleep(3)
     times, result = [], "ok"
@@ -471,6 +542,52 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
     archive(run, [C], began)
 
 
+def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
+    """Game e hosts a LAN match alone and lets the AI play every civilization, up to turn `until`. Keeps a save
+    `<name>_t<turn>` every `every` turns, for bench and for resume. `load_from`: goes on from such a save."""
+    p, until, every = Player("e"), int(until), int(every)
+    quiet([p])
+    p.stop()
+    build_shim(), steam(), keep_preference()
+    p.start(dylibs)
+    menu(p, dylibs)
+    if load_from:
+        shutil.copy(BED / "saves" / f"{load_from}.Civ6Save", p.saves("Multi") / "testbed.Civ6Save")
+        p.lua("MainMenu", LOAD_MATCH)
+    else:
+        host(p)
+    need(wait(lambda: p.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "e: hosting")
+    launch([p])
+    p.lua("LoadScreen", "if not ContextPtr:IsHidden() then OnActivateButtonClicked() end")
+    while (turn := p.turn()) < until:
+        turns = min(every - turn % every, until - turn)
+        t0 = time.monotonic()
+        p.lua("InGame", f"""
+            local me = Game.GetLocalPlayer()
+            AutoplayManager.SetTurns({turns}) AutoplayManager.SetReturnAsPlayer(me)
+            AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
+        time.sleep(2)
+        if not wait(lambda: not p.pid() or p.ask("InGame", "AutoplayManager.IsActive()") == "false", 60 * turns, 1) or not p.pid():
+            sys.exit(f"failed: autoplay stopped after turn {turn}")
+        now = p.turn()
+        print(f"turn {now}: {(time.monotonic() - t0) / max(now - turn, 1):.2f} s a turn", flush=True)
+        if now == turn:
+            sys.exit("failed: autoplay does not advance")
+        save(f"{name}_t{now}", p)
+        loud()
+        quiet([p])
+    p.stop()
+
+
+def reload_test(name, restart="b", turns=8, runs=3, dylibs=BGE / "dylib"):
+    """Resumes a saved match `runs` times and plays it on: which history of the two games desyncs?"""
+    results = []
+    for i in range(int(runs)):
+        resume(name, restart, dylibs)
+        results.append(play(turns, i + 1))
+    print("\n".join(f"restart {restart}, run {i + 1}: {r}" for i, r in enumerate(results)))
+
+
 def status():
     for p in EVERY:
         print(f"{p.name}: {p.status()}")
@@ -493,7 +610,7 @@ def main(argv):
             list(pool.map(Player.stop, [Player(n) for n in args] or EVERY))
         restore_preference()
         status()
-    elif command in ("start", "lobby", "launch", "play", "load", "bench", "status"):
+    elif command in ("start", "lobby", "launch", "play", "grow", "save", "resume", "reload_test", "load", "bench", "status"):
         began = time.monotonic()
         globals()[command](*args)
         if command != "status":
