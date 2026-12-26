@@ -1,6 +1,6 @@
 # Testbed: Civilization VI played by scripts, on one Mac
 
-Taking over? Start with [HANDOVER.md](HANDOVER.md).
+How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stand: [BACKLOG.md](BACKLOG.md).
 
 All games run at Online speed. Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
 (performance). Nothing needs a click. The windows can be watched meanwhile.
@@ -19,7 +19,7 @@ python3 testbed/civ.py stop
 
 ## How it works
 
-- **Isolation.** Each game has its own home folder (`HOME`, `CFFIXED_USER_HOME`) under `testbed/{a,b,c,d}` of
+- **Isolation.** Each game has its own home folder (`HOME`, `CFFIXED_USER_HOME`) under `testbed/{a,b,c,d,e,f}` of
   that folder. The player's saves, options, logs and installed BGE are not written. One thing is shared: the
   macOS preference `DisplayFullScreen`; `start` keeps its value and `stop` puts it back, so always `stop`.
 - **Control.** FireTuner, the game's own debug console (`EnableTuner 1`, TCP 4318 + offset). `tuner.py` speaks its
@@ -30,7 +30,7 @@ python3 testbed/civ.py stop
 - **`bot.lua`** plays a turn with the orders the interface sends, which travel over the network. Not smart.
 - **`state.lua`** prints the game state. `play` compares both games every turn: a different line is a desync.
   `bench` keeps it at the end: a faster build must end in the same state.
-- `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1, nobody can win.
+- `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1. Victories should be off, but are still on.
 - `bench` uses the game's autoplay. Turn N is timed from the start of N to the start of N + 1.
 
 ## Saves
@@ -85,16 +85,9 @@ Run from `testbed/`. Run folders are those of `runs/`, addresses those of the ar
   start log (`<home>/stdout.log`) says `FAILED`, and Lua stops answering once in a game.
 - Lua: `a and b:Method and ...` is a syntax error, write `b.Method`. Mods print to the same connection, so
   scripts mark their lines with `@`.
-- An idle game still uses 3 to 6 cores, and a and b left open beside others slow them down: stop yours when you are done. A game
-  quits by itself after 10 minutes without a Lua request.
+- A game nobody drives quits by itself after 10 minutes without a Lua request. Stop yours earlier: an idle game uses 3 to 6 cores.
 - State that GameCore keeps from one game to the next: `resume` with one game restarted shows it, both restarted
   (`ab`) is the control. BBG adds barbarian camps on turns 3 to 5 of a new match, later only once one is cleared.
 - After a crash macOS shows "Civilization VI quit unexpectedly". Nothing waits for it. Never click Reopen: that starts
   the player's own game.
-- `crash.py <file.ips>...` prints the stack of the thread that crashed.
 - Quit your own game before a run: it shares the CPU, and the ports of game a.
-
-## Working from several agents
-
-Games a and b have one user at a time, and so do c and d (`CIV_BENCH=d`). Work in an own git worktree, build with
-`bash macos_dylibs.sh <folder>` and pass that folder to `start` or `bench`. Open work: [BACKLOG.md](BACKLOG.md).

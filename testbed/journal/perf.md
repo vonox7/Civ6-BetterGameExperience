@@ -1,9 +1,93 @@
 # Journal: turn times
 
-## Now (2026-12-26, 17:20)
+## Now (2026-12-26, 17:58, session ended here)
 
-- Baseline, BGE 0.17.0, nothing else running: `bench multi_t107 5` 5.6 s a turn (run 1226-162337). **Do not trust the bench
-  times from 16:28 to 17:14**: idle games left open beside them doubled many of them (10 to 15 s a turn).
-- Compressing the autosave holds the turn for about 0.7 s. `parallel_saves` (startup_proxy/src/macos_save.rs) does it on
-  several threads: committed on this branch, gain not verified at the time of this entry.
-- End states of identical runs mostly agree (`c.state`), not always: to be explained before it can prove anything.
+- **More than half of a turn is waiting, not computing** (table below): Game Core stands still until the main thread has
+  played the events of the last player. Two causes: animations of visible units, and 3 frames of handshake per player.
+- Three options on this branch, separate files in startup_proxy/src, each with a cfg switch:
+  `parallel_saves` (macos_save.rs, on), `quick_updates` (macos_quick_updates.rs, on), `event_speed=N` (macos_event_speed.rs, 1 = unchanged).
+- **No gain is proven yet.** One valid pair, multi_t107, 3 turns, build perf-v1, series stopped by the end of the session:
+
+| variant | valid n | turns 108, 109, 110 | mean | state | lost runs |
+|---|---|---|---|---|---|
+| off (1226-174007) | 1 | 8.17, 6.22, 6.26 | 6.88 s | 36b8e79ff717 | 1 (crash turn 109, 1226-172556) |
+| parallel_saves + quick_updates (1226-174608) | 1 | 7.05, 4.97, 6.08 | 6.03 s | 36b8e79ff717, the same | 0 |
+| the same + event_speed=8 (1226-175043) | 0 | none | | | 1 (load failed, "c: in game"; also seen without BGE changes) |
+
+  Load was not equal (8.8 against 6.5, and game e ran beside `off`), so part of the 0.85 s may come from that.
+- **Next step**: multi_t107 needs mods that are missing here, so use multi_t76 (same number of mod IDs as our own saves, the
+  list itself not compared) or the Online speed AI saves of `grow`. `perf-v1` was built from 77fd16f, before the split: build again, then
+  `testbed/tools/build.sh perf-v2` and
+  `testbed/tools/ab.sh "<testbed folder>/perf/ab2.txt" multi_t76 5 3 "off:perf-v2:parallel_saves=off,quick_updates=off" "saves:perf-v2:quick_updates=off" "quick:perf-v2:parallel_saves=off" "speed8:perf-v2:parallel_saves=off,quick_updates=off,event_speed=8"`
+  (each option alone, as each becomes its own pull request; use an absolute output path).
+- **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
+  by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
+  `quick_updates` and `event_speed` are arm64 only.
+- After that: the last handshake frames, then computing (flat profile; autosave, TBB waits and 111 ms a turn of unbuffered log
+  writes stand out).
+
+## Time of a turn (measured, multi_t107, 17 players, 83 cities, 433 units)
+
+Run 1226-171339, 2 turns, 14.4 s, with logging hooks (their own cost is not measured), other games possibly beside it:
+
+| part, per turn | ms | upper bound of a gain |
+|---|---|---|
+| Game Core computes | about 3200 | |
+| - of it the autosave | 700 of 5600 in a `sample` profile, before | about 0.7 s |
+| waits: event held by a unit's move (type 0x18) | about 2600 | 2.6 s |
+| waits: event held by a combat (type 0xf8) | about 1050 | 1.05 s |
+| waits: the rest, frames of the handshake | about 1000 to 1500 | 1 s |
+
+- Moves and combats were held for units of players 0 (the human, played by autoplay), 1, 3, 4, 7 and the barbarians.
+  About a third of the time belongs to units of player 0: a real human moves these himself, before the turn ends.
+  So the bench overstates this part, and it depends on what is in sight.
+- `QuickMovement` and `QuickCombat` are already 1 in the options of game c.
+- First estimate "28 % waiting", from a `sample` of a few seconds, was wrong: the later profile with our own sampler
+  (run 1226-164004) has Game Core running 3.5 s of 8.8 s.
+- For 10 times faster (0.56 s a turn) both have to go: all waits *and* four fifths of the computing.
+
+## How the waiting works (exe, arm64)
+
+- Every frame `0x10138f850` looks whether Game Core is idle and its events are played, then asks for the next player with
+  `0x10137fccc` (request 0xb186b9fb, becomes the message GameUpdate). About 18 times a turn.
+- `0x1011ed270` plays the events. The queue is at `0x10d41b740`. An event has size +0, type +4, holders +0x44, flags +0x48.
+  A handler that holds an event (an animation) keeps back all events that depend on it.
+- `0x1011e3db4` is the whole frame; the application has a factor for the visuals' time in +0x67cc.
+- Tools: `tools/diag/macos_diag_perf.rs` logs every frame with the queue's content (put it in startup_proxy/src, call
+  `installer(slide)` from macos.rs), then `tools/waits.py` and `tools/stuck.py <log>`.
+
+## End states (`state:`)
+
+- **Identical runs do not always end in the same state.** 1226-162337 and 1226-163043, same build: only player 4 (gold,
+  faith, some units) and plots differ. RandCalls.csv identical. First difference: turn 111, player 4, city TROMSO, "Build
+  City Improvement" values 70 (fishery) against 4417 (airstrip). Cause unknown; guess: something threaded or uninitialised
+  in the AI. AStar_GC.log is in another order from turn 107 on.
+- So one equal hash proves something, one different hash does not. Compare with the set of states of the unchanged build.
+
+## Trust
+
+- Only interleaved pairs from 17:40 on. Runs 16:28 to 17:14 ran beside idle games. The breakdown above is from such a time.
+
+## Entries
+
+### 17:57 Split into macos_quick_updates.rs and macos_event_speed.rs
+No change of behaviour intended; the build perf-v1 still has both in macos_waits.rs.
+
+### 17:40 Lost runs, my fault
+ab.sh did not quote its output path (it has a space): results of the first series lost. A bench that failed left game c open.
+Both fixed in tools/ab.sh.
+
+### 17:17 quick_updates, event_speed (then macos_waits.rs)
+The frame that closes the playback asks at once instead of the next one; the visuals' time runs N times faster in frames
+that only wait for a held event. Compiles, unit test, not measured.
+
+### 17:04 parallel_saves (macos_save.rs)
+30 MB of state in 227 blocks: 373 to 397 ms from first write to end (run 1226-171339 and the one at 17:03), including the
+writing of the state itself. The three autosaves decompress completely (`tools/save_check.py`), same layout as the game's.
+First version closed the stream with a checksum; the game ends it with Z_SYNC_FLUSH and no final block: changed.
+
+### Failed or misleading
+- The path gc:642338 -> ab235c -> 3bc274 -> b2778c looks like a Lua handler: it is the autosave.
+- The caller of `0x1013efa6c` (sends GameUpdate) is only used once, at the start of a game: not the place to speed up.
+- The sampler (`CIV_PROFILE=1`) suspends every thread: turns 8.8 s instead of 5.6 s. Shares only, no absolute times.
+- `macos_dylibs.sh` needs rustup's cargo first in PATH for x86_64 (Homebrew's: "can't find crate for core").

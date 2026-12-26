@@ -1,42 +1,56 @@
-# Backlog
+# Backlog: where things stand
 
-Goals: no desync, stuck turn or crash in multiplayer; turn rollover 10 times faster, above all late in the
-game, with and without AI players. Fixes may go into BGE, BBG, or the game through BGE. Pull requests go to the
-`fork` remote first.
+The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Sync
+## Now (2026-12-26, 18:00: session stopped, no agents running)
 
-1. **Desync from `TerrainBuilder`'s random numbers** (seen in real matches at turns 60 to 65). BBG places barbarian camps with
-   `TerrainBuilder.GetRandomNumber`, whose seed is only set when a map is generated. On macOS GameCore is never
-   unloaded, so a player who restarted Civ and one who did not draw different numbers. On Windows
-   `startup_proxy/src/chargeur.rs` (`fresh_gamecore`) avoids it. To do: reproduce here (load a multiplayer save
-   with one game restarted and the other not), then fix in BGE.
-2. Stuck turn at turn 59 of a real match: logs in `~/Library/Application Support/BetterGameExperience/stuck-turn-59`.
-3. Long matches (50+ turns) with `play`, several seeds; then with reloads, a player leaving and coming back.
+**First, before any run:** merge `testbed` into the topic branches (conflicts in `civ.py` and a few tools). Only `testbed` waits until the game
+knows its DLC, refuses saves with missing mods and checks for Online speed. That version was only compiled: try one `play` first.
 
-## Crashes
+- **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
+- **Desync after a resume**: mechanism reproduced and fixed (5 desyncs of 5 without, 0 of 4 with the fix), reviewed. The real match itself is
+  not reproduced. The pull request waits for the rejoin test, which is undecided: no camp was drawn in the one complete run.
+- **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. 1 of 8 proof runs done, clean.
+- **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times, so 10 times needs a plan for the
+  computing part as well. Baseline still to be measured on a save whose mods are all here.
+- **AI-only game**: latest save `ai_t49`, nothing late yet.
+- **Baseline build**: baseline-1, the source of the installed BGE, no fixes added.
 
-1. **SIGSEGV/SIGBUS on the GameCore thread at turn 109 of `bench multi_t107 5`**, in about one run of three, always with the same
-   stack: a call through a wrong vtable at `GameCore_XP2+0x3dba6c`. First seen in `testbed/runs/crash-160927-turn109`,
-   again in `1226-162512-bench-multi_t107`. Unknown: BGE's fault or the game's.
-2. SIGBUS on WinMain while quitting a game (`Civ6_Exe_Child-2026-12-26-162515.ips`), `GameCore_XP2+0x43d118`.
-3. Pure virtual call on a TBB thread (`Civ6_Exe_Child-2026-12-26-112532.ips`), from a real game.
+## On the way to a pull request
 
-## Performance
+| improvement | commit | repository | what is missing |
+|---|---|---|---|
+| Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | the rejoin test |
+| Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
+| `parallel_saves` | `94128b5` | BGE | proven gain, loading such a save, review |
+| `quick_updates` | `a7149dd` (WIP, to be split) | BGE | proven gain, a run of the split build, review |
+| `event_speed` | `a7149dd` (WIP, to be split) | BGE | any measurement, how it looks, review |
+| Barbarian camps drawn from the game's synchronised generator | none yet | BBG | the patch; ask the user first |
 
-Baseline, BGE 0.17.0, M4 Pro, `bench multi_t107 5` (17 players, 83 cities, 433 units): 5.6 s a turn.
+## Open work
 
-1. Profile whole turns. First look: GameCore works 70 % of the time and waits for the exe 30 %; the workers of
-   TBB spend about 20 % of theirs in `swtch_pri`, giving up the CPU.
-2. Saves of turns 100 to 250 from `grow` (AIs only): `bench` on them, and `resume` + `play` for the middle and the end
-   of a multiplayer match. Not proven yet: autoplay in a network game, and b taking over an AI's seat when it joins.
-3. Times with network players: the rollover `play` reports.
+**Sync**
+1. The rejoin test, on a save where camps keep coming.
+2. A cure that does not depend on each player's history, best in BBG (table above).
+3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
+4. Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
+5. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
 
-## Harness
+**Crash**
+1. The 7 missing proof runs, then `tools/menu_check.py`: does the game's own menu refuse `multi_t107`?
+2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports). Probably fixed in BGE since ee33d65, not proven.
+3. New crashes on the saves of `grow`.
 
-1. The bot leaves governors, policies, religion, trade, envoys and diplomacy alone.
-2. A player who leaves and rejoins while the other plays on (`resume` brings both back from a save).
-3. x86_64 (Rosetta) is not covered by the FireTuner patches.
-4. Loop time. The boot takes 20 s and more: about 8 s load every graphics library (`ArtDefManager` "IssueAllLoads", exe `0x1017886e4`, one
-   worker does most of it while the main thread sleeps), about 10 s more until the menu, not looked into. Would also help players.
-5. The queue is the bottleneck: only speed runs need the machine to themselves. Let desync and crash runs overlap.
+**Speed**
+1. A/B of each option alone, on a sound save.
+2. A plan for the computing part (flat profile).
+3. Times of network matches: the rollover `play` reports.
+
+**Harness**
+1. Finish `wip/`: runs overlap and only speed runs are alone (the queue is the bottleneck), dialogs are closed and retried, every run ends with a
+   reason.
+2. `grow`: switch the victories off, save every 5 turns, reach the late game. Then check whether b can take over an AI's seat.
+3. The reference game: AIs only, turn 1 to the end, a save every 5 turns, once the baseline has enough fixes. The user or a review decides when.
+4. Boot takes 21 s: about 8 s load every graphics library (`ArtDefManager`, exe `0x1017886e4`, one worker does most of it), the rest is
+   not explained. Easy wins only.
+5. x86_64 (Rosetta) is not covered by the FireTuner patches.
