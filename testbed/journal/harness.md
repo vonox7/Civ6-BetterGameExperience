@@ -1,6 +1,8 @@
 # Journal: the testbed
 
-## Now (2026-12-26, 18:41)
+## Now (2026-12-26, 18:52)
+
+- Queue handed off after D1. No games running. E and F have not started.
 
 - Paused. `python3 testbed/tools/variety.py 42` previews a seeded setup. **No game tried.** Before running with `--play`,
   test the plan, readback and cleanup offline. Both turn activation and the settings need verification in a live pilot.
@@ -22,6 +24,9 @@
 - **Not verified:** a save resumed with b in an AI's seat.
 
 ## Entries
+
+- **18:52** The queue parent paused at D1. The driver finished in 469 s with three turn 6 desyncs and three clean reloads.
+  Retired the waiting parent, logged the handoff in `queue/progress.log`. `civ.py stop` confirmed games a to f were all closed.
 
 - **18:41** Seed 42 preview gave Peter and Qin on Continents. The 13 leaders and their civilization IDs come from the installed
   setup files. This is a draft. The queue is still running D0. Dummy handoffs passed in 3 cases (success, missing summary,
