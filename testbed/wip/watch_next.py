@@ -1,3 +1,4 @@
+# UNFINISHED, belongs to civ_next.py. Use ../watch.py.
 #!/usr/bin/env python3
 """For the orchestrator: ends as soon as something needs a look, or after `minutes`, and prints the state either way.
 

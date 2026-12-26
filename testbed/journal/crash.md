@@ -5,22 +5,13 @@
 - **Turn 109 crash and the crashes while quitting: caused by our test save, not by BGE.** `multi_t107` was played with the AI mod Real
   Strategy, which is not installed here. Its operations of type 9 are counted past the end of an array of 7. No BGE commit (agreed).
 - **Shown**: with the array made larger (`tools/optypes.c`), 0 writes to freed memory in 5 turns, 5 watchpoint hits in 3 turns without.
-- **Not finished: 1 of 8 clean runs** with BGE's normal options (note "optypes, BGE on" in RUNS.md), stopped while run 2 was
-  waiting. So "nothing else causes this crash" is **not verified**. Same end state as BGE's runs without it (`eaa215466697`).
+- **Closed: 8 runs of 8 clean** with `tools/optypes.c` and BGE's normal options (queue/2_crash.log). `multi_t107` is not used any more.
 - **Not tested: whether the load menu refuses `multi_t107`.** From its code only: `LoadSaveMenu_Shared.lua` line 536 disables the button
   if `Modding.CheckRequirements` has errors. `tools/menu_check.py` is written for this and has **never run**.
 - TBB pure virtual call, the only crash known from real matches: BGE has a fix since ee33d65, cause probable, not proven (17:44).
 - Game d's cfg is back to normal (`maj_auto=off`, `job_queue=on`).
 
-Next, from this worktree:
-
-```bash
-clang -dynamiclib -O2 -arch arm64 -o /tmp/optypes.dylib testbed/tools/optypes.c && codesign -f -s - /tmp/optypes.dylib
-CIV_NOTE="optypes, BGE on" CIV_INSERT=/tmp/optypes.dylib testbed/tools/repeat.sh optypes 7   # the 7 runs that are missing
-python3 testbed/tools/menu_check.py multi_t107 multi_t76                                     # expected: disabled, not disabled
-```
-
-Then look for new crashes on the saves of the new Online game of AIs only.
+Next: new crashes on the saves of `grow`. Do not run `multi_t107` again; the entries below that do are history.
 
 ## 17:49 With a larger array nothing is written to freed memory
 

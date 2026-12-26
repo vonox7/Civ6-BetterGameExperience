@@ -5,7 +5,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 ## Now (2026-12-26, 18:05: no agents running, a script does the leftover runs)
 
 **Read its results first.** `BetterGameExperience/testbed/queue/run.sh` runs one after the other: a new save with many camps (done, `sync_camps_t3`),
-the 7 missing proof runs of the crash, the rejoin test (4 series of 3), a trial and then the A/B of the speed options on `multi_t76`, and
+the proof runs of the crash (done, closed), the rejoin test (4 series of 3), a trial and then the A/B of the speed options on `multi_t76`, and
 `grow` from turn 49 to 250. `queue/progress.log` says how far it got, `queue/*.log` and `perf/ab2.txt` hold the results. Still running?
 `pgrep -fl queue/run.sh`. Nobody has judged the results yet: put them into the journals. A rejoin run only counts if RandCalls.csv
 shows `AddBarbCamps` after the rejoin.
@@ -16,7 +16,7 @@ speed: seen working in one new match.
 - **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
 - **Desync after a resume**: mechanism reproduced and fixed (5 desyncs of 5 without, 0 of 4 with the fix), reviewed. The real match itself is
   not reproduced. The pull request waits for the rejoin test, which is undecided: no camp was drawn in the one complete run.
-- **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. 1 of 8 proof runs done, clean.
+- **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. With `tools/optypes.c` 8 runs of 8 clean. **Closed; the save is not used any more.**
 - **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times. For more: the plan
   below ("Speed"), after the user's answers of 18:10. Baseline still to be measured on a save whose mods are all here.
 - **AI-only game**: latest save `ai_t49`, nothing late yet.
@@ -43,7 +43,7 @@ speed: seen working in one new match.
 5. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
 
 **Crash**
-1. The 7 missing proof runs, then `tools/menu_check.py`: does the game's own menu refuse `multi_t107`?
+1. (Closed: the crash at turn 109.)
 2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports). Probably fixed in BGE since ee33d65, not proven.
 3. New crashes on the saves of `grow`.
 

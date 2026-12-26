@@ -1,3 +1,4 @@
+# UNFINISHED and older than ../civ.py: take ideas from it, do not copy it over. See journal/harness.md, "Now".
 #!/usr/bin/env python3
 """Runs two Civilization VI on this Mac, each in its own home folder, and drives them through Lua.
 
