@@ -6,6 +6,8 @@ Two games play a multiplayer match against each other (sync issues, crashes); a 
 ```bash
 python3 testbed/civ.py start && python3 testbed/civ.py lobby && python3 testbed/civ.py launch   # about 1 min
 python3 testbed/civ.py play 10
+python3 testbed/civ.py save early                       # a match on turn 3 is good for barbarian camps, below
+python3 testbed/civ.py reload_test early b 5 3 [folder]  # resume it with only b restarted, 5 turns, 3 times
 python3 testbed/civ.py bench multi_t107 5 [folder with other dylibs]
 python3 testbed/civ.py stop
 ```
@@ -38,6 +40,8 @@ python3 testbed/civ.py stop
 - Lua: `a and b:Method and ...` is a syntax error, write `b.Method`. Mods print to the same connection, so
   scripts mark their lines with `@`.
 - `bench`, `play` wait for each other (`measuring.lock`): a match running at the same time would spoil the times.
+- State that GameCore keeps from one game to the next: `resume` with one game restarted shows it, both restarted
+  (`ab`) is the control. BBG adds barbarian camps on turns 3 to 5 of a new match, later only once one is cleared.
 - `crash.py <file.ips>...` prints the stack of the thread that crashed.
 - Quit your own game before a run: it shares the CPU, and the ports of game a.
 
