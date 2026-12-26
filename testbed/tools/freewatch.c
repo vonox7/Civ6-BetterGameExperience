@@ -112,8 +112,8 @@ static struct sigaction old[32]; static atomic_int once;
 static void on(int s, siginfo_t *si, void *u) {
     if (s == 5 && nwatch) {
         ucontext_t *uc = u; uintptr_t fp = uc->uc_mcontext->__ss.__fp, pc = uc->uc_mcontext->__ss.__pc;
-        uint32_t esr = uc->uc_mcontext->__es.__esr;
-        if ((esr >> 26) == 0x34 || (esr >> 26) == 0x35) {
+        uint32_t insn = (uint32_t)rd(pc);
+        if ((insn & 0xffe0001f) != 0xd4200000 /* not a brk: ours, whatever class the kernel reports */) {
             if (atomic_fetch_add(&hits, 1) < 40) { fprintf(stderr, "TR HIT far %llx t %ld", uc->uc_mcontext->__es.__far, time(0)); sym(pc); sym(uc->uc_mcontext->__ss.__lr);
                 for (int i = 0; i < 24; i++) { uintptr_t a = rd(fp + 8); if (a == 0xdeadbeefdeadbeef) break; sym(a); fp = rd(fp); }
                 fprintf(stderr, " |"); for (int i = 0; i < 29; i++) fprintf(stderr, " x%d=%llx", i, uc->uc_mcontext->__ss.__x[i]); fprintf(stderr, "\n"); }

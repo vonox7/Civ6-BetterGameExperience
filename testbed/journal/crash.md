@@ -1,16 +1,23 @@
 # Journal: crashes
 
-## Now (2026-12-26, 17:25)
+## Now (2026-12-26, 17:35)
 
-- **Turn 109 crash: memory corruption by a write to freed memory.** Something adds 1 to the int at +4 of 32-byte blocks
-  already freed. If the block has been reused for an AI listener, its vtable pointer is damaged and the call goes nowhere.
-- **Not known: who writes.** Next step: the run "watchpoint" (`tools/freewatch.c`), read its `TR HIT` lines, then
-  disassemble that place in GameCore and find who freed the object.
+- **Turn 109 crash: the writer is found.** `AI::Military` (function `0x854c9c`, called by its `DoTurnActivate` `0x855648`) does at
+  `GameCore+0x8552e0..0x8552f0`: `array[operation[+0xd4]] += 1`, array at `Military+0x1a8`, its count at `+0x1b8`. A negative
+  index is refused, one that is too high is not. It writes past the end of the array, into any neighbour on the heap.
+- **Being looked at:** what sizes the array, and why an operation has a higher index. Then the fix.
 - It also happens with `actif=off`, so BGE's GameCore patches and its job queue are not needed for it. **Not verified:** a run
   with no BGE at all; BGE's loader, some of its exe patches and the testbed's shim were still loaded.
 - No fix yet. A fix needs 8 clean runs in a row at least.
 - Not looked into: SIGBUS while quitting (162515.ips), pure virtual call on a TBB thread (112532.ips, a real match).
 - The cfg of game d is on `actif=off` now; put back `maj_auto=off`, `job_queue=on` alone to test a fix.
+
+## 17:22 The watchpoint names the writer; the hang was the tool
+
+Run 1226-172127: watchpoints on 0x77438fc884 and 0x77149d8e44, stopped at `GC+8552f0 < 855680 < 3db790 < 9f6614 < 643068`.
+The run then stood still at turn 109. **Not a hang of the game**: the handler of `freewatch.c` did not recognise the
+exception as its own (printed as `TR signal 5`), so it left the watchpoint on and the same instruction stopped for ever.
+The entry of 17:05 speaks of writes "to freed memory": the blocks were free by chance, it is a write past an array.
 
 ## 17:20 Start crash 171146.ips: ours, no bug
 
