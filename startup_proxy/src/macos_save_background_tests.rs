@@ -391,6 +391,17 @@ fn verified() {
     let log = std::fs::read_to_string(folder.0.join("RolloverProxy.log")).unwrap();
     assert!(log.contains("verify: EQUAL, AutoSave_0001.Civ6Save"), "{log}");
     assert_eq!(std::fs::read_dir(folder.0.join("save_check")).unwrap().count(), 0);
+    // Pieces that fill the game's output buffer: it then comes back with the rest of the same piece.
+    for piece in PIECES {
+        let mut g = game(&folder, "AutoSave_0002.Civ6Save", 3_000_001);
+        g.piece = piece;
+        LINES.store(0, Relaxed);
+        autosave_of(&mut g);
+        assert!(wait("test"));
+        let log = std::fs::read_to_string(folder.0.join("RolloverProxy.log")).unwrap();
+        assert!(!log.contains("DIFFERENT"), "{log}");
+        assert_eq!(std::fs::read_dir(folder.0.join("save_check")).unwrap().count(), 0);
+    }
     let content = Content { before: vec![1], state: State::Compressed(vec![2]), after: vec![3] };
     assert!(compare(content, &[1, 2, 4], Some(&g.path)).unwrap_err().contains("first difference at 2"));
     assert_eq!(std::fs::read_dir(folder.0.join("save_check")).unwrap().count(), 2);
