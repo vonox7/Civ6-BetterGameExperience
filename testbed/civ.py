@@ -370,8 +370,10 @@ def play(turns=10, seed=1):
                 time.sleep(1)  # Orders travel and are carried out before the turn ends.
                 t0 = time.monotonic()
                 both(lambda p: p.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"))
-                if not wait(lambda: all((p.turn() or 0) > turn for p in ALL), 90, 0.1):
-                    result = f"STUCK at turn {turn}"
+                if not wait(lambda: all((p.turn() or 0) > turn for p in ALL) or not all(p.pid() for p in ALL), 90, 0.1) \
+                        or not all(p.pid() for p in ALL):
+                    result = f"STUCK at turn {turn}" if all(p.pid() for p in ALL) else f"LOST a game at turn {turn}"
+                    time.sleep(5)  # The crash report is written after the process ends.
                     break
                 took = time.monotonic() - t0
                 csv.write(f"{turn},{took:.2f}\n")
@@ -428,9 +430,10 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
         # The first change of turn also holds the switch to autoplay: not counted.
         t0 = None
         while turn < first + int(turns) + 1:
-            now = wait(lambda: (lambda t: t if t and t > turn else None)(C.turn()), 120, 0.05)
-            if not now:
+            now = wait(lambda: (lambda t: t if t and t > turn else None if C.pid() else -1)(C.turn()), 120, 0.05)
+            if not now or now < 0:
                 result = f"STUCK at turn {turn}" if C.pid() else f"LOST the game at turn {turn}"
+                time.sleep(5)  # The crash report is written after the process ends.
                 break
             t = time.monotonic()
             if t0:

@@ -16,10 +16,11 @@ game, with and without AI players. Fixes may go into BGE, BBG, or the game throu
 
 ## Crashes
 
-1. **SIGSEGV on the GameCore thread, turn 109**: `single_t50` played, then `multi_t107` loaded in the same process,
-   then autoplay. Not seen when `multi_t107` is the first game of the process. A call through a wrong vtable at
-   `GameCore_XP2+0x3dba6c`. Everything is in `testbed/runs/crash-160927-turn109`.
-2. Pure virtual call on a TBB thread (`Civ6_Exe_Child-2026-12-26-112532.ips`), from a real game.
+1. **SIGSEGV/SIGBUS on the GameCore thread at turn 109 of `bench multi_t107 5`**, in about one run of three, always with the same
+   stack: a call through a wrong vtable at `GameCore_XP2+0x3dba6c`. First seen in `testbed/runs/crash-160927-turn109`,
+   again in `1226-162512-bench-multi_t107`. Unknown: BGE's fault or the game's.
+2. SIGBUS on WinMain while quitting a game (`Civ6_Exe_Child-2026-12-26-162515.ips`), `GameCore_XP2+0x43d118`.
+3. Pure virtual call on a TBB thread (`Civ6_Exe_Child-2026-12-26-112532.ips`), from a real game.
 
 ## Performance
 
