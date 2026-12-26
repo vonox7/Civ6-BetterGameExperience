@@ -113,7 +113,8 @@ class Player:
                    SteamAppId="289070", SteamGameId="289070",
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_TUNER_OFFSET=str(self.offset),
                    CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
-                   DYLD_INSERT_LIBRARIES=f"{self.bge / 'dylib/libBGE_Chargeur.dylib'}:{BED / 'shim.dylib'}")
+                   DYLD_INSERT_LIBRARIES=":".join(filter(None, [str(self.bge / "dylib/libBGE_Chargeur.dylib"), str(BED / "shim.dylib"),
+                                                                 os.environ.get("CIV_INSERT")])))
         with open(self.home / "stdout.log", "wb") as out:
             # Own session: the game survives the shell or app that started it.
             # The argument overrides, for this process only, a macOS preference that ignores HOME: it is
