@@ -16,6 +16,8 @@
 #import <Cocoa/Cocoa.h>
 #import <ImageIO/ImageIO.h>
 #include <dlfcn.h>
+#include <errno.h>
+#include <execinfo.h>
 #include <libkern/OSCacheControl.h>
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
@@ -26,6 +28,31 @@
 #include <netinet/in.h>
 #include <stdlib.h>
 #include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+
+static int tuner_fd = -1;
+
+/* On stderr: time, what, and who asked (offsets in the game, for the disassembly). */
+static void tuner_event(const char *what, int fd, int error) {
+    void *frames[12];
+    int count = backtrace(frames, 12);
+    fprintf(stderr, "shim: [%ld] tuner %s fd %d error %d", time(NULL), what, fd, error);
+    for (int i = 2; i < count; i++) {
+        Dl_info info;
+        if (dladdr(frames[i], &info) && strstr(info.dli_fname, "Civ6_Exe_Child"))
+            fprintf(stderr, " %lx", (long)((char *)frames[i] - (char *)info.dli_fbase));
+    }
+    fprintf(stderr, "\n");
+}
+
+static int shim_close(int fd) {
+    if (fd >= 0 && fd == tuner_fd) {
+        tuner_fd = -1;
+        tuner_event("close", fd, 0);
+    }
+    return close(fd);
+}
 
 static int shim_bind(int fd, const struct sockaddr *addr, socklen_t len) {
     const char *offset = getenv("CIV_TUNER_OFFSET");
@@ -40,7 +67,10 @@ static int shim_bind(int fd, const struct sockaddr *addr, socklen_t len) {
              * previous connection is still closing. */
             int yes = 1;
             setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
-            return bind(fd, (const struct sockaddr *)&in, sizeof in);
+            int result = bind(fd, (const struct sockaddr *)&in, sizeof in);
+            tuner_event("open", fd, result ? errno : 0);
+            if (port == 4318 && !result) tuner_fd = fd;
+            return result;
         }
         if (type == SOCK_DGRAM && port == 62056) {
             in.sin_port = htons(port + atoi(offset));
@@ -54,7 +84,7 @@ static int shim_bind(int fd, const struct sockaddr *addr, socklen_t len) {
 
 __attribute__((used, section("__DATA,__interpose"))) static struct {
     const void *replacement, *original;
-} interpose[] = {{(const void *)shim_bind, (const void *)bind}};
+} interpose[] = {{(const void *)shim_bind, (const void *)bind}, {(const void *)shim_close, (const void *)close}};
 
 static void place_window(int tries) {
     for (NSWindow *w in NSApp.windows) {
@@ -105,9 +135,10 @@ static const struct {
     int index;
     uint32_t with;
 } PATCHES[] = {
-    /* The tuner's handler of "network session started", which closes it: returns at once. */
-    {"kept open", 0x10149ff8c, {0xa9bd57f6, 0xa9014ff4, 0xa9027bfd, 0x910083fd}, 0, 0xd65f03c0 /* ret */},
-    /* Its update of each frame, skipped during a network game: ldr, ldr, cmp, b.eq (skip). */
+    /* The tuner's handler of "network session": `if (network game) close();` never closes. Only there:
+     * other events close it and open it again, without the close its new socket is never read. */
+    {"kept open", 0x1014a7a40, {0x97f8030d, 0x340000a0, 0xaa1303e0, 0xa9417bfd}, 1, 0x14000005 /* b: over the close */},
+    /* Its update of each frame, skipped while a game runs: ldr, ldr, cmp, b.eq (skip). */
     {"updated in game", 0x1014a0dc4, {0xf9732909, 0xf9539108, 0xeb08013f, 0x54001660}, 3, 0xd503201f /* nop */},
 };
 
