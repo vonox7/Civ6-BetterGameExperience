@@ -23,7 +23,7 @@ journals stay.
 
 One owner for each topic, branch and set of games. All of them: read HANDOVER.md, README.md and their own journal first; work only in
 their worktree; run single commands of 2 minutes at most, longer ones in the background; never stop games of others (`civ.py stop`
-without a name does); start no agents; do not push; journal and commit after every finding; put general harness changes in commits
+without a name does); start no agents; do not push (the orchestrator does); journal and commit after every finding; put general harness changes in commits
 of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; report what is measured and what is not verified.
 
 | agent | branch, worktree | games | task |
@@ -46,8 +46,20 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 - A second Mac is available if needed. Not used so far.
 - The first session was to run until about 18:50 on 2026-12-26.
 
-**Still open, asked, not answered:** may the branches `testbed*` be pushed? They stay local until the user says yes: the fork is
-public and the FireTuner patch would help cheaters.
+- The branches `testbed*` may be pushed to the public fork, by the orchestrator at every review.
+- **Every improvement ends as a pull request of its own**, in the repository where it makes sense. For BGE on `fork` first; before
+  the first pull request to a repository of others (`origin`, BBG) ask the user.
+
+## Improvements on their way to a pull request
+
+| improvement | commit | repository | state |
+|---|---|---|---|
+| Terrain random numbers start afresh with every game (macOS) | `7654f5c` | BGE | on hold: rejoining may desync |
+| Relays when no memory is near: three sync patches get installed (macOS) | `8704156` | BGE | needs long matches and a review |
+| Crash at turn 109, military AI writes past its array | none yet | BGE | cause known |
+| `parallel_saves` | `94128b5` | BGE | no gain proven; loading such a save not tested |
+| `quick_updates`, `event_speed` | `77fd16f` | BGE | no gain proven |
+| Barbarian camps drawn from the synchronised generator | none yet | BBG | an idea, compared by the sync agent |
 
 ## Under way (2026-12-26, 17:45)
 
