@@ -114,6 +114,8 @@ class Player:
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_TUNER_OFFSET=str(self.offset),
                    CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
                    DYLD_INSERT_LIBRARIES=f"{self.bge / 'dylib/libBGE_Chargeur.dylib'}:{BED / 'shim.dylib'}")
+        if os.environ.get("CIV_PROFILE"):
+            env["DYLD_INSERT_LIBRARIES"] += f":{build('sampler', 'sampler.c')}"
         with open(self.home / "stdout.log", "wb") as out:
             # Own session: the game survives the shell or app that started it.
             # The argument overrides, for this process only, a macOS preference that ignores HOME: it is
@@ -224,11 +226,16 @@ def restore_preference():
         KEPT_PREFERENCE.unlink()
 
 
-def build_shim():
-    lib, src = BED / "shim.dylib", HERE / "shim.m"
+def build(name, source):
+    lib, src = BED / f"{name}.dylib", HERE / source
     if not lib.exists() or lib.stat().st_mtime < src.stat().st_mtime:
         subprocess.run(["clang", "-dynamiclib", "-O2", "-Wall", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ImageIO", "-arch", "arm64", "-arch", "x86_64",
                         "-o", lib, src], check=True)
+    return lib
+
+
+def build_shim():
+    build("shim", "shim.m")
 
 
 def steam():
@@ -411,6 +418,16 @@ def load(save, player="c"):
     p.lua("LoadScreen", "OnActivateButtonClicked()")
 
 
+def save_profile(run, marks):
+    """Stops the sampler of a bench and keeps what it wrote, for turnprofile.py."""
+    written = C.home / "profile.bin"
+    written.unlink(missing_ok=True)
+    os.kill(C.pid(), signal.SIGUSR2)
+    if wait(written.exists, 30):
+        shutil.move(written, run / "profile.bin")
+        (run / "turns.txt").write_text("\n".join(marks) + "\n")
+
+
 def bench(save, turns=5, dylibs=BGE / "dylib"):
     """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
     quiet()
@@ -429,7 +446,7 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
             AutoplayManager.SetTurns({int(turns) + 1}) AutoplayManager.SetReturnAsPlayer(me)
             AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
         # The first change of turn also holds the switch to autoplay: not counted.
-        t0 = None
+        t0, marks = None, []
         while turn < first + int(turns) + 1:
             now = wait(lambda: (lambda t: t if t and t > turn else None if C.pid() else -1)(C.turn()), 120, 0.05)
             if not now or now < 0:
@@ -440,7 +457,12 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
             if t0:
                 times.append(t - t0)
                 print(f"turn {turn}: {t - t0:.2f} s", flush=True)
+            if not t0 and os.environ.get("CIV_PROFILE"):
+                os.kill(C.pid(), signal.SIGUSR2)
             t0, turn = t, now
+            marks.append(f"{turn} {t:.4f}")
+        if marks and os.environ.get("CIV_PROFILE") and C.pid():
+            save_profile(run, marks)
     except (OSError, TunerError) as e:
         result = f"LOST the game: {e!r}"
     if result == "ok":  # Two builds that play the same turns must end in the same state.
