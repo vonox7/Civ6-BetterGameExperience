@@ -2,25 +2,25 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-26, 18:32: handed over, no agents running, a script does the leftover runs)
+## Now (2026-12-26, 18:38, queue on D0)
 
-**First look at the script.** `BetterGameExperience/testbed/queue/run2.sh` runs, one after the other: A resume with BBG #690 (done, 3 of 3 clean), B rejoin without a
-fix (done, 3 of 3 desync), **C rejoin with BBG #690 (started 18:30)**, D rejoin with the BGE fix alone, E A/B of the speed options on `multi_t76`, F `grow` from
-turn 49 (hours). `queue/progress.log` says how far it got; results in `queue/*.log`, `perf/ab2.txt`.
-- Still running (`pgrep -fl queue/run`)? Let it work: **no `civ.py stop`, no runs beside it**; or end it by its process id, then `civ.py stop`.
-- Gone (it belongs to the earlier session and may end with it)? `bash "$HOME/Library/Application Support/BetterGameExperience/testbed/queue/run3.sh" C D0 D1 E F`
-  runs only the steps named; leave out those with an `exit 0` in progress.log.
-- A rejoin run only counts if RandCalls.csv shows `AddBarbCamps` after the rejoin.
+**One owner for all games.** Check `pgrep -fl queue/run`, active `civ.py` processes and
+`BetterGameExperience/testbed/queue/progress.log`. While the queue owns them, **no other games and no global stop**.
+Read the individual results in `queue/*.log` and RUNS.md. A zero exit can include desyncs.
 
-**Then:** if C is clean, #690 cures rejoining too: ask the user before adding that to its text. If C desyncs, compare RandCalls.csv of a and b: another cause.
-If D is clean, open the pull request for `macos-terrain-rng` on `fork`. Next big things: speed plan, "Variety".
-
-`testbed` is merged into all topic branches, and `civ.py` waits until the game knows its DLC, refuses saves with missing mods and checks for Online
-speed: seen working in one new match.
+1. A, B and C finished. D tests BGE alone, first with b back within the turn, then away for a turn.
+   **Hold the terrain PR.** The first same-turn rejoin desynced at turn 6 (1226-183805). Only b reset after 73 draws.
+   All three same-turn controls without the reset passed.
+2. Harness plans to hand the games back after D1. Confirm the parent and drivers have exited. If the handoff
+   fails, let `run2.sh` finish E and F. Sync then runs the shifted rejoin test in [its journal](journal/sync.md).
+   Ask the user before editing BBG #690.
+3. Outstanding queue steps can be resumed with `bash "$HOME/Library/Application Support/BetterGameExperience/testbed/queue/run3.sh" E F`.
+   E compares three speed options on `multi_t76` alone. Check `perf/ab2.txt` and game c's config before and after.
+   F grows the AI match from turn 49. Skip finished steps.
 
 - **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
 - **Desync after a resume**: reproduced (5 of 5), cured by the BGE fix (0 of 4) and by BBG #690 (0 of 3).
-- **Desync after a rejoin**: reproduced, 3 of 3 when b is away for one turn, always at turn 6; a reload of everybody healed 2 of 3. Fixes being tested.
+- **Desync after a rejoin** occurred in all three controls when b missed a camp draw on turn 5. BBG #690 stayed in sync in three runs with camps after rejoining, but no camp during the absence. Shift the absence to turn 6 in both builds.
 - **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. With `tools/optypes.c` 8 runs of 8 clean. **Closed; the save is not used any more.**
 - **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times. For more: the plan
   below ("Speed"), after the user's answers of 18:10. Baseline still to be measured on a save whose mods are all here.
@@ -29,26 +29,25 @@ speed: seen working in one new match.
 
 ## Pull requests already open
 
-The user's own, opened on 2026-12-26 before the testbed worked. Know them before you start on a problem: **both fixes are in all our test games.**
+The user's own, opened on 2026-12-26. Both fixes are in the default configuration. Check each run's build and BBG override.
 
 | pull request | what it fixes | in our tests |
 |---|---|---|
 | [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Desyncs with barbarian camps: draws them from the game's synchronised generator (`Game.GetRandNum`), and the chance of the setting "Civilized" no longer depends on who rejoined. **Proven in the game for resuming: 3 of 3 clean, 5 of 5 desynced without** (journal/sync.md); in its text since 18:25. Its text lists as untested: "Civilized", rejoining, Windows | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
-Both wait for a review by the maintainers. When one is merged or changed: rebuild, and change this table. A third place in BBG still uses the
-unsynchronised generator, `scripts/bbg_unitcommands.lua` 142 (Martyr), not covered by #690.
+Both were open at 18:35. Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
+See the [script and manifest checks](journal/sync.md). No condemnation was played.
 
 ## On the way to a pull request
 
 | improvement | commit | repository | what is missing |
 |---|---|---|---|
-| Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | the rejoin test |
+| Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
 | Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
 | `parallel_saves` | `94128b5` | BGE | proven gain, loading such a save, review |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | proven gain, a run of the split build, review |
 | `event_speed` | `a7149dd` (WIP, to be split) | BGE | any measurement, how it looks, review |
-| Martyr promotion drawn from the synchronised generator (`bbg_unitcommands.lua` 142) | none yet | BBG | the patch, whether it runs on every machine at all; same cause and same change as #690, so it belongs in there while that is open, else its own; ask the user before pushing |
 
 ## Open work
 
@@ -59,7 +58,7 @@ finds none of the others. So **new test games should differ from each other**, a
 
 1. **Read first, it is the cheapest.** Search BBG and the other installed mods for what can differ between two machines: `TerrainBuilder.GetRandomNumber`,
    `math.random`, `Game.GetLocalPlayer` in gameplay code, values kept in script variables (lost on a rejoin), the order of `pairs`. First pass over BBG 7.5.1:
-   three uses of the first (two fixed by #690, Martyr open), none of the second; the Macedon timer, a script variable, is kept in a property of the player and
+   three uses of the first (two fixed by #690, Martyr appears inactive), none of the second. The Macedon timer, a script variable, is kept in a property of the player and
    read again on loading, so a rejoin is fine. Other variables, the other mods and SQL are not looked at.
 2. **All leaders, none is taken as safe.** Each of the four layers can be the cause:
    - *BBG, existing leaders:* most changes are in its data files (`sql/Base`, `XP1`, `XP2`, `NFP`, `LP`, `DLC_*`), so nearly every leader differs from the plain
@@ -91,8 +90,8 @@ Speed the same way: a result counts once it holds on at least two different late
 
 
 **Sync**
-1. The rejoin test, on a save where camps keep coming.
-2. BBG #690 is the cure that does not depend on each player's history: prove it in the game (queue, A to C). With it, is the BGE fix still needed?
+1. Test a rejoin with a camp drawn during the absence and another after it. Test Civilized separately.
+2. Decide whether the BGE reset still helps once BBG #690 is installed. Check mixed builds.
 3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
 4. Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
 5. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.

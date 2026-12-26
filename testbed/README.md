@@ -4,19 +4,19 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-26, 18:15. **Reached** is a rough estimate of the orchestrator, not a measurement; it only counts what runs have proven. "Reachable" is a
+As of 2026-12-26, 18:37. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
 |---|---|---|---|
 | **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
 | 1a. No desync after resuming a saved match | yes | ~80 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested; also 3 of 3 clean with BBG #690 alone |
-| 1b. No desync when a player rejoins a running match | yes | ~50 % | reproduced: 3 of 3 without a fix; the runs with BBG #690 and the BGE fix are under way |
+| 1b. No desync when a player rejoins a running match | yes | ~50 % | 3 of 3 desynced without a fix. BBG #690 passed 3 of 3 but no camp was drawn during the absence. BGE alone under test |
 | 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~5 % | never played; the longest test match had 12 turns |
 | 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
 | 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
 | 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save (8 of 8 runs clean without its cause). The only crash known from real matches is probably fixed by BGE #44, not proven |
-| 1g. No desync with any leader, map, setting or rare event | in part: each can be tested, not all combinations | ~5 % | known: Martyr promotion, not fixed. Plan in BACKLOG.md, "Variety" |
+| 1g. No desync with any leader, map, setting or rare event | in part | ~5 % | Camp tests cover one Small Pangaea save. The suspected Martyr handler appears inactive |
 | **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open**; 2 times is likely | **~0 %** | no gain proven yet |
 | 2a. Know where the time goes | yes | ~40 % | single player: more than half is waiting, on one save. Multiplayer with many humans: the sync check, not measured by us |
 | 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~10 % | `quick_updates`, `event_speed` built, not proven; hiding them completely not tried |
@@ -26,10 +26,10 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 2f. AIs think less often, results differ: only if all players have BGE, and as an option | probably | 0 % | allowed by the user, not started |
 | **3. A testbed that runs without anybody** | yes | **~70 %** | |
 | 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
-| 3b. Failures found within seconds, with a reason | yes | ~50 % | unfinished in `wip/` |
+| 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~20 % | turn 49 of 250 |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **2 open** | BBG #690 and BGE #44 wait for review; one more is ready but for a test |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **2 open** | BBG #690 and BGE #44 await review. The macOS terrain reset regressed same-turn rejoins |
 
 ## Running games
 
@@ -73,6 +73,7 @@ python3 testbed/civ.py stop
 |---|---|---|
 | `ai_t2`, `_t25`, `_t49` | first trial of `grow`, victories possible | 25, all installed |
 | `sync_t3`, `sync_t9` | a and b alone, turn 3 for barbarian camps | 25, all installed |
+| `sync_camps_t3` | Small Pangaea, turn 3, repeated camp draws around a rejoin | see [sync journal](journal/sync.md) |
 | `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
 | `multi_t107` (moved to `never_use/`) | real match, **never use again**, for nothing: 13 mods missing, crashes at turn 109, its AI plays wrongly | 40, 13 not installed |
 
