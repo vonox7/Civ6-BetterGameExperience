@@ -28,6 +28,7 @@ python3 testbed/civ.py stop
 - **`bot.lua`** plays a turn with the orders the interface sends, which travel over the network. Not smart.
 - **`state.lua`** prints the game state. `play` compares both games every turn: a different line is a desync.
   `bench` keeps it at the end: a faster build must end in the same state.
+- `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1.
 - `bench` uses the game's autoplay. Turn N is timed from the start of N to the start of N + 1.
 
 ## Known traps
@@ -42,7 +43,6 @@ python3 testbed/civ.py stop
 - An idle game still uses 3 to 6 cores: one left open doubled the turn times of a bench beside it. So `bench` closes
   its game, `bench` and `play` wait for each other (`measuring.lock`) and send the games of others to the background,
   and a game quits by itself after 10 minutes without a Lua request. Stop a and b when you are not using them.
-- `bench`, `play` wait for each other (`measuring.lock`): a match running at the same time would spoil the times.
 - State that GameCore keeps from one game to the next: `resume` with one game restarted shows it, both restarted
   (`ab`) is the control. BBG adds barbarian camps on turns 3 to 5 of a new match, later only once one is cleared.
 - `crash.py <file.ips>...` prints the stack of the thread that crashed.
