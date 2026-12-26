@@ -37,3 +37,6 @@ Baseline, BGE 0.17.0, M4 Pro, `bench multi_t107 5` (17 players, 83 cities, 433 u
 1. The bot leaves governors, policies, religion, trade, envoys and diplomacy alone.
 2. A player who leaves and rejoins while the other plays on (`resume` brings both back from a save).
 3. x86_64 (Rosetta) is not covered by the FireTuner patches.
+4. Loop time. The boot takes 20 s and more: about 8 s load every graphics library (`ArtDefManager` "IssueAllLoads", exe `0x1017886e4`, one
+   worker does most of it while the main thread sleeps), about 10 s more until the menu, not looked into. Would also help players.
+5. The queue is the bottleneck: only speed runs need the machine to themselves. Let desync and crash runs overlap.

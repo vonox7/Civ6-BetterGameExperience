@@ -3,13 +3,17 @@
 ## Now (2026-12-26, 17:20)
 
 - Works: `start`, `lobby`, `launch`, `play`, `bench`, `resume`, screenshots, all without a click.
-- `grow` (AIs play every civilization of a LAN match): autoplay works in a network game, 2 turns done, save `ai_t2` written.
-  Next: `grow ai 250 25`, then `bench ai_t150`, and `resume ai_t150` to see if b can take over an AI's seat.
+- `grow` (AIs play every civilization of a LAN match): works, 1.2 s a turn up to turn 25, saves `ai_t2`, `ai_t25`. Going on to 250.
+  Then `bench ai_t150`, and `resume ai_t150` to see if b can take over an AI's seat.
 - Not verified: how much the background priority helps against a game that idles in a match; the restart of a game that
   crashes while starting.
 
 ## Entries
 
+- **17:32** Lobby countdown skipped (the lobby's own `Launch_Instant`), light graphics for a, b and e, never for bench. Being
+  measured. `grow` stopped at turn 25: the first question after a freeze got no answer in time. It waits now.
+- **17:25** Run 1226-172127 stood still at turn 109 for 2 minutes, noticed by the player. `bench` now gives up after 60 s and keeps a
+  screenshot and a `sample` of the stuck game.
 - **17:20** `watch.py`: wakes the orchestrator on idle games, long holds of the lock, silent agents. Twice before, waste was only
   noticed by the player or by chance.
 - **17:10** Idle games left open by `bench` used 2.5 to 5 cores and doubled the turn times of others. `bench` now closes its

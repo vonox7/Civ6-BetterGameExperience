@@ -48,6 +48,9 @@ python3 testbed/civ.py stop                                       # closes the t
   nobody driving it, a run holds the others up, or an agent stops committing or writing its journal; after 15 minutes anyway.
 - At every wake-up: act on each `!` line, read the new journal entries, compare RUNS.md with what agents claim, tell an agent
   that is stuck or repeats itself, then start the watch again. Do not wait for agents to report.
+- Improve the loop itself, at every second review at least. Ask: what did the runs wait for (queue, boot, lobby, load)? What was
+  found late, or by the player, that a check could have found at once? Which run gave no answer, and why? Take the cheapest fix
+  with the most effect, measure it, and note it in `journal/harness.md`, also when it brought nothing.
 - Before opening a pull request: read the diff, and see the runs that prove it.
 
 ## Keeping the journal
