@@ -7,7 +7,8 @@
     python3 civ.py save <save>      a saves the match as saves/<save>.Civ6Save
     python3 civ.py resume <save> [a|b|ab|none] [dylib dir]   a hosts that match again, b joins it. The games named are
                                     restarted first, the others only go back to the main menu
-    python3 civ.py reload_test <save> [who] [turns] [runs] [dylib dir]   resume, then play, several times
+    python3 civ.py reload_test <save> [who] [turns] [runs] [dylib dir]   resume, then play, several times;
+                                    a run with both restarted comes first
     python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
     python3 civ.py bench <save> 5 [dylib dir]   a third game, c (CIV_BENCH=d: a fourth): times 5 AI turns from saves/<save>.Civ6Save
     python3 civ.py grow <save> 250 25   a game e where AIs play every civilization; keeps <save>_t25, _t50... for
@@ -17,6 +18,9 @@
     python3 civ.py lua a InGame 'print(Game.GetCurrentGameTurn())'
     python3 civ.py shot [a|b|c|d]     screenshots of the windows
     python3 civ.py stop [a|b|c|d]     all of them without a name
+
+Without a dylib folder, games run the shared build in builds/baseline (its VERSION file says what is in it).
+CIV_INSERT=<dylib> injects one more library, CIV_PROFILE=1 records a bench for turnprofile.py.
 
 Runs are kept in ~/Library/Application Support/BetterGameExperience/testbed/runs, with the logs of the games. RUNS.md there
 lists them all; CIV_NOTE="what this run is for" in the environment adds a note.
@@ -36,6 +40,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import saves
 from tuner import Tuner, TunerError
 
 HERE = Path(__file__).resolve().parent
@@ -45,9 +50,11 @@ CIV = "Sid Meier's Civilization VI"
 EXE = SUPPORT / "Steam/steamapps/common" / CIV / "Civ6.app/Contents/MacOS/Civ6_Exe_Child"
 BGE = SUPPORT / "BetterGameExperience"
 BED = BGE / "testbed"
+# The build every command uses when none is given. The orchestrator decides what goes in: see README.md.
+BASELINE = BED / "builds/baseline" if (BED / "builds/baseline/VERSION").exists() else BGE / "dylib"
 REPORTS = HOME / "Library/Logs/DiagnosticReports"
-PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30, "e": 40}  # name -> offset of its ports; a and b play each other, c and d are
-                                                         # for bench, e for grow
+PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30, "e": 40, "f": 50}  # name -> offset of its ports; a and b play each other, c and d are
+                                                         # for bench, e for grow, f to test the testbed
 WINDOW = (1024, 768)
 GAME_NAME = "bge-testbed"
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
@@ -56,8 +63,6 @@ STAGGER = 5
 # Seconds without any Lua request after which a game quits by itself, should whoever started it be gone.
 IDLE_QUIT = 600
 # Seconds a turn of bench may take before it counts as stuck. CIV_TURN_LIMIT raises it for slow, instrumented runs.
-# Games with light graphics. Not those of bench: its times must be those of a player.
-LIGHT = "abe"
 TURN_LIMIT = int(os.environ.get("CIV_TURN_LIMIT", 60))
 
 
@@ -71,6 +76,7 @@ class Player:
         self.logs = self.user / "Logs"
         self.bge = self.home / "bge"
         self.pidfile = self.home / "pid"
+        self.menu = None  # Since when it is at the main menu.
 
     # --- files
 
@@ -98,14 +104,6 @@ class Player:
                            "EnableAudio": 0, "EnableBugCollection": 0}.items():
             text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
         options.write_text(text)
-        if self.name in LIGHT:
-            graphics = self.user / "GraphicsOptions.txt"
-            text = graphics.read_text()
-            for key, value in {"VSync": 0, "ReducedAssetTextures": 1, "ReducedTerrainMaterials": 1, "TerrainQuality": 0,
-                               "ShadowMapResolution": 1024, "EnableShadows": 0, "EnableBloom": 0, "EnableDynamicLighting": 0,
-                               "EnableCloudShadows": 0, "MSAA": 0}.items():
-                text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
-            graphics.write_text(text)
         # Aspyr's preference wins over FullScreen, which the game then rewrites from it.
         prefs = self.support / CIV / "Aspyr/Data.json"
         data = json.loads(prefs.read_text())
@@ -138,15 +136,16 @@ class Player:
             # A new file each time: macOS kills a process that maps a signed file rewritten in place.
             (self.bge / "dylib" / lib).unlink(missing_ok=True)
             shutil.copy(Path(dylibs) / lib, self.bge / "dylib" / lib)
-        (self.bge / "dylib/source").write_text(str(dylibs))
+        (self.bge / "dylib/source").write_text(build_name(dylibs))
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
+        (self.logs / "FiraxisLive.log").unlink(missing_ok=True)  # `ready` reads the one of this start.
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_IDLE_QUIT=str(IDLE_QUIT), CIV_TUNER_OFFSET=str(self.offset),
                    CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
-                   DYLD_INSERT_LIBRARIES=f"{self.bge / 'dylib/libBGE_Chargeur.dylib'}:{BED / 'shim.dylib'}")
-        if os.environ.get("CIV_PROFILE"):
-            env["DYLD_INSERT_LIBRARIES"] += f":{build('sampler', 'sampler.c')}"
+                   DYLD_INSERT_LIBRARIES=":".join(filter(None, [
+                       str(self.bge / "dylib/libBGE_Chargeur.dylib"), str(BED / "shim.dylib"), os.environ.get("CIV_INSERT"),
+                       os.environ.get("CIV_PROFILE") and str(build("sampler", "sampler.c"))])))
         with open(self.home / "stdout.log", "wb") as out:
             # Own session: the game survives the shell or app that started it.
             # The argument overrides, for this process only, a macOS preference that ignores HOME: it is
@@ -156,7 +155,7 @@ class Player:
         self.pidfile.write_text(str(p.pid))
 
     def dylibs(self):
-        """The folder its BGE came from."""
+        """The build it was started with, as in RUNS.md."""
         source = self.bge / "dylib/source"
         return source.read_text() if source.exists() else "?"
 
@@ -197,8 +196,14 @@ class Player:
         return int(turn) if turn and turn.lstrip("-").isdigit() else None
 
     def ready(self):
-        """At the main menu with the online services logged on: hosting before that hangs."""
-        return self.ask("MainMenu", "UI.IsInFrontEnd() and Network.IsInternetLobbyServiceAvailable()") == "true"
+        """At the main menu with the online services logged on: hosting before that hangs. Then the game asks 2K what the
+        player owns, for half a second. A load in that time ends with "One or more Mods has not been purchased"."""
+        if self.ask("MainMenu", "UI.IsInFrontEnd() and Network.IsInternetLobbyServiceAvailable()") != "true":
+            self.menu = None
+            return False
+        self.menu = self.menu or time.monotonic()
+        log = self.logs / "FiraxisLive.log"
+        return log.exists() and "OnGetGrantedEntitlements" in log.read_text(errors="replace") or time.monotonic() - self.menu > 5
 
     def shot(self):
         """Screenshot of the game's window, taken by the shim inside the game."""
@@ -262,7 +267,15 @@ def restore_preference():
         KEPT_PREFERENCE.unlink()
 
 
+def build_name(dylibs):
+    """For RUNS.md: the folder, and the first line of its VERSION. Two baselines never look the same."""
+    version = Path(dylibs) / "VERSION"
+    name = str(dylibs).replace(str(BED / "builds"), "builds").replace(str(HOME), "~")
+    return f"{name} ({version.read_text().splitlines()[0]})" if version.exists() else name
+
+
 def build(name, source):
+    """A library to inject, from its source in this folder."""
     lib, src = BED / f"{name}.dylib", HERE / source
     if not lib.exists() or lib.stat().st_mtime < src.stat().st_mtime:
         subprocess.run(["clang", "-dynamiclib", "-O2", "-Wall", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ImageIO", "-arch", "arm64", "-arch", "x86_64",
@@ -300,7 +313,7 @@ def menu(p, dylibs):
         need(wait(p.ready, 60), f"{p.name}: main menu, logged on")
 
 
-def start(dylibs=BGE / "dylib"):
+def start(dylibs=BASELINE):
     BED.mkdir(parents=True, exist_ok=True)
     build_shim()
     steam()
@@ -323,6 +336,7 @@ def host(player):
         GameConfiguration.SetToDefaults(GameModeTypes.LAN)
         GameConfiguration.RegenerateSeeds()
         GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
+        GameConfiguration.SetGameSpeedType(DB.MakeHash('GAMESPEED_ONLINE'))
         GameConfiguration.SetValue('GAME_NAME', '{GAME_NAME}')
         Network.HostGame(ServerType.SERVER_TYPE_LAN)""")
 
@@ -365,6 +379,9 @@ def launch(players=None):
                 p.lua("StagingRoom", "SetLocalReady(true)")
         return all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in players)
     need(wait(on_the_map, 150, 1), "everybody on the map")
+    speed = players[0].ask("InGame", "GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType")
+    if speed and speed != "GAMESPEED_ONLINE":
+        sys.exit(f"failed: the match runs at {speed}, not GAMESPEED_ONLINE")
 
 
 def save(name, player=A):
@@ -380,12 +397,24 @@ def save(name, player=A):
     shutil.copy(file, BED / "saves" / f"{name}.Civ6Save")
 
 
+def take_save(name, folder=None):
+    """Copies a save into a game's folder; without one, only checks it. Refused if mods of it are not installed."""
+    file = BED / "saves" / f"{name}.Civ6Save"
+    lost = saves.missing(file)
+    if lost and not os.environ.get("CIV_MISSING_MODS"):
+        sys.exit(f"failed: {name} needs mods that are not installed: {', '.join(lost)}. It would play with wrong rules. "
+                 "CIV_MISSING_MODS=1 loads it all the same")
+    if folder:
+        shutil.copy(file, folder / "testbed.Civ6Save")
+    return lost
+
+
 LOAD_MATCH = """
     Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.NETWORK_MULTIPLAYER,
         IsAutosave = false, IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_LAN)"""
 
 
-def resume(name, restart="none", dylibs=BGE / "dylib"):
+def resume(name, restart="none", dylibs=BASELINE):
     """Both games back in a saved match, through the lobby."""
     for p in ALL:
         if p.name in restart.replace("none", ""):
@@ -393,11 +422,12 @@ def resume(name, restart="none", dylibs=BGE / "dylib"):
         elif p.turn():
             p.lua("InGame", "Events.ExitToMainMenu()")
     start(dylibs)
-    shutil.copy(BED / "saves" / f"{name}.Civ6Save", A.saves("Multi") / "testbed.Civ6Save")
+    take_save(name, A.saves("Multi"))
     A.lua("MainMenu", LOAD_MATCH)
     join()
     launch()
     print("turn", need_turn())
+    time.sleep(3)  # The end of the load drops the connection of the tuner once more.
 
 
 def marked(lines):
@@ -468,13 +498,16 @@ def log_run(run, dylibs):
     times = [float(line.split(",")[-1]) for line in (run / "turns.csv").read_text().split("\n")[1:] if line]
     mean = f"{sum(times) / len(times):.2f}" if times else ""
     others = " ".join(p.name for p in EVERY if p.pid() and not (run / p.name).exists())
+    # Switches of BGE in the first game, if they are not the usual ones.
+    cfgs = [(p.bge / "rollover_proxy.cfg").read_text().split() for p in EVERY if (run / p.name).exists()]
+    cfg = "".join(f" {line}" for line in cfgs[0] if line not in ("maj_auto=off", "job_queue=on")) if cfgs else ""
     index = BED / "runs/RUNS.md"
     if not index.exists():
         index.write_text("One line per run, written by civ.py. `+`: with uncommitted changes. Others: games open beside it at the end.\n\n"
                          "| run | result | turns | mean s | load | others | harness | BGE | note |\n|---|---|---|---|---|---|---|---|---|\n")
     with open(index, "a") as f:
         f.write(f"| {run.name} | {(run / 'result').read_text().strip()} | {len(times)} | {mean} | {os.getloadavg()[0]:.0f} | {others} "
-                f"| {source} | {str(dylibs).replace(str(HOME), '~')} | {os.environ.get('CIV_NOTE', '')} |\n")
+                f"| {source} | {dylibs}{cfg} | {os.environ.get('CIV_NOTE', '')} |\n")
 
 
 def play(turns=10, seed=1):
@@ -486,7 +519,9 @@ def play(turns=10, seed=1):
     try:
         with open(run / "turns.csv", "w") as csv:
             csv.write("turn,rollover_s\n")
-            both(lambda p: p.lua("InGame", f"TB_seed = {int(seed)}"))
+            # Just after a load the game may drop the connection: asked until it answers.
+            seeded = f"(function() TB_seed = {int(seed)} return 1 end)()"
+            need(wait(lambda: all(both(lambda p: p.ask("InGame", seeded))), 30), "Lua in both games")
             for _ in range(int(turns)):
                 turn = need_turn()
                 a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
@@ -534,7 +569,7 @@ def need_turn():
 def load(save, player="c"):
     """Loads `saves/<save>.Civ6Save` of the testbed folder as a single player game, on a freshly started game."""
     p = Player(player)
-    shutil.copy(BED / "saves" / f"{save}.Civ6Save", p.saves("Single") / "testbed.Civ6Save")
+    take_save(save, p.saves("Single"))
     p.lua("MainMenu", """
         local g = {Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.SINGLE_PLAYER, IsAutosave = false,
                    IsQuicksave = false, Directory = SaveDirectories.DEFAULT}
@@ -553,8 +588,9 @@ def save_profile(run, marks):
         (run / "turns.txt").write_text("\n".join(marks) + "\n")
 
 
-def bench(save, turns=5, dylibs=BGE / "dylib"):
+def bench(save, turns=5, dylibs=BASELINE):
     """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
+    lost = take_save(save)
     quiet([C])
     began, run = time.time(), new_run(f"bench-{save}")
     C.stop()
@@ -601,14 +637,16 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
         print("state:", hashlib.sha256("\n".join(lines).encode()).hexdigest()[:12])
     if reports_since(began):
         result = f"CRASH, {result}"
+    if lost:
+        result += f", missing mods ({len(lost)})"
     (run / "turns.csv").write_text("\n".join(["rollover_s"] + [f"{t:.2f}" for t in times]) + "\n")
     (run / "result").write_text(result + "\n")
     C.stop()  # Left open, it would slow down every other run.
     print(f"result: {result}, {len(times)} turns, mean {sum(times) / max(len(times), 1):.2f} s, total {sum(times):.1f} s")
-    archive(run, [C], began, dylibs)
+    archive(run, [C], began, C.dylibs())
 
 
-def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
+def grow(name, until=250, every=25, load_from=None, dylibs=BASELINE):
     """Game e hosts a LAN match alone and lets the AI play every civilization, up to turn `until`. Keeps a save
     `<name>_t<turn>` every `every` turns, for bench and for resume. `load_from`: goes on from such a save."""
     p, until, every = Player("e"), int(until), int(every)
@@ -618,7 +656,7 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
     p.start(dylibs)
     menu(p, dylibs)
     if load_from:
-        shutil.copy(BED / "saves" / f"{load_from}.Civ6Save", p.saves("Multi") / "testbed.Civ6Save")
+        take_save(load_from, p.saves("Multi"))
         p.lua("MainMenu", LOAD_MATCH)
     else:
         host(p)
@@ -650,13 +688,21 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
     p.stop()
 
 
-def reload_test(name, restart="b", turns=8, runs=3, dylibs=BGE / "dylib"):
-    """Resumes a saved match `runs` times and plays it on: which history of the two games desyncs?"""
+def reload_test(name, restart="b", turns=5, runs=3, dylibs=BASELINE):
+    """Resumes a saved match and plays it on, `runs` times: which history of the two games desyncs?
+    The first run starts both games afresh: it is a control, and gives a game that is not restarted its history."""
+    quiet(ALL)  # Before the games start: waiting with two idle ones would spoil the times of others.
     results = []
-    for i in range(int(runs)):
-        resume(name, restart, dylibs)
-        results.append(play(turns, i + 1))
-    print("\n".join(f"restart {restart}, run {i + 1}: {r}" for i, r in enumerate(results)))
+    try:
+        for i in range(int(runs) + 1):
+            who = restart if i else "ab"
+            resume(name, who, dylibs)
+            results.append(f"restarted {who}: {play(turns, i + 1)}")
+    finally:
+        for p in ALL:  # Also after a failure: an idle game uses 5 to 6 cores.
+            p.stop()
+        restore_preference()
+        print("\n".join(results))
 
 
 def status():

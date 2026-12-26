@@ -1,0 +1,63 @@
+# Learnings: mistakes not to repeat
+
+Read this before the first run. One line for the rule, then what taught it. Findings about the game itself are in the journals.
+A new one goes under `Lessons` in your journal; the orchestrator moves it here.
+
+## Saves and games
+
+- **Test on games we played ourselves, with exactly the mods installed here.** `multi_t107`, from a real match with 13 mods that are missing
+  here, cost hours: its crash at turn 109 and three crashes while quitting came from the missing AI mod, not from BGE or the game.
+- A save keeps the game speed it was started with.
+- The game's own menu checks the mods of a save before a load; our scripts go round that check, so they have to do it themselves.
+- A save only shows a bug if its cause occurs after it: the desync needed a camp, and BBG adds those on turns 3 to 7 or after one was cleared.
+- In a sync test the history of each player counts, not only the save: restart one, both or none, and leave and rejoin.
+- A load right after the menu appears can fail with "Mods has not been purchased": the game is asking 2K what the player owns. Seen
+  twice in exactly that half second (run 1226-173043, and game f at 17:41); `ready()` waits for the answer.
+- Check a fact before acting on it: `grow` was stopped at turn 49 for a wrong speed, but all our saves had been at Online speed all along.
+- A sync run proves nothing if the event it is about never came: look for it in RandCalls.csv (`AddBarbCamps`) before counting the run.
+- Builds to compare must differ in the one change only: the `testbed*` branches hold an older `macos_jobs.rs` than the baseline.
+
+## Measuring
+
+- **Nothing else may run beside a speed run.** Idle test games used 2.5 to 6 cores and doubled the turn times of others. All times of
+  2026-12-26, 16:28 to 17:14, are worthless for that reason.
+- Compare builds in alternating runs (A, B, A, B), several of each, same save, same baseline. Never use times from different hours.
+- Profilers change the times: ours makes a turn 8.8 s instead of 5.6 s. Take shares from it, never seconds.
+- A short `sample` misleads: it said 28 % of a turn is waiting, whole turns showed more than half.
+- The bench overstates animations: it also moves the units of the human player.
+- Two identical runs do not always end in the same state. An equal state proves something, one different state does not.
+- Count a crashed or lost run as lost, never as a pass or a time.
+
+## Finding causes
+
+- **First ask whether our own setup is to blame**: save, mods, harness, tools. That was the answer to the turn 109 crash, to a crash at the start
+  (our tracing library) and to a turn that stood still (our watchpoint tool).
+- Always run a control, the same test without the change or with both games restarted.
+- Where it crashes is often not where the damage was done. Find who wrote (`tools/freewatch.c`), not who read.
+- "Reproduced" means the mechanism here, not the real match. Say which.
+- Ask of every fix whom it could hurt: players without it, on another system, or who rejoin. The desync fix looked perfect in 4 of 4
+  runs, and only that question showed its two limits.
+- A fix has to be seen working in the log. Three BGE sync fixes had never been installed on this Mac, and nobody had noticed the line.
+- An agent that did not write a fix reviews it, and reads the logs instead of the claims.
+- Read the registers of a crash before calling it new: three crashes while quitting showed a table address of the game plus 2 or 5 times
+  2^32, the same damage as at turn 109. The place alone made them look like bugs of their own.
+- `MallocScribble` is no help: it did nothing in a test here. Guards of our own behind blocks crash
+  the exe, which writes up to `malloc_size`. Keeping freed blocks back (`tools/freewatch.c`) works.
+- Check a watch tool in a toy program first, with a hit: ours stopped the game for ever because it did not know its own signal.
+
+## Harness
+
+- Runs end with a reason within seconds. No long timeouts, and every game is closed also after a failure.
+- Quit games through Lua: `SIGTERM` only opens a dialog. Start them 5 s apart: two logins to 2K at once make hosting hang.
+- The connection to a game may drop just after a load: ask again instead of giving up.
+- Never `pkill` by name, never `civ.py stop` without a name while others work: only what you started.
+- Keep builds in `builds/`, not in a temporary folder: RUNS.md has to name something that still exists.
+- `macos_dylibs.sh` needs rustup's cargo first in PATH; Homebrew's has no x86_64 target.
+- Light graphics do not make the boot faster (21 s either way).
+- A series reads `civ.py` again for every run: do not leave a merge conflict or half an edit in the worktree it runs from.
+
+## Working together
+
+- The orchestrator does not do the work itself: while it did, stuck runs and idle games went unnoticed.
+- What one agent improves for all has to reach all, or the others run into the same thing again.
+- One place for each fact, one branch for each file: copies of the same state in four files soon contradicted each other.

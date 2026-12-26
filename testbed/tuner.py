@@ -19,16 +19,17 @@ class Tuner:
         # One client at a time: the game stops listening while one is connected, and starts again
         # a moment after it leaves.
         deadline = time.monotonic() + timeout
+        self.timeout = timeout
         while True:
+            self.buf = b""
             try:
                 self.sock = socket.create_connection((host, port), timeout)
+                self.states()  # The game may take a new client only to drop it at once.
                 break
-            except ConnectionRefusedError:
+            except (ConnectionRefusedError, ConnectionResetError, BrokenPipeError, TunerError):
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.2)
-        self.timeout = timeout
-        self.buf = b""
 
     def close(self):
         self.sock.close()
