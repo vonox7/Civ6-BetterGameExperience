@@ -1,19 +1,26 @@
 # Journal: turn times
 
-## Now (2026-12-26, 22:00)
+## Now (2026-12-26, 22:40)
 
-- **The crash and hang of `multi_t76` came from the game's notification panel together with our autoplay**, not from `perf-v2` or its options.
-  Worked around in `bench`: 8 of 8 runs failed before, 0 of 2 after. Two clean runs are no proof.
-- **No speed gain proven.** Promising, see 21:30 and 21:53. No game runs. 4 of 4 allowed starts are used: **ask before starting any more.**
-- Next: the A/B series with a new name, as `ab2*` exists. 14 starts (2 trial, 12 series), about 17 minutes: 2-turn runs of `multi_t76` took
-  56 and 64 s, 5 turns add 8 to 16 s. It ends at the first crash or stuck game. Only failed loads are tried again.
+- **`event_speed=8` halves a turn on `multi_t76`: 6.14 → 3.06 s, state identical in 3 of 3 rounds** (series `ab3`, below). Nothing runs; ask the user before starting games.
+- Next: the same on a second, later save; look at the game with event_speed on; split `a7149dd` for a review.
+- **Not verified**: loading a save written by `parallel_saves`; multiplayer; how `event_speed` looks; review by another agent; time until the
+  human can play. `quick_updates` and `event_speed` are arm64 only.
 
-  ```bash
-  cd .worktrees/perf && nohup bash testbed/tools/speed_series.sh ab3 > "$HOME/Library/Application Support/BetterGameExperience/testbed/perf/ab3_console.log" 2>&1 &
-  ```
-- **Not verified in a game**: reading the state only on the human player's turn, the camera and moment settings (both changed after the last start);
-  loading a save written by `parallel_saves`; multiplayer; how `event_speed` looks; review by another agent. `quick_updates` and
-  `event_speed` are arm64 only.
+## 21:57 to 22:15 Series ab3: each option alone (14 starts, none lost)
+
+`speed_series.sh ab3`, perf-v2, 5 turns (76 to 80), 3 alternating rounds, mains power, load 4.1 to 7.0. Report: `perf/ab3_report.txt`.
+
+| variant | runs 1226- | mean of the 3 runs | gain in each round, s a turn | state |
+|---|---|---|---|---|
+| off | 215922, 220440, 221003 | 6.09, 6.17, 6.15 = 6.14 s | | 7fa12311269d |
+| parallel_saves | 220046, 220606, 221128 | 6.10, 6.10, 6.13 = 6.11 s | -0.01, 0.06, 0.03: noise | the same |
+| quick_updates | 220211, 220732, 221253 | 6.00, 5.96, 5.95 = 5.97 s | 0.09, 0.21, 0.20 | the same |
+| event_speed=8 | 220335, 220857, 221417 | 3.06, 3.09, 3.03 = 3.06 s | 3.03, 3.08, 3.12 | the same |
+
+- Trial, 2 turns, one run each: all on 2.53 s (215721), all off 4.88 s (215816), both f8167c09997c.
+- All 14 runs clean with the notification workaround. Camera moves to fights and moment animations were off in all variants.
+- Limits: autoplay also moves the human's units, so animations count more than in a real match; one save; no network.
 
 ## 21:43 to 21:53 Why every bench of multi_t76 died (4 starts)
 
