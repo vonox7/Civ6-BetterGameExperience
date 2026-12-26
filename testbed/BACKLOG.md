@@ -7,7 +7,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 No game, series or agent is running. **Ask the user before starting Civ 6.** They want few repeats, and one topic at a time to save tokens.
 
 1. **Speed: `event_speed=8` shortens the wait of a player from 5.62 to 4.06 s a turn (28 %)**, tank era, same final state. The human ends the turn, no autoplay.
-   One run each on `late_t136`: repeat before quoting it. Corrected build `0c3667e`, branch `event-speed` (local). The 2 times of `ab3` are withdrawn (it also sped up
+   One run each on `late_t136`: repeat before quoting it. Corrected build `06c196c`, branch `event-speed` (local). The 2 times of `ab3` are withdrawn (it also sped up
    own moves), and autoplay cannot measure the option, as it has no local player: use `tools/human_turns.py`. `quick_updates` alone 0.17 s (3 %, small but
    the same sign in all rounds), `parallel_saves` alone 0.03 s: noise. One save (`multi_t76`), autoplay, single player. Series `ab3`, [journal/perf.md](journal/perf.md).
    Next: one more pair, then the game tests under "event_speed, before the pull request". About 3 s of the rest are not animations: profile them. For more than 2 times the computing has to go down.
@@ -47,7 +47,7 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
 | `parallel_saves` | `94128b5` | BGE | no gain on `multi_t76` (0.03 s): try a late save or drop it, loading such a save, review |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | 0.17 s of 6.1 s on one save; a second save, a run of the split build, review |
-| `event_speed` (off by default, Apple silicon) | `0c3667e`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | a second pair, the game tests below |
+| `event_speed` (off by default, Apple silicon) | `06c196c`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | a second pair, the game tests below |
 
 ### event_speed, before the pull request
 
