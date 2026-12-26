@@ -265,6 +265,15 @@ def steam():
             sys.exit("failed: Steam is not logged on")
 
 
+def menu(p, dylibs):
+    """Waits for the main menu of a game just started; one that crashed or is not logged on gets a second start."""
+    if not wait(lambda: p.ready() or not p.pid(), 60) or not p.pid():
+        print(f"{p.name}: {'not logged on' if p.pid() else 'CRASHED while starting'}, starting it again", flush=True)
+        p.stop()
+        p.start(dylibs)
+        need(wait(p.ready, 60), f"{p.name}: main menu, logged on")
+
+
 def start(dylibs=BGE / "dylib"):
     BED.mkdir(parents=True, exist_ok=True)
     build_shim()
@@ -275,11 +284,7 @@ def start(dylibs=BGE / "dylib"):
             p.start(dylibs)
             time.sleep(STAGGER)
     for p in ALL:
-        if not wait(p.ready, 60):
-            print(f"{p.name}: not logged on, restarting it")
-            p.stop()
-            p.start(dylibs)
-            need(wait(p.ready, 60), f"{p.name}: main menu, logged on")
+        menu(p, dylibs)
 
 
 def lobby():
@@ -497,7 +502,7 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
     C.stop()
     build_shim(), steam(), keep_preference()
     C.start(dylibs)
-    need(wait(C.ready, 60), "c: main menu, logged on")
+    menu(C, dylibs)
     load(save, C.name)
     time.sleep(3)
     times, result = [], "ok"
@@ -544,7 +549,7 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
     p.stop()
     build_shim(), steam(), keep_preference()
     p.start(dylibs)
-    need(wait(p.ready, 60), "e: main menu, logged on")
+    menu(p, dylibs)
     if load_from:
         shutil.copy(BED / "saves" / f"{load_from}.Civ6Save", p.saves("Multi") / "testbed.Civ6Save")
         p.lua("MainMenu", LOAD_MATCH)

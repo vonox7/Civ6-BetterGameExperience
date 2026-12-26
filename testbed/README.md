@@ -45,6 +45,8 @@ python3 testbed/civ.py stop
   and a game quits by itself after 10 minutes without a Lua request. Stop a and b when you are not using them.
 - State that GameCore keeps from one game to the next: `resume` with one game restarted shows it, both restarted
   (`ab`) is the control. BBG adds barbarian camps on turns 3 to 5 of a new match, later only once one is cleared.
+- After a crash macOS shows "Civilization VI quit unexpectedly". Nothing waits for it. Never click Reopen: that starts
+  the player's own game.
 - `crash.py <file.ips>...` prints the stack of the thread that crashed.
 - Quit your own game before a run: it shares the CPU, and the ports of game a.
 
