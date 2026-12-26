@@ -56,6 +56,8 @@ STAGGER = 5
 # Seconds without any Lua request after which a game quits by itself, should whoever started it be gone.
 IDLE_QUIT = 600
 # Seconds a turn of bench may take before it counts as stuck. CIV_TURN_LIMIT raises it for slow, instrumented runs.
+# Games with light graphics. Not those of bench: its times must be those of a player.
+LIGHT = "abe"
 TURN_LIMIT = int(os.environ.get("CIV_TURN_LIMIT", 60))
 
 
@@ -96,6 +98,14 @@ class Player:
                            "EnableAudio": 0, "EnableBugCollection": 0}.items():
             text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
         options.write_text(text)
+        if self.name in LIGHT:
+            graphics = self.user / "GraphicsOptions.txt"
+            text = graphics.read_text()
+            for key, value in {"VSync": 0, "ReducedAssetTextures": 1, "ReducedTerrainMaterials": 1, "TerrainQuality": 0,
+                               "ShadowMapResolution": 1024, "EnableShadows": 0, "EnableBloom": 0, "EnableDynamicLighting": 0,
+                               "EnableCloudShadows": 0, "MSAA": 0}.items():
+                text = re.sub(rf"(?m)^{key} .*$", f"{key} {value}", text)
+            graphics.write_text(text)
         # Aspyr's preference wins over FullScreen, which the game then rewrites from it.
         prefs = self.support / CIV / "Aspyr/Data.json"
         data = json.loads(prefs.read_text())
@@ -339,6 +349,8 @@ def join():
 
 def launch(players=None):
     players = players or ALL
+    for p in players:  # The lobby's own countdown for games it starts at once, instead of 10 s.
+        p.lua("StagingRoom", "function StartLaunchCountdown() StartCountdown('Launch_Instant') end")
     def on_the_map():
         # A change of the configuration, which BGE sends again when the host is ready, unreadies: ask again.
         for p in reversed(players):
@@ -591,7 +603,7 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
     need(wait(lambda: p.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "e: hosting")
     launch([p])
     p.lua("LoadScreen", "if not ContextPtr:IsHidden() then OnActivateButtonClicked() end")
-    while (turn := p.turn()) < until:
+    while (turn := need(wait(p.turn, 60), f"{p.name}: an answer")) < until:  # Slow just after it was frozen.
         turns = min(every - turn % every, until - turn)
         t0 = time.monotonic()
         p.lua("InGame", f"""
@@ -601,7 +613,7 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
         time.sleep(2)
         if not wait(lambda: not p.pid() or p.ask("InGame", "AutoplayManager.IsActive()") == "false", 60 * turns, 1) or not p.pid():
             sys.exit(f"failed: autoplay stopped after turn {turn}")
-        now = p.turn()
+        now = need(wait(p.turn, 60), f"{p.name}: an answer")
         print(f"turn {now}: {(time.monotonic() - t0) / max(now - turn, 1):.2f} s a turn", flush=True)
         if now == turn:
             sys.exit("failed: autoplay does not advance")
