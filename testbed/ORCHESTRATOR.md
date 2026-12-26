@@ -49,12 +49,15 @@ of their own, prefixed `Harness:`; merge `testbed` before a new series of runs; 
 **Still open, asked, not answered:** may the branches `testbed*` be pushed? They stay local until the user says yes: the fork is
 public and the FireTuner patch would help cheaters.
 
-## Under way (2026-12-26, 17:38)
+## Under way (2026-12-26, 17:45)
 
 Keep this section current at every review. The journals are newer in the details.
 
-- **Desync fix** `7654f5c` (`testbed-sync`): in review; branch `macos-terrain-rng`, worktree `../civ-6-bge-pr-desync`, text to be in
-  `BetterGameExperience/testbed/builds/pr-terrain-rng.md`. Next: read the verdict, then open the pull request on `fork`.
+- **Desync fix** `7654f5c` (`testbed-sync`): cures the resume with one game restarted (0 desyncs of 4, without it 5 of 5). **On hold, not
+  for the baseline or a release**: by reasoning, not run, it can split players when one leaves and rejoins without a restart, or
+  when only one Mac has it. The sync agent tests that, then works on a cure that does not depend on each player's history. The
+  reviewer checks the same; branch `macos-terrain-rng`, worktree `../civ-6-bge-pr-desync`.
+- **Relays** `8704156` (`testbed-sync`): three sync patches that never got installed on this Mac now are. 2 short runs ok; needs long matches.
 - **Crash at turn 109**: the code that writes past its array is known (journal/crash.md), no fix yet. It also costs speed runs.
 - **Speed**: `parallel_saves`, `quick_updates`, `event_speed` built, no gain proven. The A/B runs were going on.
 - **Harness**, given to its agent, not done: wait until the game knows its DLC before a load (dialog "One or more Mods has not been
