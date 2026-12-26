@@ -15,6 +15,11 @@
  *
  * SIGUSR1 writes the game's window to $HOME/shot.png. A process may capture its own window without
  * the screen recording permission. */
+#include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <limits.h>
+#include <fcntl.h>
 #import <Cocoa/Cocoa.h>
 #import <ImageIO/ImageIO.h>
 #include <dlfcn.h>
@@ -86,9 +91,34 @@ static int shim_bind(int fd, const struct sockaddr *addr, socklen_t len) {
     return bind(fd, addr, len);
 }
 
+/* Files of BBG in the folder CIV_BBG are read instead of those of the Steam workshop, which belong to the player. They must
+ * have the size of the originals, as the game may ask for that by the other path. */
+static const char *own_file(const char *path, char *buffer) {
+    const char *folder = getenv("CIV_BBG"), *mod = "/289070/2865001760/";
+    const char *found = folder && path ? strcasestr(path, mod) : NULL;
+    if (!found || snprintf(buffer, PATH_MAX, "%s/%s", folder, found + strlen(mod)) >= PATH_MAX || access(buffer, R_OK)) return path;
+    fprintf(stderr, "shim: BBG file from %s\n", buffer);
+    return buffer;
+}
+
+static int shim_open(const char *path, int flags, ...) {
+    char buffer[PATH_MAX];
+    va_list more;
+    va_start(more, flags);
+    int mode = flags & O_CREAT ? va_arg(more, int) : 0;
+    va_end(more);
+    return open((flags & O_ACCMODE) == O_RDONLY ? own_file(path, buffer) : path, flags, mode);
+}
+
+static FILE *shim_fopen(const char *path, const char *mode) {
+    char buffer[PATH_MAX];
+    return fopen(mode && mode[0] == 'r' && !strchr(mode, '+') ? own_file(path, buffer) : path, mode);
+}
+
 __attribute__((used, section("__DATA,__interpose"))) static struct {
     const void *replacement, *original;
-} interpose[] = {{(const void *)shim_bind, (const void *)bind}, {(const void *)shim_close, (const void *)close}};
+} interpose[] = {{(const void *)shim_bind, (const void *)bind}, {(const void *)shim_close, (const void *)close},
+               {(const void *)shim_open, (const void *)open}, {(const void *)shim_fopen, (const void *)fopen}};
 
 static void place_window(int tries) {
     for (NSWindow *w in NSApp.windows) {
