@@ -11,6 +11,8 @@
                                     a run with both restarted comes first
     python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
     python3 civ.py bench <save> 5 [dylib dir]   a third game, c (CIV_BENCH=d: a fourth): times 5 AI turns from saves/<save>.Civ6Save
+    python3 civ.py grow <save> 250 25   a game e where AIs play every civilization; keeps <save>_t25, _t50... for
+                                    bench and resume
     python3 civ.py load <save> [c]  loads a save in a game at the main menu
     python3 civ.py status           processes, Lua state, turn, new crash reports
     python3 civ.py lua a InGame 'print(Game.GetCurrentGameTurn())'
@@ -44,12 +46,15 @@ EXE = SUPPORT / "Steam/steamapps/common" / CIV / "Civ6.app/Contents/MacOS/Civ6_E
 BGE = SUPPORT / "BetterGameExperience"
 BED = BGE / "testbed"
 REPORTS = HOME / "Library/Logs/DiagnosticReports"
-PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30}  # name -> offset of its ports; a and b play each other, c and d are for bench
+PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30, "e": 40}  # name -> offset of its ports; a and b play each other, c and d are
+                                                         # for bench, e for grow
 WINDOW = (1024, 768)
 GAME_NAME = "bge-testbed"
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
 # FiraxisLive.log), and HostGame then never completes, even on a LAN.
 STAGGER = 5
+# Seconds without any Lua request after which a game quits by itself, should whoever started it be gone.
+IDLE_QUIT = 600
 
 
 class Player:
@@ -124,7 +129,7 @@ class Player:
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
-                   BGE_DYLIBS=str(self.bge / "dylib"), CIV_TUNER_OFFSET=str(self.offset),
+                   BGE_DYLIBS=str(self.bge / "dylib"), CIV_IDLE_QUIT=str(IDLE_QUIT), CIV_TUNER_OFFSET=str(self.offset),
                    CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
                    DYLD_INSERT_LIBRARIES=f"{self.bge / 'dylib/libBGE_Chargeur.dylib'}:{BED / 'shim.dylib'}")
         with open(self.home / "stdout.log", "wb") as out:
@@ -241,7 +246,8 @@ def build_shim():
     lib, src = BED / "shim.dylib", HERE / "shim.m"
     if not lib.exists() or lib.stat().st_mtime < src.stat().st_mtime:
         subprocess.run(["clang", "-dynamiclib", "-O2", "-Wall", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ImageIO", "-arch", "arm64", "-arch", "x86_64",
-                        "-o", lib, src], check=True)
+                        "-o", f"{lib}.new", src], check=True)
+        os.replace(f"{lib}.new", lib)  # Running games keep the old file.
 
 
 def steam():
@@ -278,13 +284,17 @@ def start(dylibs=BGE / "dylib"):
 
 
 def lobby():
-    A.lua("MainMenu", f"""
+    host(A)
+    join()
+
+
+def host(player):
+    player.lua("MainMenu", f"""
         GameConfiguration.SetToDefaults(GameModeTypes.LAN)
         GameConfiguration.RegenerateSeeds()
         GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
         GameConfiguration.SetValue('GAME_NAME', '{GAME_NAME}')
         Network.HostGame(ServerType.SERVER_TYPE_LAN)""")
-    join()
 
 
 def join():
@@ -314,27 +324,33 @@ def join():
         end""")))
 
 
-def launch():
+def launch(players=None):
+    players = players or ALL
     def on_the_map():
         # A change of the configuration, which BGE sends again when the host is ready, unreadies: ask again.
-        for p in (B, A):
+        for p in reversed(players):
             if p.ask("StagingRoom", "PlayerConfigurations[Network.GetLocalPlayerID()]:GetReady()") == "false":
                 p.lua("StagingRoom", "SetLocalReady(true)")
-        return all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in ALL)
-    need(wait(on_the_map, 150, 1), "both on the map")
+        return all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in players)
+    need(wait(on_the_map, 150, 1), "everybody on the map")
 
 
-def save(name):
+def save(name, player=A):
     """Keeps the running match in the testbed's saves."""
-    files = A.saves("Multi")
+    files = player.saves("Multi")
     file = files / "testbed.Civ6Save"
     file.unlink(missing_ok=True)
-    A.lua("InGame", """Network.SaveGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE,
+    player.lua("InGame", """Network.SaveGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE,
         Type = SaveTypes.NETWORK_MULTIPLAYER, IsAutosave = false, IsQuicksave = false})""")
     # Written when its size no longer changes.
     size = lambda: file.stat().st_size if file.exists() else 0
-    need(wait(lambda: size() and (time.sleep(0.5), size())[1] == size(), 20), "a: save written")
+    need(wait(lambda: size() and (time.sleep(0.5), size())[1] == size(), 20), f"{player.name}: save written")
     shutil.copy(file, BED / "saves" / f"{name}.Civ6Save")
+
+
+LOAD_MATCH = """
+    Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.NETWORK_MULTIPLAYER,
+        IsAutosave = false, IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_LAN)"""
 
 
 def resume(name, restart="none", dylibs=BGE / "dylib"):
@@ -346,9 +362,7 @@ def resume(name, restart="none", dylibs=BGE / "dylib"):
             p.lua("InGame", "Events.ExitToMainMenu()")
     start(dylibs)
     shutil.copy(BED / "saves" / f"{name}.Civ6Save", A.saves("Multi") / "testbed.Civ6Save")
-    A.lua("MainMenu", """
-        Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.NETWORK_MULTIPLAYER,
-            IsAutosave = false, IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_LAN)""")
+    A.lua("MainMenu", LOAD_MATCH)
     join()
     launch()
     print("turn", need_turn())
@@ -368,13 +382,26 @@ def both(f):
 LOCK = None
 
 
-def quiet():
-    """Waits until no other measured run is on, and keeps others out until this process ends."""
+def quiet(players):
+    """Waits until no other measured run is on, and keeps others out until this process ends.
+    An idle game still uses 3 to 6 cores: those of others go to the background (efficiency cores), as some may be
+    matches that must stay connected. They come out of it when their own run begins."""
     global LOCK
-    if LOCK:
-        return
-    LOCK = open(BED / "measuring.lock", "w")
-    fcntl.flock(LOCK, fcntl.LOCK_EX)
+    if not LOCK:
+        LOCK = open(BED / "measuring.lock", "w")
+        fcntl.flock(LOCK, fcntl.LOCK_EX)
+    names = [p.name for p in players]
+    for p in EVERY:
+        if p.pid():
+            subprocess.run(["taskpolicy", "-B" if p.name in names else "-b", "-p", str(p.pid())], check=True)
+
+
+def loud():
+    """Lets another measured run go first."""
+    global LOCK
+    LOCK.close()
+    LOCK = None
+    time.sleep(2)
 
 
 def new_run(kind):
@@ -401,7 +428,7 @@ def archive(run, players, began):
 
 def play(turns=10, seed=1):
     """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
-    quiet()
+    quiet(ALL)
     began, run = time.time(), new_run("play")
     bot, state = ((HERE / f).read_text() for f in ("bot.lua", "state.lua"))
     result = "ok"
@@ -469,7 +496,7 @@ def load(save, player="c"):
 
 def bench(save, turns=5, dylibs=BGE / "dylib"):
     """Times `turns` turns played by the game's AI (autoplay) from a save, in a new single player game."""
-    quiet()
+    quiet([C])
     began, run = time.time(), new_run(f"bench-{save}")
     C.stop()
     build_shim(), steam(), keep_preference()
@@ -508,14 +535,52 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
         result = f"CRASH, {result}"
     (run / "turns.csv").write_text("\n".join(["rollover_s"] + [f"{t:.2f}" for t in times]) + "\n")
     (run / "result").write_text(result + "\n")
+    C.stop()  # Left open, it would slow down every other run.
     print(f"result: {result}, {len(times)} turns, mean {sum(times) / max(len(times), 1):.2f} s, total {sum(times):.1f} s")
     archive(run, [C], began)
+
+
+def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
+    """Game e hosts a LAN match alone and lets the AI play every civilization, up to turn `until`. Keeps a save
+    `<name>_t<turn>` every `every` turns, for bench and for resume. `load_from`: goes on from such a save."""
+    p, until, every = Player("e"), int(until), int(every)
+    quiet([p])
+    p.stop()
+    build_shim(), steam(), keep_preference()
+    p.start(dylibs)
+    need(wait(p.ready, 60), "e: main menu, logged on")
+    if load_from:
+        shutil.copy(BED / "saves" / f"{load_from}.Civ6Save", p.saves("Multi") / "testbed.Civ6Save")
+        p.lua("MainMenu", LOAD_MATCH)
+    else:
+        host(p)
+    need(wait(lambda: p.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "e: hosting")
+    launch([p])
+    p.lua("LoadScreen", "if not ContextPtr:IsHidden() then OnActivateButtonClicked() end")
+    while (turn := p.turn()) < until:
+        turns = min(every - turn % every, until - turn)
+        t0 = time.monotonic()
+        p.lua("InGame", f"""
+            local me = Game.GetLocalPlayer()
+            AutoplayManager.SetTurns({turns}) AutoplayManager.SetReturnAsPlayer(me)
+            AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
+        time.sleep(2)
+        if not wait(lambda: not p.pid() or p.ask("InGame", "AutoplayManager.IsActive()") == "false", 60 * turns, 1) or not p.pid():
+            sys.exit(f"failed: autoplay stopped after turn {turn}")
+        now = p.turn()
+        print(f"turn {now}: {(time.monotonic() - t0) / max(now - turn, 1):.2f} s a turn", flush=True)
+        if now == turn:
+            sys.exit("failed: autoplay does not advance")
+        save(f"{name}_t{now}", p)
+        loud()
+        quiet([p])
+    p.stop()
 
 
 def reload_test(name, restart="b", turns=5, runs=3, dylibs=BGE / "dylib"):
     """Resumes a saved match and plays it on, `runs` times: which history of the two games desyncs?
     The first run starts both games afresh: it is a control, and gives a game that is not restarted its history."""
-    quiet()  # Before the games start: waiting with two idle ones would spoil the times of others.
+    quiet(ALL)  # Before the games start: waiting with two idle ones would spoil the times of others.
     results = []
     try:
         for i in range(int(runs) + 1):
@@ -551,7 +616,7 @@ def main(argv):
             list(pool.map(Player.stop, [Player(n) for n in args] or EVERY))
         restore_preference()
         status()
-    elif command in ("start", "lobby", "launch", "play", "save", "resume", "reload_test", "load", "bench", "status"):
+    elif command in ("start", "lobby", "launch", "play", "grow", "save", "resume", "reload_test", "load", "bench", "status"):
         began = time.monotonic()
         globals()[command](*args)
         if command != "status":
