@@ -1,18 +1,22 @@
 # Learnings: mistakes not to repeat
 
 Read this before the first run. One line for the rule, then what taught it. Findings about the game itself are in the journals.
-**Everyone adds to it**: when a run was wasted, a result was wrong or the user found something first, add the rule in the same commit.
+A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 
 ## Saves and games
 
-- **Test on games we played ourselves, with exactly the mods installed here.** `multi_t107`, from a real match with 12 mods that are missing
+- **Test on games we played ourselves, with exactly the mods installed here.** `multi_t107`, from a real match with 13 mods that are missing
   here, cost hours: its crash at turn 109 and three crashes while quitting came from the missing AI mod, not from BGE or the game.
-- **All games run at Online speed** (the user's rule, 2026-12-26). A save keeps the speed it was started with.
+- A save keeps the game speed it was started with.
 - The game's own menu checks the mods of a save before a load; our scripts go round that check, so they have to do it themselves.
 - A save only shows a bug if its cause occurs after it: the desync needed a camp, and BBG adds those on turns 3 to 7 or after one was cleared.
 - Check in RandCalls.csv that the cause really happened in the run (`AddBarbCamps` after the rejoin): an ok without it proves nothing.
 - In a sync test the history of each player counts, not only the save: restart one, both or none, and leave and rejoin.
-- A load right after the menu appears can fail with "Mods has not been purchased": the game does not know its DLC yet (guess).
+- A load right after the menu appears can fail with "Mods has not been purchased": the game is asking 2K what the player owns. Seen
+  twice in exactly that half second (run 1226-173043, and game f at 17:41); `ready()` waits for the answer.
+- Check a fact before acting on it: `grow` was stopped at turn 49 for a wrong speed, but all our saves had been at Online speed all along.
+- A sync run proves nothing if the event it is about never came: look for it in RandCalls.csv (`AddBarbCamps`) before counting the run.
+- Builds to compare must differ in the one change only: the `testbed*` branches hold an older `macos_jobs.rs` than the baseline.
 
 ## Measuring
 
@@ -36,6 +40,11 @@ Read this before the first run. One line for the rule, then what taught it. Find
   runs, and only that question showed its two limits.
 - A fix has to be seen working in the log. Three BGE sync fixes had never been installed on this Mac, and nobody had noticed the line.
 - An agent that did not write a fix reviews it, and reads the logs instead of the claims.
+- Read the registers of a crash before calling it new: three crashes while quitting showed a table address of the game plus 2 or 5 times
+  2^32, the same damage as at turn 109. The place alone made them look like bugs of their own.
+- `MallocScribble` is no help: it did nothing in a test here. Guards of our own behind blocks crash
+  the exe, which writes up to `malloc_size`. Keeping freed blocks back (`tools/freewatch.c`) works.
+- Check a watch tool in a toy program first, with a hit: ours stopped the game for ever because it did not know its own signal.
 
 ## Harness
 
@@ -46,9 +55,10 @@ Read this before the first run. One line for the rule, then what taught it. Find
 - Keep builds in `builds/`, not in a temporary folder: RUNS.md has to name something that still exists.
 - `macos_dylibs.sh` needs rustup's cargo first in PATH; Homebrew's has no x86_64 target.
 - Light graphics do not make the boot faster (21 s either way).
+- A series reads `civ.py` again for every run: do not leave a merge conflict or half an edit in the worktree it runs from.
 
 ## Working together
 
 - The orchestrator does not do the work itself: while it did, stuck runs and idle games went unnoticed.
-- What one agent improves for all goes to all: `Harness:` commits, merged into `testbed` at every review.
-- The fork is public: no Steam IDs, names of players, tokens, saves or raw logs in commits.
+- What one agent improves for all has to reach all, or the others run into the same thing again.
+- One place for each fact, one branch for each file: copies of the same state in four files soon contradicted each other.
