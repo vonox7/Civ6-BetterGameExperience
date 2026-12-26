@@ -3,6 +3,16 @@
 For a session that takes over the lead. Read [HANDOVER.md](HANDOVER.md) first (goals, rules, where the results are). This file says
 who does what, how to start the agents again, what the user decided, and what was under way.
 
+## Taking over
+
+1. Make sure the earlier session is stopped: two sets of agents would fight over the same games.
+2. Clean up what it left running (HANDOVER.md, "Before the first run").
+3. Read "Under way" below and the `Now` part of each journal. Check for work that was not committed: `git -C <worktree> status`.
+4. Tell the user in a few lines where things stand, start the agents again with the briefs below, and start `watch.py 15`.
+
+On another Mac or without the worktrees: fetch the branches `testbed*` from `fork`. Saves, builds and runs are only on the first Mac, in
+`~/Library/Application Support/BetterGameExperience/testbed`.
+
 ## Your job
 
 The user made the first session the orchestrator and allowed it to spawn agents for this work (2026-12-26). They want it to
@@ -67,7 +77,7 @@ Keep this section current at every review. The journals are newer in the details
 - **Desync fix**: cures the resume with one game restarted (0 desyncs of 4, without it 5 of 5). Review: code correct, better than none
   even alone. Its two limits are real by reading, not run: a Mac player who rejoins without a restart, and Macs with mixed BGE versions.
   The sync agent runs the rejoin test with `builds/pr-terrain-rng`; then update the text `builds/pr-terrain-rng.md` and open the pull
-  request on `fork`. `fork/main` is 35 commits behind `origin/main`: against it the pull request would show those too.
+  request on `fork`. `fork/main` was brought up to `origin/main` for it.
   After that the cure that does not depend on each player's history, for Windows as well.
 - **Relays** `8704156` (`testbed-sync`): three sync patches that never got installed on this Mac now are. 2 short runs ok; needs long matches.
 - **Crash at turn 109**: comes from our test save, not from BGE. `multi_t107` was saved with 12 mods (Real Strategy among them) that are
