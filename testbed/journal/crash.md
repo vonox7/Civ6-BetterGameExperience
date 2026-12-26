@@ -10,8 +10,32 @@
 - **Not proven yet: that nothing else causes this crash.** Running: `tools/optypes.c` makes the array larger; once with the
   watchpoint (0 hits expected), then 8 runs with BGE's normal options.
 - Until then use `multi_t76`: its save has the 7 types and no such operation.
-- Next: pure virtual call on a TBB thread (112532.ips, a real match), then SIGBUS while quitting (162515.ips), then other crash
-  reports of real matches. For each, settle first whether it can happen with the save's mods installed.
+- **Crash while quitting (162515.ips): the same cause**, see 17:58. **TBB pure virtual call: already handled in BGE**, see 18:00.
+- Next: read the 8 runs; then look for new crashes with `multi_t76` and the `grow` saves, whose mods are all installed.
+
+## 18:00 Crash reports of real matches: two, the same TBB crash
+
+All `Civ6*.ips` on this Mac and in `BetterGameExperience/crashes` read. From real matches: 2026-12-17 (221936) and 2026-12-26 (112532),
+both `__cxa_pure_virtual` at `Civ6_Exe_Child+0x8cbbec`. The rest are testbed runs and our own tools.
+
+- Missing mods play no part in what is known: a live match with the same mods for all, and the job is the exe's, not GameCore's.
+- Both are from builds before ee33d65, which sends jobs through libtbb's queue and skips a task whose job is destroyed
+  (`analyses/macos/README.md`, "Plantages"). The cause is probable there, not proven.
+- Evidence since, from the logs of all runs: 77 million sends on the queue path in 57 minutes of play, 0 tasks skipped. **Weak**: the
+  original path has 0 skipped as well (34 periods logged), so the race did not show there either. Two crashes in many hours of real play are too
+  rare for our short runs. What would prove it: a line `jobs: task skipped` on the original path (`job_queue=off`).
+
+## 17:58 Crashes while quitting: the turn 109 damage, found later
+
+At exit each AI listener is destroyed, and a damaged one crashes there. All three games had loaded `multi_t107`:
+
+| report | place | vtable read | is really |
+|---|---|---|---|
+| 162515 | `0x43d118` from Military's shutdown `0x852b28` | 0x63bcbe6a8 | GameCore+0x12e66a8, upper half +5 |
+| 165219 | `0x3356d4` from the same function, `0x852ad0` | 0x3397824a8 | GameCore+0x12e64a8, upper half +2 |
+| 164459 | `0x4453c8` | 0x720617a938 | GameCore+0x1342938, upper half +2 |
+
+The first two tables are next to the known one of Military's listener (0x12e65a8). So: no separate bug, nothing to fix in BGE.
 
 ## 17:42 Where the type 9 comes from
 
