@@ -510,11 +510,17 @@ pub unsafe fn init(s: *mut ZStream) -> Option<c_int> {
 pub unsafe fn run(s: *mut ZStream, flush: c_int) -> Option<c_int> {
     let save = current().filter(|save| save.z == s as usize)?;
     let s = &mut *s;
+    if save.verify {
+        // Only what zlib takes: with a full output buffer, the game comes back with the rest.
+        let (from, before) = (s.next_in, s.avail_in);
+        let result = deflate(s, flush);
+        if before != s.avail_in {
+            save.state.add(std::slice::from_raw_parts(from, (before - s.avail_in) as usize));
+        }
+        return Some(result);
+    }
     if s.avail_in != 0 {
         save.state.add(std::slice::from_raw_parts(s.next_in, s.avail_in as usize));
-    }
-    if save.verify {
-        return None;
     }
     s.next_in = s.next_in.add(s.avail_in as usize);
     s.total_in += s.avail_in as u64;
