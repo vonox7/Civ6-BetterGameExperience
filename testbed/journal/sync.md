@@ -1,15 +1,31 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-26, 17:38)
+## Now (2026-12-26, session stopped)
 
-- Desync of turns 60 to 65 after a resume: reproduced, and gone with 7654f5c. With only b restarted: 5 desyncs of 5 without
-  the fix, 0 of 4 with it. **But 7654f5c can also create a desync, next entry: decide on that before a release or baseline.**
-- `8704156` makes three BGE fixes install on Apple Silicon for the first time. Installed and ok in 2 short runs, no more.
-- Next: 1. in the harness, let b leave and rejoin while a plays on, and compare base with 7654f5c. 2. Draws that do not
-  depend on history, on macOS and Windows, behind the POL gate. 3. Bot for governors, policies, envoys, trade
-  (`testbed/tools/bot_next.lua`, never run). 4. Matches of 50+ turns, several seeds.
-- **Not verified**: Windows (`fresh_gamecore` was only read); x86_64 (addresses checked by a unit test, never run); the real
-  match itself.
+- The mechanism of the desync is reproduced (terrain random numbers left over from a previous game, `sync_t3`); **the real match
+  itself is not**. With only b restarted: 5 desyncs of 5 without the fix, 0 of 4 with 7654f5c.
+- **Rejoin test: not decided.** The harness can do it (`rejoin`, `rejoin_test`), 1 run without the fix was ok (1226-175443), but it
+  proves nothing: no camp was drawn after the rejoin. `sync_t3` has room for one camp only, on turn 4. With the fix: 0 runs.
+- Next: 1. a save where camps keep coming (`BARBS_SETTING=2` triples BBG's maximum; `new_save` never run yet), then per build 3 runs with
+  b away for 0 turns and 3 for 1 turn. `B=~/Library/Application\ Support/BetterGameExperience/testbed/builds`:
+  - `python3 testbed/civ.py new_save sync_camps_t3 2 BARBS_SETTING=2 "$B/main-fed7526"` (check that it prints GAMESPEED_ONLINE)
+  - `python3 testbed/civ.py rejoin_test sync_camps_t3 none 1 0 5 3 "$B/main-fed7526"`, the same with `1 1 5 3`, then both with
+    `"$B/pr-terrain-rng"` (c0d8e19, the PR branch), and once with `b` for `none`.
+  - Count a run only if `AddBarbCamps` is in RandCalls.csv before and after the rejoin (and, for away 1, in between).
+  - Expected: base ok when away 0, desync when away 1; fix desync in both. After a desync the command reloads everyone and plays on: heals?
+  - Then a new match of 10+ turns with the fix, and one game with the fix beside one without (`"$B/dir1:$B/dir2"`).
+- Then the cure that needs no history (idea, nothing written): `Game.GetRandNum` instead of `TerrainBuilder.GetRandomNumber` in BBG
+  (`bbg_script.lua` 3021 and 3649, `bbg_unitcommands.lua` 142). Best in BBG itself: works for everybody. Or BGE replaces the text of the
+  two scripts in its `luaL_loadbuffer` hook (`macos_lua.rs`, `options.rs`), asking `Civ6Proxy_PolActifs` at each draw: map scripts
+  and UI stay as they are, no addresses, the same on Windows. In GameCore both functions use the same draw (arm64 `0xa984f0`), the
+  synchronised one on the game's own generator (`0xd8a0`, game `+0xf8`), which is saved with the game.
+- `8704156` (relays) stays a commit of its own: ok in 2 short runs. Bot (`tools/bot_next.lua`) never run; no match of 50+ turns yet.
+- **Not verified**: Windows; x86_64 at run time; the real match.
+
+## 18:00 Rejoining in the harness
+
+- b leaves through the main menu, a stays on the map, b finds the running game in the LAN list and is back in about 20 s.
+- First attempt (1226-174329) failed by my mistake: `start` waited for a at the main menu and restarted it in the match. Fixed.
 
 ## 17:38 Where 7654f5c can split two players who agreed before (reasoned, not run)
 

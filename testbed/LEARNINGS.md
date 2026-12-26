@@ -10,6 +10,7 @@ Read this before the first run. One line for the rule, then what taught it. Find
 - **All games run at Online speed** (the user's rule, 2026-12-26). A save keeps the speed it was started with.
 - The game's own menu checks the mods of a save before a load; our scripts go round that check, so they have to do it themselves.
 - A save only shows a bug if its cause occurs after it: the desync needed a camp, and BBG adds those on turns 3 to 7 or after one was cleared.
+- Check in RandCalls.csv that the cause really happened in the run (`AddBarbCamps` after the rejoin): an ok without it proves nothing.
 - In a sync test the history of each player counts, not only the save: restart one, both or none, and leave and rejoin.
 - A load right after the menu appears can fail with "Mods has not been purchased": the game does not know its DLC yet (guess).
 

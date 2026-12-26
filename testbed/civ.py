@@ -13,6 +13,8 @@
                                     again after a played `away` turns alone
     python3 civ.py rejoin_test <save> [b|none] [before] [away] [after] [runs] [dylib dir]   turns before, during and after.
                                     `dir of a:dir of b` for a different BGE in each game, here and in resume and reload_test
+    python3 civ.py new_save <save> [turns] [settings] [dylib dir]   plays a new match and keeps it. BARBS_SETTING=2: BBG
+                                    adds camps nearly every turn (sync tests)
     python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
     python3 civ.py bench <save> 5 [dylib dir]   a third game, c (CIV_BENCH=d: a fourth): times 5 AI turns from saves/<save>.Civ6Save
     python3 civ.py grow <save> 250 25   a game e where AIs play every civilization; keeps <save>_t25, _t50... for
@@ -322,17 +324,21 @@ def start(dylibs=BASELINE, players=None):
         menu(p, dylibs)
 
 
-def lobby():
-    host(A)
+def lobby(settings=""):
+    host(A, settings)
     join()
 
 
-def host(player):
+def host(player, settings=""):
+    """A new LAN match at Online speed. `settings`: more values of the game's configuration, `BARBS_SETTING=2,...`."""
+    more = "".join(f"GameConfiguration.SetValue('{k}', {v})\n" for k, v in (s.split("=") for s in settings.split(",") if s))
     player.lua("MainMenu", f"""
         GameConfiguration.SetToDefaults(GameModeTypes.LAN)
         GameConfiguration.RegenerateSeeds()
         GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
+        GameConfiguration.SetGameSpeedType(DB.MakeHash('GAMESPEED_ONLINE'))
         GameConfiguration.SetValue('GAME_NAME', '{GAME_NAME}')
+        {more}
         Network.HostGame(ServerType.SERVER_TYPE_LAN)""")
 
 
@@ -711,6 +717,23 @@ def reload_test(name, restart="b", turns=5, runs=3, dylibs=BASELINE):
         print("\n".join(results))
 
 
+def new_save(name, turns=2, settings="", dylibs=BASELINE):
+    """A new match, played `turns` turns and kept as `saves/<name>.Civ6Save`."""
+    quiet(ALL)
+    try:
+        start(dylibs)
+        lobby(settings)
+        launch()
+        time.sleep(3)
+        print("speed:", A.ask("InGame", "GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType"))
+        if play(turns) == "ok":
+            save(name)
+    finally:
+        for p in ALL:
+            p.stop()
+        restore_preference()
+
+
 def rejoin_test(name, restart="none", before=1, away=0, after=4, runs=3, dylibs=BASELINE):
     """Plays a saved match `before` turns, lets b leave and join again after `away` turns, and plays `after` more.
     Both games start afresh. A desync is followed by a reload of everyone, without restarts: does that heal it?"""
@@ -718,6 +741,8 @@ def rejoin_test(name, restart="none", before=1, away=0, after=4, runs=3, dylibs=
     results = []
     try:
         for i in range(int(runs)):
+            for p in ALL:  # Restarted by resume; stopped first so that no number of an earlier run is left.
+                p.stop()
             resume(name, "ab", dylibs)
             result = play(before, i + 1)
             if result == "ok":
@@ -760,7 +785,7 @@ def main(argv):
             list(pool.map(Player.stop, [Player(n) for n in args] or EVERY))
         restore_preference()
         status()
-    elif command in ("start", "lobby", "launch", "play", "grow", "save", "resume", "reload_test", "rejoin", "rejoin_test", "load", "bench", "status"):
+    elif command in ("start", "lobby", "launch", "play", "grow", "save", "resume", "reload_test", "rejoin", "rejoin_test", "new_save", "load", "bench", "status"):
         began = time.monotonic()
         globals()[command](*args)
         if command != "status":
