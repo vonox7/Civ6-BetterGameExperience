@@ -2,6 +2,23 @@
 
 ## Now (2026-12-26, 22:40)
 
+- **00:25, 2026-12-27: autosave in the background and `quick_updates` on `late_t136`, all with `event_speed=8`.** Build `perf-v5` (554744f, branch `testbed-perf-v3`), 6 turns
+  ended by the human, `parallel_saves=off`, final state 5d001b4e7ea4 in every run.
+
+  | run | background_saves | quick_updates | s a turn |
+  |---|---|---|---|
+  | verify2 | verify (the game still waits for its own save) | off | 4.13 |
+  | A2 | off | off | 4.06 |
+  | B1 | on | off | 3.70 |
+  | C1 | off | on | 3.99 |
+  | D1, D2 | on | on | 3.59, 3.65 |
+
+  Both together 0.47 s less (4.09 to 3.62 s, 12 %), nearly all from the save; `quick_updates` 0.1 s or less, near the noise. The autosave holds the game for 0.11 s
+  instead of 0.53 s. Against the 5.62 s without any option (one run, build evdiag): about 36 % less.
+- **`background_saves=verify`: 7 of 7 autosaves byte-identical to the game's in the game.** In the first try (build `perf-v4`) 7 of 7 differed: the check mode recorded input twice
+  when the output buffer was full. Only the check was wrong; test added, fixed in `testbed-save-bg`.
+- **The tuner is slow:** an answer takes 0.33 s, and each time above ends with one. So every time is too long by an unknown part of about 0.3 s, perhaps more at the start.
+  The differences are not affected. To know the real wait: take start and end from the log of the game.
 - **23:50: where 4.15 s of a turn go with `event_speed=8`** (run 1226-234345, `late_t136`, 4 turns ended by the human, `CIV_PROFILE=1`; hardly slower than
   the 4.06 s without the profiler, so the times can be used here). One run.
 

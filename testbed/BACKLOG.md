@@ -12,8 +12,11 @@ No game, series or agent is running. **Ask the user before starting Civ 6.** The
    the same sign in all rounds), `parallel_saves` alone 0.03 s: noise. One save (`multi_t76`), autoplay, single player. Series `ab3`, [journal/perf.md](journal/perf.md).
    Next: one more pair, then the game tests under "event_speed, before the pull request". **Profiled** (4.15 s a turn, table in
    [journal/perf.md](journal/perf.md)): computing 1.85 s, autosave 0.52, animations of others 0.6, idle between the steps 1.2.
-   Next: autosave in the background (`testbed-save-bg`, in work), `quick_updates` on `late_t136` (build `perf-v3`), the idle 0.27 s at the start; then let the AI play during the
-   player's turn (idea of the user, single player first). For more than 2 times the computing has to go down.
+   **With `background_saves` and `quick_updates` on top: 3.62 s (2 runs), about 36 % less than without any option.** Autosaves byte-identical, 7 of 7. Branch `testbed-save-bg`,
+   all options together: `testbed-perf-v3`, build `perf-v5`.
+   Next: (a) before a pull request for `background_saves`: load an autosave it wrote, quit and load right after a turn starts, an independent review; (b) measure the real wait
+   without the tuner (its answers take 0.33 s); (c) let the AI play during the player's turn (idea of the user, single player first, **the user has not yet said whether
+   AI units may move meanwhile**): first by reading, then one launch. For more than 2 times the computing has to go down.
 2. **Congress bug (user: players see different world congresses) and other leads from streams**: [journal/streams.md](journal/streams.md). First pass only; watch the clips next.
 3. **Notification panel crash**, see "Crash" 4. Fix for players written and tested offline (`77612a3`, branch `notification-panel-fix`, local only). **Not tried in the game.**
 4. The terrain PR stays on hold: with the BGE reset 6 of 6 rejoins desynced at turn 6. BBG #690 has the published results of both rejoin series.
