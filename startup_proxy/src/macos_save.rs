@@ -13,6 +13,9 @@
 //! `Z_SYNC_FLUSH`: no final block, no checksum.
 //!
 //! No address of the game is used: the same code serves both architectures.
+//!
+//! Autosaves are left out while `background_saves` is on or on `verify` (macos_save_background.rs, which shares these
+//! imports): there the bytes must be the game's.
 
 use super::journal::log;
 use super::macho;
@@ -20,10 +23,13 @@ use super::options::lire;
 use super::salon_texte::actif_off;
 use std::collections::HashMap;
 use std::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
+
+#[path = "macos_save_background.rs"]
+mod background;
 
 #[repr(C)]
 struct ZStream {
@@ -73,6 +79,8 @@ const WINDOW: usize = 32 * 1024;
 /// Saves logged per launch.
 const MAX_LINES: u32 = 5;
 static LINES: AtomicU32 = AtomicU32::new(0);
+/// `parallel_saves`: without it, only autosaves in the background are ours.
+static PARALLEL: AtomicBool = AtomicBool::new(true);
 
 /// One block as raw deflate data, ending on a byte boundary, for the next one to follow.
 fn compress(dictionary: &[u8], data: &[u8]) -> Vec<u8> {
@@ -214,7 +222,12 @@ unsafe extern "C" fn init(s: *mut ZStream, level: c_int, version: *const c_char,
         && size as usize == std::mem::size_of::<ZStream>()
         && (*s).avail_out == GAME_BUFFER
         && (*s).next_out as usize == s as usize + size as usize;
-    if !ours {
+    if ours {
+        if let Some(result) = background::init(s) {
+            return result;
+        }
+    }
+    if !ours || !PARALLEL.load(Relaxed) || background::autosave() {
         return deflateInit_(s, level, version, size);
     }
     (*s).total_in = 0;
@@ -226,6 +239,12 @@ unsafe extern "C" fn init(s: *mut ZStream, level: c_int, version: *const c_char,
 }
 
 unsafe extern "C" fn run(s: *mut ZStream, flush: c_int) -> c_int {
+    if let Some(result) = background::run(s, flush) {
+        return result;
+    }
+    if !PARALLEL.load(Relaxed) || background::autosave() {
+        return deflate(s, flush);
+    }
     // Taken out of the table meanwhile: other threads may write other streams.
     let Some(mut stream) = streams(|m| m.remove(&(s as usize))) else { return deflate(s, flush) };
     let result = step(&mut stream, &mut *s, flush);
@@ -267,6 +286,9 @@ unsafe fn step(stream: &mut Stream, s: &mut ZStream, flush: c_int) -> c_int {
 }
 
 unsafe extern "C" fn end(s: *mut ZStream) -> c_int {
+    if let Some(result) = background::end(s) {
+        return result;
+    }
     match streams(|m| m.remove(&(s as usize))) {
         Some(_) => Z_OK,
         None => deflateEnd(s),
@@ -278,7 +300,13 @@ pub unsafe fn install(mh: *const macho::MachHeader64, slide: isize) -> Result<()
     if actif_off(&cfg) {
         return Err("not installed (actif=off)".into());
     }
-    if cfg.lines().filter_map(|l| l.trim().strip_prefix("parallel_saves=")).last().map(str::trim) == Some("off") {
+    let background = background::install(mh, slide, &cfg).unwrap_or_else(|e| {
+        log(&e);
+        false
+    });
+    let parallel = cfg.lines().filter_map(|l| l.trim().strip_prefix("parallel_saves=")).last().map(str::trim) != Some("off");
+    PARALLEL.store(parallel, Relaxed);
+    if !parallel && !background {
         log("saves: compressed by one thread (parallel_saves=off)");
         return Ok(());
     }
@@ -288,7 +316,11 @@ pub unsafe fn install(mh: *const macho::MachHeader64, slide: isize) -> Result<()
             return Err(format!("import {name} not found or not writable in the exe"));
         }
     }
-    log("saves: compressed by several threads");
+    log(match (parallel, background) {
+        (true, false) => "saves: compressed by several threads",
+        (true, true) => "saves: compressed by several threads, but not the autosaves",
+        _ => "saves: compressed by one thread (parallel_saves=off)",
+    });
     Ok(())
 }
 
@@ -366,8 +398,12 @@ mod tests {
             .collect()
     }
 
+    /// For tests that use `PARALLEL`, or the hooks of the autosave.
+    pub static ONE: Mutex<()> = Mutex::new(());
+
     #[test]
     fn read_back() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         for len in [0, 1, 1000, WINDOW, BLOCK - 1, BLOCK, BLOCK + 1, 2 * BLOCK, 3_000_001] {
             let d = data(len);
             assert!(read(&save(&[&d]), len) == d, "{len} at once");
