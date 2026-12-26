@@ -1,5 +1,7 @@
 # Testbed: Civilization VI played by scripts, on one Mac
 
+Taking over? Start with [HANDOVER.md](HANDOVER.md).
+
 Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
 (performance). Nothing needs a click. The windows can be watched meanwhile.
 

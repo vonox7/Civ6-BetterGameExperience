@@ -1,0 +1,53 @@
+# Handover: go on from here
+
+For an agent (or person) who takes over with none of the earlier conversations. Everything may have been killed in
+the middle: this file and the journals are all there is.
+
+**Goals.** 1. No desync, stuck turn or crash in multiplayer. 2. Turn rollover 10 times faster, above all late in the
+game, with and without AIs. Fixes may go into BGE, BBG, or the game through BGE.
+
+## Read, in this order
+
+1. [README.md](README.md): how to run games. [BACKLOG.md](BACKLOG.md): what is open.
+2. The journals: what was tried, what came out, what is next. Each is written in the worktree of its topic, so **the newest
+   version is on that branch**, not here:
+
+| topic | branch and worktree | read with |
+|---|---|---|
+| desyncs, stuck turns | `testbed-sync`, `../civ-6-bge-sync` | `git show testbed-sync:testbed/journal/sync.md` |
+| crashes | `testbed-crash`, `../civ-6-bge-crash` | `git show testbed-crash:testbed/journal/crash.md` |
+| turn times | `testbed-perf`, `../civ-6-bge-perf` | `git show testbed-perf:testbed/journal/perf.md` |
+| the testbed itself | `testbed`, this folder | [journal/harness.md](journal/harness.md) |
+
+3. `git log testbed..testbed-<topic>` and `git -C ../civ-6-bge-<topic> status`: work that is not in the journal yet.
+4. `~/Library/Application Support/BetterGameExperience/testbed/runs/RUNS.md`: every run, written by `civ.py` itself. The folder
+   of a run has its logs, game states and crash reports.
+
+## Before the first run
+
+```bash
+ps -axo pid,etime,command | grep -E "[c]iv.py|[C]iv6_Exe_Child"   # what is still running
+python3 testbed/civ.py stop                                       # closes the test games, puts the player's full screen setting back
+```
+
+`stop` only closes games of the testbed. Run it even if nothing runs: a kill leaves the setting switched off.
+
+## Rules
+
+- Never write to the player's saves, options, mods, game files or installed BGE (`BetterGameExperience/dylib`).
+- Pull requests go to the `fork` remote first, never straight to `origin`. Product code only, one fix each.
+- The branches `testbed*` stay local: the fork is public, and `shim.m` keeps FireTuner open in network games, which would
+  help cheaters. That patch never goes into BGE.
+- A change of speed must leave the game's state identical, since other players may not have it.
+- One user per game: a and b sync, c speed, d crashes, e `grow`.
+- macOS crash messages stay on (the player's choice); they block nothing.
+
+## Keeping the journal
+
+Written for the next agent, after **every** finding, failed idea or fix, not at the end: you can be killed at any moment.
+
+- Newest entry first: date and time, what was asked, what was run (run names from RUNS.md), what came out, in numbers.
+- `Now` at the top: state in a few lines, the exact next step, and what is **not** verified.
+- Failed ideas too, with the reason, so that nobody repeats them. Tell measured from guessed.
+- Commit the journal with the work it is about, at least every 30 minutes; commit unfinished code as `WIP:`.
+- Nothing needed later in a temporary folder: tools go to `testbed/tools/`, builds to `BetterGameExperience/testbed/builds/`.

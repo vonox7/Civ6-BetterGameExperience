@@ -18,7 +18,8 @@
     python3 civ.py shot [a|b|c|d]     screenshots of the windows
     python3 civ.py stop [a|b|c|d]     all of them without a name
 
-Runs are kept in ~/Library/Application Support/BetterGameExperience/testbed/runs, with the logs of the games.
+Runs are kept in ~/Library/Application Support/BetterGameExperience/testbed/runs, with the logs of the games. RUNS.md there
+lists them all; CIV_NOTE="what this run is for" in the environment adds a note.
 
 The player's own saves, options and logs are only read, once, by `setup`. See README.md.
 """
@@ -125,6 +126,7 @@ class Player:
             # A new file each time: macOS kills a process that maps a signed file rewritten in place.
             (self.bge / "dylib" / lib).unlink(missing_ok=True)
             shutil.copy(Path(dylibs) / lib, self.bge / "dylib" / lib)
+        (self.bge / "dylib/source").write_text(str(dylibs))
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
@@ -138,6 +140,11 @@ class Player:
             p = subprocess.Popen([EXE, "-DisplayFullScreen", "0"], cwd=self.home, env=env, stdin=subprocess.DEVNULL,
                                  stdout=out, stderr=out, start_new_session=True)
         self.pidfile.write_text(str(p.pid))
+
+    def dylibs(self):
+        """The folder its BGE came from."""
+        source = self.bge / "dylib/source"
+        return source.read_text() if source.exists() else "?"
 
     def stop(self):
         pid = self.pid()
@@ -417,7 +424,7 @@ def reports_since(began):
     return [r for r in REPORTS.glob("Civ6_Exe*.ips") if r.stat().st_mtime > began]
 
 
-def archive(run, players, began):
+def archive(run, players, began, dylibs):
     """Everything needed to look into a run after the games are gone."""
     for p in players:
         shutil.copytree(p.logs, run / p.name / "Logs", dirs_exist_ok=True)
@@ -427,6 +434,23 @@ def archive(run, players, began):
     for r in reports_since(began):
         shutil.copy(r, run)
     print("run:", run)
+    log_run(run, dylibs)
+
+
+def log_run(run, dylibs):
+    """One line per run in runs/RUNS.md, so that whoever goes on later sees what was tried and what came out."""
+    git = lambda *a: subprocess.run(["git", "-C", HERE, *a], capture_output=True, text=True).stdout.strip()
+    source = f"{git('branch', '--show-current')}@{git('rev-parse', '--short', 'HEAD')}{'+' if git('status', '--porcelain') else ''}"
+    times = [float(line.split(",")[-1]) for line in (run / "turns.csv").read_text().split("\n")[1:] if line]
+    mean = f"{sum(times) / len(times):.2f}" if times else ""
+    others = " ".join(p.name for p in EVERY if p.pid() and not (run / p.name).exists())
+    index = BED / "runs/RUNS.md"
+    if not index.exists():
+        index.write_text("One line per run, written by civ.py. `+`: with uncommitted changes. Others: games open beside it at the end.\n\n"
+                         "| run | result | turns | mean s | load | others | harness | BGE | note |\n|---|---|---|---|---|---|---|---|---|\n")
+    with open(index, "a") as f:
+        f.write(f"| {run.name} | {(run / 'result').read_text().strip()} | {len(times)} | {mean} | {os.getloadavg()[0]:.0f} | {others} "
+                f"| {source} | {str(dylibs).replace(str(HOME), '~')} | {os.environ.get('CIV_NOTE', '')} |\n")
 
 
 def play(turns=10, seed=1):
@@ -472,7 +496,7 @@ def play(turns=10, seed=1):
         result = f"CRASH, {result}"
     (run / "result").write_text(result + "\n")
     print("result:", result)
-    archive(run, ALL, began)
+    archive(run, ALL, began, A.dylibs())
     return result
 
 
@@ -538,7 +562,7 @@ def bench(save, turns=5, dylibs=BGE / "dylib"):
     (run / "result").write_text(result + "\n")
     C.stop()  # Left open, it would slow down every other run.
     print(f"result: {result}, {len(times)} turns, mean {sum(times) / max(len(times), 1):.2f} s, total {sum(times):.1f} s")
-    archive(run, [C], began)
+    archive(run, [C], began, dylibs)
 
 
 def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
