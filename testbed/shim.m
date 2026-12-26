@@ -34,7 +34,7 @@
 #include <unistd.h>
 
 static int tuner_fd = -1;
-static volatile time_t last_client; /* The game closes its listening socket when a client connects. */
+static volatile long idle; /* Seconds without a client. The game closes its listening socket when one connects. */
 
 /* On stderr: time, what, and who asked (offsets in the game, for the disassembly). */
 static void tuner_event(const char *what, int fd, int error) {
@@ -52,7 +52,7 @@ static void tuner_event(const char *what, int fd, int error) {
 static int shim_close(int fd) {
     if (fd >= 0 && fd == tuner_fd) {
         tuner_fd = -1;
-        last_client = time(NULL);
+        idle = 0;
         tuner_event("close", fd, 0);
     }
     return close(fd);
@@ -181,8 +181,8 @@ static void keep_tuner(void) {
 #endif
 
 static void *watch_idle(void *seconds) {
-    last_client = time(NULL);
-    while (time(NULL) - last_client < (time_t)seconds) sleep(5);
+    /* Not by the clock: a game that `grow` froze meanwhile was not idle. */
+    for (; idle < (long)seconds; idle += 5) sleep(5);
     fprintf(stderr, "shim: idle for %ld s, quitting\n", (long)seconds);
     _exit(0);
 }
@@ -197,8 +197,8 @@ __attribute__((constructor)) static void start(void) {
     usr1 = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGUSR1, 0, dispatch_get_main_queue());
     dispatch_source_set_event_handler(usr1, ^{ capture(); });
     dispatch_resume(usr1);
-    const char *idle = getenv("CIV_IDLE_QUIT");
+    const char *limit = getenv("CIV_IDLE_QUIT");
     pthread_t watch;
-    if (idle) pthread_create(&watch, NULL, watch_idle, (void *)atol(idle));
+    if (limit) pthread_create(&watch, NULL, watch_idle, (void *)atol(limit));
     if (getenv("CIV_WINDOW")) dispatch_async(dispatch_get_main_queue(), ^{ place_window(240); });
 }

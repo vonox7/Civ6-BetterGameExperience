@@ -597,8 +597,13 @@ def grow(name, until=250, every=25, load_from=None, dylibs=BGE / "dylib"):
         if now == turn:
             sys.exit("failed: autoplay does not advance")
         save(f"{name}_t{now}", p)
-        loud()
-        quiet([p])
+        # Others first, with this game frozen: it has no other player who would notice.
+        os.kill(p.pid(), signal.SIGSTOP)
+        try:
+            loud()
+            quiet([p])
+        finally:
+            os.kill(p.pid(), signal.SIGCONT)
     p.stop()
 
 
