@@ -454,4 +454,18 @@ mod tests {
             assert_eq!(call(a), Some(f), "{a:#x}");
         }
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        let champs = |j: &Jeu| {
+            let p = j.predicteurs;
+            [j.tete.0, j.par_hachage.0, p[0], p[1], p[2], p[3], j.joueurs, j.joueur, j.bonus, j.bonus_plat, j.batiments]
+        };
+        let noms = ["tête", "par hachage", "prédicteur 0", "prédicteur 1", "prédicteur 2", "prédicteur 3", "joueurs", "joueur", "bonus", "bonus plat", "bâtiments"];
+        let (a, x) = (champs(&ARM), champs(&X86));
+        let paires: Vec<_> = (0..noms.len()).map(|i| (noms[i], a[i], x[i])).collect();
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+    }
 }

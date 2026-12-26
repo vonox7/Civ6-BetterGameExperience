@@ -38,15 +38,15 @@
 //! textes des mods, ni UpdateText, et le jeu saute la mise en cache des textes puisque la base n'a
 //! pas changé.
 
-use crate::{exe, log, patch, win};
+use crate::{exe, log, motifs, patch, win};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
 /// Automate de chargement : `test al,al ; jz` après l'appel au cadre de mods, puis
 /// `lea rdx,[rbp+..] ; mov rcx,rbx ; call` vers l'étape de configuration.
-const SIG_CONFIG: &str = "45 33 C0 48 8B CB 48 8B D6 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 95 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ??";
-const SIG_CONFIG_CALL: usize = 32;
+pub(crate) const SIG_CONFIG: &str = "45 33 C0 48 8B CB 48 8B D6 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 95 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ??";
+pub(crate) const SIG_CONFIG_CALL: usize = 32;
 /// Automate de chargement : `mov rcx,rbx ; lea rdx,[rbp+..] ; mov [rbp+..],rax ; call` vers l'étape
 /// de gameplay, puis `test byte [rbp+..],1`.
 const SIG_GAMEPLAY: &str = "48 8B CB 48 8D 95 ?? ?? ?? ?? 48 89 85 ?? ?? ?? ?? E8 ?? ?? ?? ?? F6 85 ?? ?? ?? ?? 01";
@@ -65,9 +65,9 @@ const SIG_LOC_COUNTER: &str = "48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 89 45 ?? 4
 const T_REBUILD: &[u8] = b"Rebuilding gameplay database.\0";
 
 /// Champs de l'objet du cadre de mods.
-const FW_CONFIG_COUNTER: usize = 0x238;
+pub(crate) const FW_CONFIG_COUNTER: usize = 0x238;
 const FW_GAMEPLAY_COUNTER: usize = 0x23c;
-const INVALID: u32 = 0xffff_ffff;
+pub(crate) const INVALID: u32 = 0xffff_ffff;
 
 type ConfigFn = unsafe extern "system-unwind" fn(usize, usize) -> usize;
 type GameplayFn = unsafe extern "system-unwind" fn(usize, usize, usize) -> usize;
@@ -127,7 +127,7 @@ unsafe fn counter(db_getter: &AtomicUsize) -> Option<u32> {
     Some(f(conn))
 }
 
-unsafe fn loc_counter() -> Option<u32> {
+pub(crate) unsafe fn loc_counter() -> Option<u32> {
     counter(&LOC_DB_FN)
 }
 
@@ -297,8 +297,16 @@ pub fn locate(image: &[u8], base: usize, text: &[u8], text_va: usize) -> Result<
     Ok(Sites { config_call, config_fn, gameplay_call, gameplay_fn, app, loc_db_fn, gameplay_db_fn, conn_fn })
 }
 
+/// Adresse de l'étape de configuration dans l'exe projeté en `exe_base`, lue sur l'appel de
+/// l'automate de chargement : à chercher avant `install`, qui redirige cet appel.
+pub(crate) unsafe fn etape_config(exe_base: usize) -> Result<usize, String> {
+    let appels = motifs::chercher(exe_base, &motifs::motif(SIG_CONFIG));
+    let [a] = appels[..] else { return Err(format!("configuration step call: {} matches instead of 1", appels.len())) };
+    Ok(motifs::cible_rel32(a + SIG_CONFIG_CALL))
+}
+
 /// SizeOfImage, d'après l'en-tête PE d'un module projeté.
-unsafe fn image_size(module: usize) -> usize {
+pub(crate) unsafe fn image_size(module: usize) -> usize {
     let nt = module + exe::rd::<u32>(module + 0x3c) as usize;
     exe::rd::<u32>(nt + 24 + 56) as usize
 }
@@ -361,6 +369,8 @@ pub fn install(exe_base: usize) {
             ghidra(sites.config_fn),
             ghidra(sites.gameplay_fn)
         ));
+        // En dernier : il lit le compteur par les accesseurs rangés ci-dessus.
+        crate::config_menu::install(module, sites.config_fn);
     }
 }
 
@@ -393,7 +403,7 @@ mod tests {
     #[test]
     fn locate_in_installed_exes() {
         let mut found = 0;
-        for (i, exe_name) in ["CivilizationVI_DX12.exe", "CivilizationVI.exe"].iter().cycle().take(4).enumerate() {
+        for (i, exe_name) in ["CivilizationVI_DX12.exe", "CivilizationVI.exe"].iter().cycle().take(6).enumerate() {
             let path = crate::test_exe(EXE_DIR, i, exe_name);
             let Ok(file) = std::fs::read(&path) else { continue };
             let (image, base, text_rva, text_len) = map(&file);

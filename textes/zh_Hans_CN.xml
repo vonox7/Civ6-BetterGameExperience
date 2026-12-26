@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="zh_Hans_CN">
 			<Text>重新加载时，即使自上次加载以来没有任何变化，游戏也会重建其配置数据库并还原其文本。两者未变化时将予以保留；游戏规则仍照常重新加载（每次重新加载约 3 秒）。下次启动游戏时生效。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="zh_Hans_CN">
+			<Text>读取模组数据库时不重复加锁</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="zh_Hans_CN">
+			<Text>每次配置模组时（打开房间、返回菜单、加载），游戏每做一次小的读取，都会对模组数据库文件加锁再解锁。改为在整个步骤中只保持一个锁。模组和游戏的内容不变。下次启动游戏时生效。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="zh_Hans_CN">
+			<Text>直接查找游戏文本</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="zh_Hans_CN">
+			<Text>每次配置模组后，游戏会逐条重新读取约 15,000 条文本，每条都要对 12 种语言排序。改为直接查找您所用语言的文本，仅在缺失时才使用原来的查找方式。显示的文本相同。下次启动游戏时生效。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="zh_Hans_CN">
+			<Text>关闭游戏数据库的内存统计</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="zh_Hans_CN">
+			<Text>游戏的数据库引擎（SQLite）在每次分配内存时都会记录统计信息，拖慢其工作。此项将其关闭；数据库的内容不变。下次启动游戏时生效。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="zh_Hans_CN">
 			<Text>加载末尾不暂停</Text>
 		</Row>
@@ -337,6 +355,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="zh_Hans_CN">
 			<Text>基于 Team Resource Visibility Sharing（号码菌）。队友可见而你尚不可见的资源，会以褪色图标显示在地图上。仅为显示：不改变游戏中的任何内容。如果该模组已启用，则取代它。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="zh_Hans_CN">
+			<Text>MPH 预设自动分队并安排主机槽位</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="zh_Hans_CN">
+			<Text>主持游戏并选择 Multiplayer Helper 预设 CWC、CivFR Squadrons、CPL Premier League、PPL Duel 或 PPL Team 时，各槽位按顺序分配队伍：1v1 为 1-2，2v2 为 1-2-2-1，3v3 为 1-2-2-1-1-2，4v4 为 1-2-2-1-2-1-1-2。只有预设或槽位数量变化时才重新分队；手动修改的队伍会保留。仅主机的设置有效。 使用 PPL Duel 和 PPL Team 时，如果大厅第 2 个槽位空闲或由 AI 占据，主机也会移到该槽位。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="zh_Hans_CN">
 			<Text>记录已加载的脚本和 XML</Text>

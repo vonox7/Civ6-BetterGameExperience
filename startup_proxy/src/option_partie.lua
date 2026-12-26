@@ -139,11 +139,90 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 		Fini();
 	end
 
+	-- Presets PPL de Multiplayer Helper (MPH_PRESET 8 = PPL Duel, 9 = PPL Team ; configuration/Config.xml
+	-- de MPH ; analyses/lobby/README.md, L2b). Seule compte la base de l'hôte : SetupParameters
+	-- applique les ConfigurationUpdates chez celui qui écrit MPH_PRESET. Corrections :
+	--   - PPL Team : taille de carte Small au lieu de Duel (lignes copiées du preset duel). Le nombre
+	--     de cités-États suit le défaut de la taille, aussi quand l'hôte en change ensuite : le 12 que
+	--     CheckPreset écrivait en dur est retiré (presets_mph.rs) ;
+	--   - PPL Duel et Team : niveau de la mer bas ;
+	--   - PPL Duel et Team : carte Pangée Ultime de BBM (pangaea_ultima.lua), si BBM la fournit ;
+	--   - nom français de PPL Duel : « Duel PPL » au lieu de « PPL dû » (traduction de MPH). Le nom de
+	--     la ligne du menu devient le texte lui-même : Locale.Lookup rend tel quel ce qui n'est pas une clé ;
+	--   - PPL Duel et Team : Goody Huts de Sailor Cat à 175 %, sans expérience, technologie ni soins,
+	--     si ce mod est actif.
+	-- Les lignes ajoutées reprennent SourceGroup, SourceId et SourceValue d'une ligne de MPH, pour que
+	-- la comparaison de Config_Write voie le même type de valeur. Vérifié une fois par état de la base.
+	local PPL = { "8", "9" };
+	local PPL_AJOUTS = {
+		-- Niveau de la mer bas (MPH : bas en duel, classique en équipe).
+		{ groupe = "Map", id = "sea_level", valeur = "1" },
+		{ groupe = "Map", id = "MAP_SCRIPT", valeur = "'pangaea_ultima.lua'",
+			si = "SELECT File FROM Maps WHERE File = 'pangaea_ultima.lua' LIMIT 1" },
+		{ groupe = "Game", id = "SAILORGC_FREQUENCY", valeur = "175", si = "SELECT ParameterId FROM Parameters WHERE ConfigurationId = 'SAILORGC_FREQUENCY' LIMIT 1" },
+		{ groupe = "Game", id = "SAILORGC_EXPERIENCE", valeur = "0", si = "SELECT ParameterId FROM Parameters WHERE ConfigurationId = 'SAILORGC_EXPERIENCE' LIMIT 1" },
+		{ groupe = "Game", id = "SAILORGC_TECH", valeur = "0", si = "SELECT ParameterId FROM Parameters WHERE ConfigurationId = 'SAILORGC_TECH' LIMIT 1" },
+		{ groupe = "Game", id = "SAILORGC_HEAL", valeur = "0", si = "SELECT ParameterId FROM Parameters WHERE ConfigurationId = 'SAILORGC_HEAL' LIMIT 1" },
+	};
+	local presetsVu = nil;
+	local function CorrigerPresetsPPL()
+		local etat = DB.ConfigurationChanges and DB.ConfigurationChanges();
+		if etat ~= nil and etat == presetsVu then return; end
+		presetsVu = etat;
+		local function Existe(sql, ...)
+			local r = DB.ConfigurationQuery(sql, ...);
+			return r ~= nil and r[1] ~= nil;
+		end
+		-- Lignes de MPH repérées par leur taille de carte : sans elles (MPH absent, autre version),
+		-- rien n'est ajouté.
+		local LIGNE_MPH = "SourceId = 'MPH_PRESET' AND CAST(SourceValue AS TEXT) = ?1";
+		local faits = {};
+		local langue = Locale and Locale.GetCurrentLanguage and Locale.GetCurrentLanguage();
+		if langue ~= nil and string.sub(tostring(langue.Type), 1, 2) == "fr"
+			and Existe("SELECT Name FROM DomainValues WHERE Domain = 'MphPreset' AND CAST(Value AS TEXT) = '8' AND Name = 'MPH_PRESET_PPL_DUEL_NAME' LIMIT 1") then
+			DB.ConfigurationQuery("UPDATE DomainValues SET Name = 'Duel PPL' WHERE Domain = 'MphPreset' AND CAST(Value AS TEXT) = '8' AND Name = 'MPH_PRESET_PPL_DUEL_NAME'");
+			table.insert(faits, "nom Duel PPL");
+		end
+		for _, preset in ipairs(PPL) do
+			if Existe("SELECT TargetId FROM ConfigurationUpdates WHERE " .. LIGNE_MPH .. " AND TargetId = 'MAP_SIZE' LIMIT 1", preset) then
+				if preset == "9" and Existe("SELECT TargetId FROM ConfigurationUpdates WHERE " .. LIGNE_MPH
+					.. " AND TargetId = 'MAP_SIZE' AND TargetValue = 'MAPSIZE_DUEL' LIMIT 1", preset) then
+					DB.ConfigurationQuery("UPDATE ConfigurationUpdates SET TargetValue = 'MAPSIZE_SMALL' WHERE " .. LIGNE_MPH
+						.. " AND TargetId = 'MAP_SIZE' AND TargetValue = 'MAPSIZE_DUEL'", preset);
+					table.insert(faits, "PPL Team en Small");
+				end
+				for _, a in ipairs(PPL_AJOUTS) do
+					if a.si == nil or Existe(a.si) then
+						local cible = LIGNE_MPH .. " AND TargetGroup = ?2 AND TargetId = ?3";
+						if Existe("SELECT TargetId FROM ConfigurationUpdates WHERE " .. cible .. " LIMIT 1", preset, a.groupe, a.id) then
+							DB.ConfigurationQuery("UPDATE ConfigurationUpdates SET TargetValue = " .. a.valeur .. ", Hash = 0 WHERE " .. cible,
+								preset, a.groupe, a.id);
+						else
+							DB.ConfigurationQuery("INSERT INTO ConfigurationUpdates (SourceGroup, SourceId, SourceValue, TargetGroup, "
+								.. "TargetId, TargetValue, Hash, Static) SELECT SourceGroup, SourceId, SourceValue, ?2, ?3, "
+								.. a.valeur .. ", 0, 0 FROM ConfigurationUpdates WHERE " .. LIGNE_MPH .. " AND TargetId = 'MAP_SIZE' LIMIT 1",
+								preset, a.groupe, a.id);
+						end
+						table.insert(faits, preset .. ":" .. a.id);
+					end
+				end
+			end
+		end
+		if #faits > 0 then
+			QueryCache = {};
+			J("presets PPL de MPH corrigés (" .. table.concat(faits, ", ") .. ")");
+		end
+	end
+
 	local function Ajouter()
 		for _, o in ipairs(OPTIONS) do
 			AjouterUne(o);
 		end
 		pcall(AjouterBans);
+		local ok, err = pcall(CorrigerPresetsPPL);
+		if not ok then
+			J("presets PPL : " .. tostring(err));
+		end
 	end
 
 	-- Options grisées chez un hôte dont BetterGameExperience est désactivé (actif=off, ou proxy de

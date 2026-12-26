@@ -519,4 +519,15 @@ mod tests {
         assert_eq!(&t[0x74c070..0x74c077], &[0x49, 0x8b, 0xbd, 0xf8, 0x06, 0, 0]);
         assert_eq!(&t[0x74c0b8..0x74c0bf], &[0x49, 0x8b, 0xbd, 0x20, 0x07, 0, 0]);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        let champs = |j: &Jeu| [j.player, j.has_tech, j.has_civic, j.list, j.player_config, j.civ_type, j.leader_type, j.civs, j.leaders];
+        let noms = ["joueur", "technologie", "dogme", "liste", "configuration du joueur", "type de civilisation", "type de dirigeant", "civilisations", "dirigeants"];
+        let (a, x) = (champs(&ARM), champs(&X86));
+        let paires: Vec<_> = (0..noms.len()).map(|i| (noms[i], a[i], x[i])).collect();
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+    }
 }

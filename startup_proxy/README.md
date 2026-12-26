@@ -169,9 +169,9 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS : sur Apple Silicon,
-le démarrage restait bloqué à 95 % (essai du 2026-12-09), et l'onglet y montre « désactivé » tant
-que la clé manque au fichier. Pour revoir les deux logos, désactiver le réglage dans
+Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS, et l'onglet y montre
+« désactivé » tant que la clé manque au fichier. Jusqu'à la 0.17.0, l'activer sous macOS bloquait le
+démarrage : l'exe n'enchaîne pas quand le logo de 2K ne s'ouvre pas (corrigé dans macos_logos.rs). Pour revoir les deux logos, désactiver le réglage dans
 **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 
@@ -322,6 +322,24 @@ plusieurs fois. Quand aucune recherche n'est en cours, que les valeurs reçues s
 affichées et que le cadre a gardé ses dimensions, rien n'est refait. Le pilote de MPH, sans cache,
 aurait reconstruit toutes les lignes à chaque passage.
 
+## La liste des parties en ligne
+
+`OnGameListUpdated` (`Lobby.lua`, jeu de base) trie et reconstruit toute la liste à chaque partie
+reçue, et Steam les livre en rafale dans une même image. Mesuré le 2026-12-22 (Linux/Proton,
+i7-1355U) : 37 appels dans une image, 3,7 s de gel ; 72 appels sur une session, 5,7 s.
+
+[src/liste_parties.lua](src/liste_parties.lua), ajouté à la fin de `Lobby.lua`, garde chaque ajout et
+chaque retrait immédiat, mais ne fait qu'un affichage pour tout le lot, à l'image suivante
+(`ContextPtr:SetUpdate`). Un affichage demandé entre-temps (tri par colonne, par exemple) est fait
+tout de suite et remplace celui en attente ; si l'écran est caché, l'attente est abandonnée.
+PlayByCloud, qui n'affiche déjà qu'à la fin de la réception, ne change pas. S'il manque une des
+fonctions attendues (autre version du fichier, mod), rien n'est modifié.
+
+Pas de réglage : c'est un bug, sans effet sur la synchro. Windows et Proton seulement. Remesuré
+en jeu le 2026-12-22 sur la même machine : quatre rafales de 31, 33, 36 et 33 parties, images les plus
+longues de 0,22, 0,20, 0,28 et 0,20 s, contre 3,8, 2,7 et 3,2 s avant (rafales de 37, 33 et 38
+parties). Test : `tests/test_liste_parties.lua`.
+
 ## Choix d'un dirigeant plus rapide
 
 Mesuré le 2026-12-07 avec le profil du salon (`profil_zones`), MPH, 14 emplacements : un clic sur un
@@ -373,6 +391,43 @@ causes, cinq correctifs d'interface (sans effet sur la synchro, pas de réglage 
 
 Tests : `tests/test_salon_rafraichissement.lua`, `tests/test_option_partie.lua` (bans),
 `corriger_criteres` dans les tests de salon.rs.
+
+## Presets de Multiplayer Helper
+
+Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
+
+- **Lignes des presets PPL** (`MPH_PRESET` 8 = PPL Duel, 9 = PPL Team), corrigées dans la base de
+  configuration par [src/option_partie.lua](src/option_partie.lua), une fois par état de la base.
+  Seule compte la base de l'hôte, qui applique les `ConfigurationUpdates` :
+  - PPL Team en taille Small au lieu de Duel (lignes copiées du preset duel) ;
+  - niveau de la mer bas pour les deux (MPH : classique en équipe) ;
+  - carte Pangée Ultime de BBM (`pangaea_ultima.lua`), si BBM la fournit ;
+  - nom français de PPL Duel : « Duel PPL » au lieu de « PPL dû » ;
+  - Goody Huts de Sailor Cat à 175 %, sans expérience, technologie ni soins, si le mod est actif.
+- **Nombre de cités-États de PPL Team à 0 ou à 12.** `CheckPreset` (HostGame.lua de MPH) écrivait
+  en dur 12 : hors des bornes de la taille (Duel 0-6, Tiny 0-10), le nombre retombait à 0 ; sinon
+  il écrasait le choix de l'hôte. [src/presets_mph.rs](src/presets_mph.rs) retire la ligne : le
+  nombre suit le défaut de la taille.
+- **Nombre choisi perdu à l'ouverture du salon.** `MapSize_ValueChanged` (GameSetupLogic.lua) remet
+  le défaut de la taille à chaque appel, même quand seules les bornes sont à resynchroniser.
+  [src/presets_taille.lua](src/presets_taille.lua) range la taille vue dans la config de partie
+  (`BGD_CS_TAILLE`) et garde le nombre si la taille est la même et le nombre dans les bornes.
+- **Équipes automatiques** (`equipes_presets`, actif par défaut, lu à chaque fois : sans
+  redémarrage). Pour CWC (1), Squadrons CivFR (3), CPL Premier League (4), PPL Duel (8) et PPL Team (9),
+  l'hôte pose les équipes dans l'ordre des emplacements : 1v1 1-2 (Est contre Ouest), 2v2 1-2-2-1, 3v3 1-2-2-1-1-2, 4v4
+  1-2-2-1-2-1-1-2 ([src/presets_equipes.lua](src/presets_equipes.lua), ajouté au HostGame.lua de
+  MPH). Seulement quand le preset ou le nombre d'emplacements change : une équipe modifiée à la main
+  reste.
+- **Hôte au 2e emplacement** (même réglage) pour PPL Duel et PPL Team : dans le salon, l'hôte
+  demande le swap vers l'emplacement 1 (`Network.RequestPlayerIDChange`), une fois par choix du
+  preset, si cet emplacement est ouvert ou tenu par une IA. Les spectateurs de Better Spectator Mod
+  (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux spectateurs garde 1-2-2-1 sur les
+  quatre autres.
+
+Windows et macOS : textes communs dans [src/presets_texte.rs](src/presets_texte.rs), accroches dans
+presets_mph.rs (Windows) et [src/macos_presets.rs](src/macos_presets.rs) (macOS, natives à une seule chaîne et
+cale). Tests : `tests/test_option_partie.lua` (presets), `tests/test_presets_mph.lua`, tests de presets_texte.rs,
+presets_mph.rs et macos_presets.rs.
 
 ## Le salon multijoueur : qui a le proxy ?
 
@@ -837,6 +892,12 @@ against its exe, the attempt-following logic and the partner list.
 **Not tried in a game yet**: it needs three machines with BGE (the host, and both players of the
 pair: a relay never involves a link with the host), and a link that fails.
 
+Sous macOS (depuis le 2026-12-20), le chargeur fait de même, re-lien et liaison perdue compris :
+`macos_relink.rs`, règles communes `relink_regle.rs` ; adresses des deux tranches et protocole
+d'essai dans [analyses/macos/README.md](../analyses/macos/README.md) (« relink : relevé ») et
+[TESTS.md](../analyses/macos/TESTS.md) (section 7). Journal : `relink: re-link of relayed pairs
+installed (macOS aarch64)` ou `x86_64`.
+
 ### A direct link lost during the game (BGE-9AAB65)
 
 **The problem.** When the direct link between two clients closes (the transport gives up after
@@ -986,6 +1047,34 @@ Rechargements (options avancées, section Performances) :
   complet, donc GameCore est toujours rechargé (la contrainte de
   [analyses/chargement](../analyses/chargement/README.md)). `bdd` laisse alors la localisation
   intacte (avec `textes_gardes`).
+- [config_menu](src/config_menu.rs) (même réglage, `config_gardee`) : vise à éviter la deuxième
+  configuration des mods au lancement, dans les langues autres que l'anglais. À l'arrivée au menu, le jeu écrit les
+  textes du contenu téléchargé (carrousel, panthéon des défis) dans la base de localisation. Les
+  `<Row>` anglais, déjà présents, sont refusés ; les `<Replace>` des autres langues changent le
+  compteur de modifications, et l'étape de configuration refait tout pour la même liste de mods.
+  Constaté dans 7 lancements sur 7 en français et en russe, 0 sur 18 en anglais ; coût de cette
+  deuxième configuration : 1,2 à 2,3 s dans les rapports de joueurs, 4,6 s sur un i7-1355U sous
+  Linux/Proton. Le module encadre cette écriture : si rien d'autre n'a touché aux textes depuis la
+  dernière configuration, il prévient le dictionnaire des textes et met à jour le compteur retenu
+  par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu.
+- Configuration des mods plus rapide (« Configuring game content » : ouverture d'un salon, retour au
+  menu, chargement), sans rien changer au contenu. Trois leviers indépendants, tirés d'une mesure par
+  échantillonnage sous Proton (gel de 1,5 à 5,8 s). Essayé en jeu le 2026-12-22 (1.0.12.74, Proton) :
+  0,9 à 1,0 s par configuration, salon et retour au menu. La machine était plus rapide et les mods
+  différents ; à vitesse égale (un seul retour au menu comparable), 1,50 s → 0,94 s, dont 530 → 60 ms
+  pour les trois postes visés. Chargement d'une partie pas encore essayé.
+  - [mods_lecture](src/mods_lecture.rs) (`mods_lecture`) : une lecture reste ouverte sur
+    `Mods.sqlite` pendant l'étape de configuration (détour à son entrée, donc pour tous ses appelants)
+    et pendant l'étape de gameplay (dans le crochet de `bdd`, s'il est posé). SQLite garde ainsi son
+    verrou partagé au lieu de le reprendre, avec la vérification du journal, à chaque petite lecture.
+    Le jeu peut toujours écrire dans la base ; une autre instance peut la lire, mais attend la fin de
+    l'étape pour l'écrire.
+  - [textes_directs](src/textes_directs.rs) (`textes_directs`) : la requête qui relit les 15 000 textes
+    du dictionnaire après chaque configuration cherche d'abord le texte dans la langue du jeu, au lieu
+    de trier 12 langues à chaque fois. Le tri d'origine reste pour les textes absents de cette langue.
+  - [sqlite_sans_stats](src/sqlite_sans_stats.rs) (`sqlite_sans_stats` ; `on` : statistiques coupées) :
+    SQLite ne compte plus sa mémoire, donc plus de verrou global ni de `_msize` à chaque allocation et
+    libération.
 - [fin_chargement](src/fin_chargement.rs) (`pause_fin_chargement`) : la phase d'après chargement
   (cache du terrain) n'attend plus 16 ms entre ses ticks. L'intervalle est remis dès que
   `WorldView_PostLoadUpdate` n'a plus rien à cuire, au plus tard 3 s après le premier appel, et la
@@ -1034,6 +1123,44 @@ piste 2).
   everyone`, puis `… again … no automatic reload before turn T` ou `(paused)`.
 
 Pas encore essayé en partie : le seuil n'a été vérifié que sur les chiffres des rapports.
+
+## Un joueur ignoré après un rechargement de tout le monde (BGE-DA4955)
+
+[reload_all](src/reload_all.rs), [macos_reload](src/macos_reload.rs), règles et tests dans
+[reload_all_regle](src/reload_all_regle.rs). Côté **client** ; rien ne change chez l'hôte ni dans ce
+que les machines s'envoient.
+
+**Le problème.** Au rechargement de tout le monde du T47, les demandes de l'hôte pour le joueur 3
+attendaient derrière 4,9 Mo de réparations sur la même liaison. Le joueur 7, déjà rechargé, l'a dit
+au joueur 3 par leur liaison directe (`NetSnapshotProcessed`, 02:57:29) avant que n'arrive la
+demande de l'hôte à son sujet (`NetSnapshotRequest`, 02:57:37). Cette demande a donc marqué « en
+rechargement » un joueur qui avait fini, et plus rien ne baissait cette marque sur un client : les
+68 ordres du joueur 7 au T48 ont été ignorés, sa fin de tour comprise, et le tour ne s'est jamais
+terminé chez le joueur 3, donc pour toute la partie.
+
+**Ce que fait BGE.**
+
+- **Fin de chargement arrivée avant sa demande** : un `NetSnapshotProcessed` (`infoOnly=0`) d'un
+  joueur dont « attend la partie » n'est pas levé est retenu ; la demande de l'hôte à son sujet n'est
+  alors pas appliquée. Oublié à la fin du tour et au départ du suivant.
+- **Filet** : le `GameUpdate` de l'hôte (ID `0x5851cc3b`, le même dans tous les GameCore pris en
+  charge, Windows et macOS) efface sur un client toutes les marques de rechargement. L'hôte ne lance
+  un tour qu'une fois tout le monde chargé et contrôlé. Le début de tour vu par l'interface
+  viendrait trop tard : les ordres des autres joueurs peuvent arriver avant.
+- **Contrôle d'après chargement** : la fin d'une manche de synchro n'oublie plus, sur un client,
+  que ce contrôle est attendu par l'hôte ; elle arrive parfois avant la copie elle-même.
+
+- **Accroches** : l'entrée « process » de `NetSnapshotProcessed` (après `relink`, qui prend la même
+  case : son accroche est appelée à la suite) et le test de réception déjà remplacé. La fonction
+  « texte » de `NetGameCoreMessage` est seulement vérifiée : elle lit l'ID de l'ordre et sa taille
+  là où le proxy les lit. Tables : DX12 et DX11 de 1.0.12.74, 1.0.12.58 et 1.0.12.54 (Epic),
+  macOS arm64 et x86_64.
+- **Journal** : `reload: the host's request for player N came after the end of that player's load,
+  not applied` ; si le filet a servi, `reload: the host starts the turn, player(s) N no longer
+  counted as reloading`.
+- `reload_orders=off` retire aussi le filet : les marques sont alors effacées à la fin du tour.
+
+Pas encore essayé en partie. Les tests rejouent l'ordre des messages du rapport.
 
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 

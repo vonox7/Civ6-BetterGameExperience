@@ -132,7 +132,8 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   hardened runtime, GameCore chargé par `dlopen`) et essai de patch du code sur les machines macOS
   de la CI (passe, mais SIP y est désactivé : à refaire sur un Mac ordinaire) ;
 - [epic](analyses/epic/README.md) : version Epic Games (1.0.12.54, transport EOS seul), correctifs
-  réseau qui s'y retrouvent ou non, et détection d'une installation Epic par l'installeur ;
+  réseau qui s'y retrouvent ou non, tables d'adresses de ce build et détection d'une installation
+  Epic par l'installeur ;
 - [docs/gamecore_xp2](docs/gamecore_xp2/README.md) : carte des fichiers source de GameCore_XP2.
 
 ## Installation

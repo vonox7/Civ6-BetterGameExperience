@@ -579,8 +579,7 @@ mod tests {
     /// Les octets que `on_gamecore_loaded` vérifie, lus dans le GameCore d'origine.
     #[test]
     fn sites_de_commerce() {
-        let path = format!(r"{GAME}\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease_orig.dll");
-        let Some(d) = read(path.clone()).or_else(|| read(path.replace("_orig", ""))) else { return };
+        let Some(d) = read(crate::patch::test_gamecore()) else { return };
         let u32_at = |o: usize| u32::from_le_bytes(d[o..o + 4].try_into().unwrap()) as usize;
         let pe = u32_at(0x3c);
         let count = u16::from_le_bytes([d[pe + 6], d[pe + 7]]) as usize;

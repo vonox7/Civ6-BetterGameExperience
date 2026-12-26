@@ -1403,4 +1403,21 @@ mod tests {
         }
         drop((p_mem, recs, fvt));
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        // `adresses` ne contient que l'architecture en cours : les valeurs sont celles d'exe_arm64 et
+        // d'exe_x86_64.
+        let paires = [
+            ("porte de la fin de tour automatique", 0x1_0137_c6e4, 0x1_0142_1de0),
+            ("tassement de la file", 0x1_011f_35f0, 0x1_0128_dc80),
+            ("transfert de la file", 0x1_011f_3704, 0x1_0128_dda0),
+            ("données d'un tampon", 0x1_00b0_5af0, 0x1_00e2_0080),
+        ];
+        super::super::cibles::verifier("Civ6_Exe_Child", &paires);
+        let ici: Vec<usize> = paires.iter().map(|p| if cfg!(target_arch = "x86_64") { p.2 } else { p.1 }).collect();
+        assert_eq!(ici, [PORTE.adresse, TASSER.adresse, TRANSFERER.adresse, DONNEES.adresse]);
+    }
 }

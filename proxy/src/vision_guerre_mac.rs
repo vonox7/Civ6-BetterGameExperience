@@ -370,4 +370,13 @@ mod tests {
         assert_eq!(t[0x58cd20..0x58cd27], [0x48, 0x8b, 0xbf, 0xa0, 0x01, 0, 0], "mov rdi, [rdi+0x1a0]");
         assert_eq!(t[0x58cd39..0x58cd3d], [0x83, 0x3c, 0xc7, 0xff], "cmp dword [rdi+rax*8], -1");
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        let champs = |a: &'static Adresses| [&a.en_guerre, &a.diplomatie, &a.gestionnaire, &a.joueurs];
+        let paires: Vec<_> = champs(&ARM64).iter().zip(champs(&X86_64)).map(|(a, x)| (a.nom, a.adresse, x.adresse)).collect();
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+    }
 }

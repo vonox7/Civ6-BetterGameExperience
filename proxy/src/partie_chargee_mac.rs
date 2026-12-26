@@ -722,4 +722,17 @@ mod tests {
         assert_eq!(vers(0x55a810), vec![0x55a7eb, 0x55b561]);
         assert_eq!(vers(0x71e4b0), vec![0x71e49f]);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "GameCore_XP2.dll",
+            &[
+                ("joueur par id", PLAYER_BY_ID.adresse, X86_PLAYER_BY_ID.adresse),
+                ("lecture d'amélioration mémorisée", GET_REMEMBERED.adresse, X86_GET_REMEMBERED.adresse),
+            ],
+        );
+    }
 }

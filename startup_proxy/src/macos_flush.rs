@@ -303,4 +303,11 @@ mod tests {
         assert_eq!(octets(t, 0x1_00ca_bc6e, 4), [0x41, 0xff, 0x4f, 0x20]);
         assert_eq!(octets(t, 0x1_00ca_bd70, 4), [0x48, 0x89, 0x43, 0x10]);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier("Civ6_Exe_Child", &[("fabrique des messages", ARM.factory.adresse, X86.factory.adresse)]);
+    }
 }

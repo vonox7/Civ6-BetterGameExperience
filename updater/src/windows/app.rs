@@ -304,11 +304,12 @@ fn after_game(dir: Option<PathBuf>) -> i32 {
         let work = release::work_dir();
         let m = release::fetch_manifest(&work)?;
         install_release(&m, &game, &work)?;
-        Ok::<_, String>(m.version)
+        Ok::<_, String>((m.version, game))
     })();
     match result {
-        Ok(version) => {
-            installed(&version, true);
+        // La relance passe par Steam : pas de bouton pour le jeu d'Epic Games.
+        Ok((version, game)) => {
+            installed(&version, !install::is_epic(&game));
             0
         }
         Err(e) => failed(&e),

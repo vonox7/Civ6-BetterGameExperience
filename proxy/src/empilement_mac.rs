@@ -349,4 +349,16 @@ mod tests {
         assert_eq!(fnv(&t[x86::TROUVER_UNITE..x86::TROUVER_UNITE + x86::TROUVER_TAILLE]), x86::TROUVER_EMPREINTE);
         assert_eq!(fnv(&t[x86::UNITE_DE_L_ENTREE..x86::UNITE_DE_L_ENTREE + x86::UNITE_DE_TAILLE]), x86::UNITE_DE_EMPREINTE);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        let arm = [TROUVER_UNITE, UNITE_DE_L_ENTREE, FORCE_MELEE, FORCE_DISTANCE, FORCE_BOMBARDEMENT];
+        let x86 = [x86::TROUVER_UNITE, x86::UNITE_DE_L_ENTREE, x86::FORCE_MELEE, x86::FORCE_DISTANCE, x86::FORCE_BOMBARDEMENT];
+        let noms = ["recherche d'unité", "unité d'une entrée", "force de mêlée", "force à distance", "force de bombardement"];
+        let paires: Vec<_> = (0..5).map(|i| (noms[i], arm[i], x86[i])).collect();
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+        assert_eq!(ICI, if cfg!(target_arch = "x86_64") { x86 } else { arm });
+    }
 }

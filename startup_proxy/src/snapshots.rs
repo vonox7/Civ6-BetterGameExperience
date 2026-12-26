@@ -191,7 +191,7 @@ struct Exe {
     ctor: u64,
 }
 
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         name: "DX12 1.0.12.74",
         snapshot: (0x1_4105_0cf8, [0x1_4080_e550, 0x1_4080_f700, 0x1_4081_15c0, 0x1_4081_1f60, 0x1_4081_0fe0]),
@@ -235,6 +235,28 @@ const EXES: [Exe; 4] = [
         handle: 0x1_4083_9650,
         launch: 0x1_4027_69b6,
         ctor: 0x1_4080_7ee0,
+    },
+    Exe {
+        name: "DX12 1.0.12.54",
+        snapshot: (0x1_4100_4698, [0x1_407d_8570, 0x1_407d_9720, 0x1_407d_b5e0, 0x1_407d_bf10, 0x1_407d_b000]),
+        in_game: 0x1_400d_2d10,
+        current_view: 0x5418,
+        request: (0x1_4100_4670, 0x1_407d_b100),
+        set_waiting: 0x1_407e_1e40,
+        handle: 0x1_4080_5220,
+        launch: 0x1_4025_0b76,
+        ctor: 0x1_407d_7f70,
+    },
+    Exe {
+        name: "DX11 1.0.12.54",
+        snapshot: (0x1_40ff_50f8, [0x1_407d_58b0, 0x1_407d_6a60, 0x1_407d_8950, 0x1_407d_9280, 0x1_407d_8340]),
+        in_game: 0x1_400d_0040,
+        current_view: 0x53f8,
+        request: (0x1_40ff_50d0, 0x1_407d_8440),
+        set_waiting: 0x1_407d_f240,
+        handle: 0x1_4080_27d0,
+        launch: 0x1_4024_ede6,
+        ctor: 0x1_407d_5260,
     },
 ];
 
@@ -499,7 +521,7 @@ mod tests {
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {

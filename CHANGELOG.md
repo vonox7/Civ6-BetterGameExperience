@@ -4,6 +4,65 @@ Other languages: [Français](changelog/fr.md) · [Deutsch](changelog/de.md) · [
 [Italiano](changelog/it.md) · [日本語](changelog/ja.md) · [한국어](changelog/ko.md) · [Polski](changelog/pl.md) ·
 [Português (Brasil)](changelog/pt-BR.md) · [Русский](changelog/ru.md) · [简体中文](changelog/zh-CN.md)
 
+## BetterGameExperience 0.17.0
+
+Multiplayer games need every human player on 0.17.0 for the **[all players]** fixes: a lobby that
+mixes 0.16.0 and 0.17.0 turns them off.
+
+### Installation and updates
+- **Epic Games Store (preview)**: BetterGameExperience now supports the Epic Games version of the game
+  (1.0.12.54). The installer finds it through the Epic launcher and puts its files next to the game's
+  exe. Two network additions stay Steam only, as the Epic transport does not need or allow them: the
+  split of large messages and the relay of a lost link through the host. Not yet tried in a real
+  game: tell us what you see.
+- **macOS launch from Steam**: the game did not start from the Steam launch option, because Steam
+  passes the app bundle instead of its executable. The launcher now starts the bundle's executable.
+  Contributed by theflogat.
+- **Installer**: fewer antivirus false positives (the installer no longer deletes older installers in
+  your download folder and detects the running game in a simpler way), the BetterGameExperience logo
+  as its icon on Windows and macOS, and the Windows installer is also published on its own next to its
+  zip.
+
+### Multiplayer fixes [all players]
+- **Religious AI and desyncs**: every turn, each machine rebuilt the religious AI's conversion targets
+  for every civilization, humans included, at a moment that depends on the machine. This list was
+  almost all of the desyncs in the bug reports, and only the AI uses it. It is no longer computed for
+  human players; AI players keep it. Windows and macOS.
+
+### Multiplayer
+- **Game stuck on a dead player's turn**: a civilization that had died could have its turn made active
+  again, and nobody ended it, so the game turn never ended. The host now ends it like an absent
+  player's turn.
+- **Kicked players keep a human seat**: a kicked player was handed to the AI, which every machine then
+  played on its own. They are now kept human like a player who drops, and the host ends their turns
+  until they come back. The disconnection handling changed, so a lobby that mixes 0.16.0 and 0.17.0
+  no longer shares it: everyone needs 0.17.0 for it.
+- **"Game settings differ from the host's" between Mac and PC**: this warning showed in every lobby
+  that mixed Mac and Windows players, because three BetterGameExperience options were counted on
+  Windows only. They are now counted everywhere. Contributed by theflogat.
+- **Pings stuck at 0 ms on the Epic and crossplay transport**: the fix that keeps pings measured on
+  Steam now also covers this transport.
+- **Multiplayer Helper presets**: the PPL presets are corrected (PPL Team in Small, sea level,
+  Pangaea Ultima, goody huts, French name), PPL Team no longer forces 12 city-states, and the city-
+  state count chosen by the host is kept when the map size changes. With the CWC, CivFR Squadrons,
+  CPL Premier League, PPL Duel and PPL Team presets, the slots get their teams in order (1-2-2-1 in
+  2v2), and with PPL Duel and PPL Team the host moves to the 2nd slot (setting **Automatic teams and
+  host slot for MPH presets**, on by default). Windows and macOS.
+
+### macOS
+Most additions that were Windows only are now on Mac too. Contributed in part by theflogat.
+- **Interface**: tech and civic progress as x/y (+z), district badge and stored production in the city
+  banner, trade route turns on unit flags, production turns with flat government bonuses, empire
+  yields refreshed after governors and great people, minimap and camera over the whole map from the
+  start, faster nuclear strike animation, team pings, the built-in interface mods (city banner,
+  policies, reports…) and the text fixes of Windows. The BetterGameExperience version shows in the
+  main menu and in bug reports.
+- **Network and sync**: guard against malformed network messages, the host's sync check and repair,
+  lost links relayed through the host, unanswered pings resent, no deal to a human during turn
+  processing, and the lighter first load with Multiplayer Helper.
+- **Speed**: faster turn processing (city and diplomacy updates grouped, faster map triangulation,
+  cached plot yields, faster improvement checks).
+
 ## BetterGameExperience 0.16.0
 
 Multiplayer games need every human player on 0.16.0 for the **[all players]** fixes: a lobby that

@@ -99,6 +99,12 @@ local PROXY_REGLAGES = {
 	-- Vitesse des rechargements : lus par le proxy de démarrage.
 	{ cle = "config_gardee", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
+	{ cle = "mods_lecture", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
+	{ cle = "textes_directs", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
+	{ cle = "sqlite_sans_stats", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
 	{ cle = "pause_fin_chargement", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "remap_leger", defaut = "on", demarrage = true,
@@ -199,6 +205,9 @@ local PROXY_REGLAGES = {
 	{ cle = "ui_rapports", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "ui_ressources_equipe", defaut = "on", nouveaute_ui = true,
+		choix = PROXY_ON_OFF },
+	-- Équipes posées par l'hôte pour les presets d'équipe de MPH (startup_proxy/src/presets_mph.rs).
+	{ cle = "equipes_presets", defaut = "on",
 		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_DIAGNOSTIC", avance = true },

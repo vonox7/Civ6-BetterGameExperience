@@ -231,4 +231,17 @@ mod tests {
         assert!(!unsafe { end_turn(-1) } && !unsafe { end_turn(64) }, "pas de tels joueurs");
         assert_eq!(BgdPartieReseau(), 0, "non tant que l'interface n'a rien dit");
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "Civ6_Exe_Child",
+            &[
+                ("send turn complete", ARM_ENVOI.adresse, X86_ENVOI.adresse),
+                ("contrôleur de partie", ARM_CONTROLEUR.adresse, X86_CONTROLEUR.adresse),
+            ],
+        );
+    }
 }

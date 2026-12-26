@@ -665,4 +665,13 @@ mod tests {
             assert_eq!(&t[a..a + o.len()], o, "x86_64 {a:#x}");
         }
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        // `R` ne contient que l'architecture en cours : l'autre valeur est celle de ses octets attendus.
+        super::super::cibles::verifier("GameCore_XP2.dll", &[("fin de route", 0xb5f124, 0xb6e390)]);
+        assert_eq!(R.fin_route, if cfg!(target_arch = "x86_64") { 0xb6e390 } else { 0xb5f124 });
+    }
 }

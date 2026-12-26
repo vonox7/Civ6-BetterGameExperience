@@ -282,4 +282,15 @@ mod tests {
             assert_eq!(patch::cible_rel32_x86(a.site - a.jeu, &t[a.site - a.jeu..]), Some(x86::JEU), "{} x86_64", m.message);
         }
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "GameCore_XP2.dll",
+            &[("tour fini", TOUR_FINI, x86::TOUR_FINI), ("étape", ETAPE, x86::ETAPE), ("jeu", JEU, x86::JEU)],
+        );
+        assert_eq!(ICI, if cfg!(target_arch = "x86_64") { (x86::TOUR_FINI, x86::ETAPE) } else { (TOUR_FINI, ETAPE) });
+    }
 }

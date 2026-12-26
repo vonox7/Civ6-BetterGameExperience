@@ -32,23 +32,27 @@ log_file = os.path.join(tmp, "Civ6RolloverProxy", "RolloverProxy.log")
 if os.path.exists(log_file):
     os.remove(log_file)
 
-# Game 1.0.12.74: same code at other addresses. The addresses below are those of the 2026-11-02
-# build; R() gives the RVA in the build under test and K() the bytes read there as that build has
-# them, from the tables of src/patch.rs.
+# Games 1.0.12.74 and 1.0.12.54 (Epic): same code at other addresses. The addresses below are those
+# of the 2026-11-02 build; R() gives the RVA in the build under test and K() the bytes read there as
+# that build has them, from the tables of src/patch.rs (MOVED/FIXUPS, MOVED_54/FIXUPS_54).
 _src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "patch.rs"), encoding="utf-8").read()
 _num = lambda t: int(t.replace("_", ""), 16)
-_block = lambda name: _src[_src.index("const " + name):_src.index("];", _src.index("const " + name))]
-_moved = sorted((_num(a) - 0x180000000, _num(b) - 0x180000000) for a, b in re.findall(r"\((0x1_80[0-9a-f_]+), (0x1_80[0-9a-f_]+)\)", _block("MOVED")))
-_fixups = {_num(a) - 0x180000000: (int(b, 16), int(c, 16)) for a, b, c in re.findall(r"\((0x1_80[0-9a-f_]+), (0x[0-9a-f]{2}), (0x[0-9a-f]{2})\)", _block("FIXUPS"))}
+_block = lambda name: _src[_src.index("const " + name + ":"):_src.index("];", _src.index("const " + name + ":"))]
 with open(original_src, "rb") as _f:
     _head = _f.read(0x400)
 _link = struct.unpack_from("<I", _head, struct.unpack_from("<I", _head, 0x3C)[0] + 8)[0]
 # Hors du jeu, l'exe est python.exe : la version du jeu que le proxy lirait dans l'exe lui est
 # donnée par BGE_VERSION_JEU, celle dont GameCore est l'original testé (table BUILDS).
-_builds = {_num(t): (v, m == "true") for v, t, m in re.findall(r'\("([0-9.]+)", (0x[0-9a-f_]+), (true|false)\)', _block("BUILDS"))}
+_builds = {_num(t): (v, a) for v, t, a in re.findall(r'\("([0-9.]+)", (0x[0-9a-f_]+), Adresses::(\w+)\)', _block("BUILDS"))}
 assert _link in _builds, f"GameCore {_link:#x} absent de BUILDS"
-os.environ["BGE_VERSION_JEU"], MOVED_BUILD = _builds[_link]
-print(f"jeu {_builds[_link][0]} (GameCore {_link:#x})")
+os.environ["BGE_VERSION_JEU"], _adresses = _builds[_link]
+_tables = {"V74": ("MOVED", "FIXUPS"), "V54": ("MOVED_54", "FIXUPS_54")}.get(_adresses)
+MOVED_BUILD = _tables is not None
+_moved, _fixups = [], {}
+if _tables:
+    _moved = sorted((_num(a) - 0x180000000, _num(b) - 0x180000000) for a, b in re.findall(r"\((0x1_80[0-9a-f_]+), (0x1_80[0-9a-f_]+)\)", _block(_tables[0])))
+    _fixups = {_num(a) - 0x180000000: (int(b, 16), int(c, 16)) for a, b, c in re.findall(r"\((0x1_80[0-9a-f_]+), (0x[0-9a-f]{2}), (0x[0-9a-f]{2})\)", _block(_tables[1]))}
+print(f"jeu {_builds[_link][0]} (GameCore {_link:#x}, adresses {_adresses})")
 
 
 def R(rva):

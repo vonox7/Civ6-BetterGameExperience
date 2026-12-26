@@ -283,6 +283,7 @@ local function NewBans(sqlBans, ligneNone, refuse)
 		ConfigurationChanges = function() return etat; end,
 		ConfigurationQuery = function(sql, ...)
 			requetes = requetes + 1;
+			if sql:find("MphPreset", 1, true) then return {}; end
 			if sql:find("INSERT INTO DomainValues", 1, true) then
 				if refuse then error("attempt to write a readonly database"); end
 				table.insert(dv, { Domain = sql:match("VALUES %('(%w+)'"), Value = sql:match("VALUES %('%w+', '([%w_]+)'"),
@@ -303,6 +304,8 @@ local function NewBans(sqlBans, ligneNone, refuse)
 			if sql:find("FROM Players", 1, true) then
 				return ligneNone and { { LeaderType = "LEADER_NONE" } } or {};
 			end
+			-- Presets de MPH : absents ici (test à part plus bas).
+			if sql:find("ConfigurationUpdates", 1, true) then return {}; end
 			-- Options BGE : déjà là.
 			if sql:find("^SELECT") then return { { ParameterId = (...), DefaultValue = 1, ChangeableAfterGameStart = 1 } }; end
 			return {};
@@ -352,6 +355,107 @@ do
 	env, dv, journal = NewBans(SQL_MPH, false, true);
 	Check("bans : écriture refusée, lecture rendue quand même", env.SetupParameters.Data_DiscoverParameters({}) == "liste"
 		and #dv == 0 and journal[#journal] == "option : bans : écriture refusée, LEADER_NONE absente de BansQuery");
+end
+
+-- Presets PPL de MPH (8 duel, 9 équipe) : lignes de ConfigurationUpdates corrigées ou ajoutées.
+local function NewPresets(avecMph, avecBbm, avecSailor, langue)
+	local etat, journal = 100, {};
+	local nomDuel = avecMph and "MPH_PRESET_PPL_DUEL_NAME" or nil;
+	-- Lignes simulées : { preset, groupe, id, valeur }.
+	local lignes = {};
+	if avecMph then
+		for _, p in ipairs({ "8", "9" }) do
+			table.insert(lignes, { p, "Map", "MAP_SIZE", "MAPSIZE_DUEL" });
+			table.insert(lignes, { p, "Map", "sea_level", p == "8" and "1" or "2" });
+		end
+	end
+	local function Trouver(p, g, id)
+		for _, l in ipairs(lignes) do
+			if l[1] == p and (g == nil or l[2] == g) and l[3] == id then return l; end
+		end
+	end
+	local DB = {
+		ConfigurationChanges = function() return etat; end,
+		ConfigurationQuery = function(sql, p, g, id)
+			if sql:find("SELECT Name FROM DomainValues", 1, true) then return nomDuel == "MPH_PRESET_PPL_DUEL_NAME" and { {} } or {}; end
+			if sql:find("^UPDATE DomainValues") then nomDuel = sql:match("SET Name = '([^']+)'"); return {}; end
+			if sql:find("FROM Maps", 1, true) then return avecBbm and { { File = "pangaea_ultima.lua" } } or {}; end
+			if sql:find("SAILORGC_", 1, true) and sql:find("FROM Parameters", 1, true) then
+				return avecSailor and { { ParameterId = "x" } } or {};
+			end
+			if sql:find("^SELECT TargetId FROM ConfigurationUpdates") then
+				if sql:find("TargetValue = 'MAPSIZE_DUEL'", 1, true) then
+					local l = Trouver(p, nil, "MAP_SIZE");
+					return (l and l[4] == "MAPSIZE_DUEL") and { {} } or {};
+				end
+				if sql:find("TargetId = 'MAP_SIZE'", 1, true) then return Trouver(p, nil, "MAP_SIZE") and { {} } or {}; end
+				return Trouver(p, g, id) and { {} } or {};
+			end
+			if sql:find("^UPDATE ConfigurationUpdates SET TargetValue = 'MAPSIZE_SMALL'") then
+				Trouver(p, nil, "MAP_SIZE")[4] = "MAPSIZE_SMALL";
+				return {};
+			end
+			if sql:find("^UPDATE ConfigurationUpdates") then
+				Trouver(p, g, id)[4] = sql:match("SET TargetValue = '?([%w_%.]+)'?,");
+				return {};
+			end
+			if sql:find("^INSERT INTO ConfigurationUpdates") then
+				assert(Trouver(p, nil, "MAP_SIZE"), "ajout sans ligne de MPH");
+				table.insert(lignes, { p, g, id, sql:match("%?3, '?([%w_%.]+)'?, 0, 0") });
+				return {};
+			end
+			if sql:find("^SELECT") then return { { ParameterId = p, DefaultValue = 1, ChangeableAfterGameStart = 1 } }; end
+			return {};
+		end,
+	};
+	local S = {};
+	function S:Data_DiscoverParameters() return "liste"; end
+	local env = {
+		pcall = pcall, print = function() end, tostring = tostring, tonumber = tonumber, type = type, string = string, ipairs = ipairs,
+		table = table, DB = DB, SetupParameters = S, QueryCache = { vieux = true },
+		Locale = { GetCurrentLanguage = function() return { Type = langue or "fr_FR" }; end },
+		Civ6Proxy_Journal = function(t) table.insert(journal, t); end,
+	};
+	assert(load(BLOC, "@option_partie.lua", "t", env))();
+	env.NomDuel = function() return nomDuel; end;
+	return env, function(p, g, id) local l = Trouver(p, g, id); return l and l[4]; end, journal, lignes;
+end
+
+do
+	local env, valeur, journal, lignes = NewPresets(true, true, true);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("presets : PPL Team en Small, PPL Duel reste en Duel", valeur("9", "Map", "MAP_SIZE") == "MAPSIZE_SMALL" and valeur("8", "Map", "MAP_SIZE") == "MAPSIZE_DUEL");
+	Check("presets : niveau de la mer bas pour les deux", valeur("8", "Map", "sea_level") == "1" and valeur("9", "Map", "sea_level") == "1");
+	Check("presets : Pangée Ultime pour les deux", valeur("8", "Map", "MAP_SCRIPT") == "pangaea_ultima.lua" and valeur("9", "Map", "MAP_SCRIPT") == "pangaea_ultima.lua");
+	local sailor = true;
+	for _, p in ipairs({ "8", "9" }) do
+		sailor = sailor and valeur(p, "Game", "SAILORGC_FREQUENCY") == "175" and valeur(p, "Game", "SAILORGC_EXPERIENCE") == "0"
+			and valeur(p, "Game", "SAILORGC_TECH") == "0" and valeur(p, "Game", "SAILORGC_HEAL") == "0";
+	end
+	Check("presets : Goody Huts 175 %, sans expérience, technologie ni soins", sailor);
+	Check("presets : nom français Duel PPL", env.NomDuel() == "Duel PPL");
+	Check("presets : journal", (journal[#journal] or ""):find("presets PPL de MPH corrigés", 1, true) ~= nil);
+	local function Presets()
+		local k = 0;
+		for _, t in ipairs(journal) do if t:find("presets PPL", 1, true) then k = k + 1; end end
+		return k;
+	end
+	local n = #lignes;
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("presets : pas refait tant que la base ne change pas", #lignes == n and Presets() == 1);
+end
+
+do
+	local env, valeur, _, lignes = NewPresets(true, false, false);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("presets : sans BBM ni Goody Huts, carte et huttes laissées", valeur("9", "Map", "MAP_SCRIPT") == nil
+		and valeur("9", "Game", "SAILORGC_FREQUENCY") == nil and valeur("9", "Map", "MAP_SIZE") == "MAPSIZE_SMALL" and #lignes == 4);
+	env, valeur, _, lignes = NewPresets(false, true, true);
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("presets : sans MPH, rien", #lignes == 0);
+	env = NewPresets(true, false, false, "en_US");
+	env.SetupParameters.Data_DiscoverParameters({});
+	Check("presets : en anglais, nom de MPH gardé", env.NomDuel() == "MPH_PRESET_PPL_DUEL_NAME");
 end
 
 print(failures == 0 and "tout est bon" or (failures .. " échec(s)"));

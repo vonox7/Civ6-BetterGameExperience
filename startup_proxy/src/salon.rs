@@ -537,6 +537,7 @@ mod tests {
             ("1.0.12.58", "1.0.12.58", 0x654e_cd4e),
             ("1.0.12.58_gamecore_2024-06-26", "1.0.12.58", 0x667c_6f5b),
             ("1.0.12.74", "1.0.12.74", 0x6af3_bcb5),
+            ("1.0.12.54", "1.0.12.54", 0x64ef_b90c),
         ] {
             let Ok(data) = std::fs::read(format!("{racine}{dossier}/{}", crate::noms::GAMECORE)) else { continue };
             assert_eq!(date_edition(&data[..0x400]), Some(date), "{dossier}");

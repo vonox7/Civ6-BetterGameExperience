@@ -142,6 +142,33 @@ pub fn enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("gc_en_lot=")).last().map(str::trim) != Some("off")
 }
 
+/// Sites trouvés dans l'exe : motif de `lua_gc`, arrêt de contexte interne, et son enveloppe.
+#[derive(Debug)]
+struct Sites {
+    site: usize,
+    interne: usize,
+    arret_at: usize,
+}
+
+/// Les sites dans l'exe projeté en `exe`, avec les appels du verrou autour de `lua_gc`.
+unsafe fn reperer(exe: usize) -> Result<Sites, String> {
+    let sites = motifs::chercher(exe, &motifs::motif(SITE_GC));
+    let interne = motifs::chercher(exe, &motifs::motif(ARRET_INTERNE));
+    let (&[site], &[interne]) = (&sites[..], &interne[..]) else {
+        return Err(format!("{} lua_gc sites, {} context stops found", sites.len(), interne.len()));
+    };
+    let arrets: Vec<usize> =
+        motifs::chercher(exe, &motifs::motif(ARRET)).into_iter().filter(|&a| motifs::cible_rel32(a + 9) == interne).collect();
+    let [arret_at] = arrets[..] else {
+        return Err(format!("{} context stop wrappers found", arrets.len()));
+    };
+    let (v, d) = (site - SITE_VERROU, site + SITE_DEVERROU);
+    if crate::exe::rd::<u8>(v) != 0xe8 || crate::exe::rd::<[u8; 4]>(v + 5) != [0x48, 0x8b, 0x4b, 0x10] || crate::exe::rd::<u8>(d) != 0xe8 {
+        return Err("Lua state lock calls not found around lua_gc".into());
+    }
+    Ok(Sites { site, interne, arret_at })
+}
+
 pub fn install(exe: usize) {
     PRINCIPAL.store(unsafe { crate::win::GetCurrentThreadId() }, Ordering::Relaxed);
     let cfg = crate::options::read_config().map(|(t, _)| t).unwrap_or_default();
@@ -154,27 +181,18 @@ pub fn install(exe: usize) {
         return;
     }
     unsafe {
-        let sites = motifs::chercher(exe, &motifs::motif(SITE_GC));
-        let interne = motifs::chercher(exe, &motifs::motif(ARRET_INTERNE));
-        let ([site], [interne]) = (&sites[..], &interne[..]) else {
-            log(&format!("lua gc: not installed ({} lua_gc sites, {} context stops found)", sites.len(), interne.len()));
-            return;
-        };
-        let arrets: Vec<usize> =
-            motifs::chercher(exe, &motifs::motif(ARRET)).into_iter().filter(|&a| motifs::cible_rel32(a + 9) == *interne).collect();
-        let [arret_at] = arrets[..] else {
-            log(&format!("lua gc: not installed ({} context stop wrappers found)", arrets.len()));
-            return;
+        let Sites { site, interne, arret_at } = match reperer(exe) {
+            Ok(s) => s,
+            Err(e) => {
+                log(&format!("lua gc: not installed ({e})"));
+                return;
+            }
         };
         let (v, d) = (site - SITE_VERROU, site + SITE_DEVERROU);
-        if crate::exe::rd::<u8>(v) != 0xe8 || crate::exe::rd::<[u8; 4]>(v + 5) != [0x48, 0x8b, 0x4b, 0x10] || crate::exe::rd::<u8>(d) != 0xe8 {
-            log("lua gc: not installed (Lua state lock calls not found around lua_gc)");
-            return;
-        }
         VERROU.store(motifs::cible_rel32(v), Ordering::Relaxed);
         DEVERROU.store(motifs::cible_rel32(d), Ordering::Relaxed);
         SHUTDOWN.store(motifs::cible_rel32(arret_at + 22), Ordering::Relaxed);
-        INTERNE.store(*interne, Ordering::Relaxed);
+        INTERNE.store(interne, Ordering::Relaxed);
         let appel = site + SITE_GC_APPEL;
         match motifs::rediriger_appel(appel, gc as *const () as usize) {
             Ok(ancienne) => LUA_GC.store(ancienne, Ordering::Relaxed),
@@ -204,5 +222,15 @@ mod tests {
     fn reglage() {
         assert!(enabled(""));
         assert!(!enabled("gc_en_lot=off"));
+    }
+
+    /// Les sites dans chaque exe connu qui est là (1.0.12.74, 1.0.12.58, 1.0.12.54 d'Epic ; DX12
+    /// et DX11).
+    #[test]
+    fn sites_dans_les_exes() {
+        crate::motifs::pour_chaque_exe(|chemin, _, image| {
+            let s = unsafe { reperer(image) }.unwrap_or_else(|e| panic!("{chemin}: {e}"));
+            assert_eq!(unsafe { crate::exe::rd::<u8>(s.site + SITE_GC_APPEL) }, 0xe8, "{chemin}");
+        });
     }
 }

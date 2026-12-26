@@ -295,11 +295,11 @@ mod tests {
 
     #[test]
     fn motifs_uniques_dans_les_exes() {
-        for nom in ["CivilizationVI_DX12.exe", "CivilizationVI.exe"] {
-            let Ok(exe) = std::fs::read(format!(
-                r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam\{nom}"
-            )) else {
-                return;
+        // Le jeu installé, et les exe 1.0.12.54 (Epic) gardés dans `binaires_jeu`.
+        let dossiers = [r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier\'s Civilization VI\Base\Binaries\Win64Steam", concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54")];
+        for (dossier, nom) in dossiers.iter().flat_map(|d| ["CivilizationVI_DX12.exe", "CivilizationVI.exe"].map(|n| (d, n))) {
+            let Ok(exe) = std::fs::read(format!(r"{dossier}\{nom}")) else {
+                continue;
             };
             for m in [CESSIONS, ATTENTE, SORTIE] {
                 assert_eq!(motifs::trouver(&exe, &motifs::motif(m)).len(), 1, "{nom} : {m}");

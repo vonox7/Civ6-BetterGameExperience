@@ -345,4 +345,11 @@ mod tests {
         assert!(porte_attendue(&octets), "la porte réécrite par congres_mac.rs");
         assert!(!porte_attendue(&vec![0; PORTE.taille]));
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier("GameCore_XP2.dll", &[("porte de réactivation", ARM_PORTE.adresse, X86_PORTE.adresse)]);
+    }
 }

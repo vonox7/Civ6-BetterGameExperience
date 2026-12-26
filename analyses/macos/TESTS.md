@@ -89,9 +89,10 @@ Avec `macos_pol=off` dans `rollover_proxy.cfg` (à côté de `RolloverProxy.log`
 
 Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
-simulation : le compteur des messages exécutés
-(`executions`, cache de l'hôte au contrôle de synchro), la reliaison des paires relayées (`relink`,
-réseau à trois joueurs ou plus). `conversions` (ajouté sous Windows après le 2026-12-09) est porté
+simulation : aucun depuis le 2026-12-20 (`relink`, la reliaison des paires relayées, est porté :
+section 7). Le
+compteur des messages exécutés (`executions`) et le cache de l'hôte au contrôle de synchro
+(`cache_synchro`) sont portés depuis le 2026-12-17. `conversions` (ajouté sous Windows après le 2026-12-09) est porté
 depuis le 2026-12-17 (conversions_mac.rs), hors du compte des 15 : non posé, il ne coupe pas les
 correctifs POL, l'humain sur Mac garde alors le calcul et l'hôte répare comme avant.
 
@@ -108,6 +109,28 @@ simultané à deux. Points les plus fragiles : la réécriture en ligne de la r�
 détours Steam si le client Steam signait ses pointeurs (arm64e). Depuis le 2026-12-17, un hôte Mac
 explique le rechargement dans le chat (`sync_notes`) : à vérifier avec une désynchro provoquée d'un
 client, la ligne `sync notes: installed` au journal et la note dans le chat.
+
+Portés aussi le 2026-12-17, côté hôte Mac, à vérifier de la même façon (une désynchro provoquée d'un
+client, Mac hôte) :
+
+- `reparation_synchro` : `sync repair: installed (macOS, …)` au chargement, puis pour une archive
+  qui ne converge pas `sync repair: <type>#<clé> out of sync … -> FullDelta` et, au contrôle
+  suivant, plus de ligne pour elle ;
+- `resynchro_volume` : un client qui reçoit plus de 500 Ko ou 30 archives à un contrôle fait
+  recharger tout le monde (`resync volume: … the host reloads everyone` et le message du chat) ;
+  `resynchro_volume_ko=1` pour le provoquer ;
+- `cache_synchro` : `sync hash cache: installed, mode On` (chargeur) et `executions : messages
+  exécutés par GameCore comptés` (proxy de GameCore), puis à chaque contrôle `sync hash cache: N
+  reused, M computed; closed by …`. Avec `cache_synchro=verify`, aucune ligne `verify: archive …
+  kept …, computed …` ne doit apparaître.
+
+Côté client Mac (porté le 2026-12-17) : `relecture : posé` au chargement du GameCore, puis, quand
+l'hôte répare une unité, une IA de recherche ou de culture, `re-read: … released before reading
+them again`, `… emptied before reading it again` ou `… kept the values they read`, et pas de
+nouvelle désynchro de la même archive au contrôle suivant.
+
+`relink` est porté depuis le 2026-12-20 (macos_relink.rs) : protocole à trois machines ou plus en
+section 7.
 
 `maths_communes` (le PC calcule `exp`/`pow` sans FMA3) n'est plus un correctif POL : il s'applique
 dans toutes les parties. Le Mac calcule avec sa propre bibliothèque, comme dans le jeu d'origine,
@@ -129,3 +152,66 @@ du Mac relevés… »), jouer une partie avec un hôte PC jusqu'à quelques « V
 Chaque écart donne une ligne « diag settle » au journal et deux fichiers dans
 `diag_settle/` (`<horodatage>_<archive>_mac.bin` et `_hote.bin`, format réseau du jeu) : les
 comparer dira si seul l'ordre des sites diffère, ou les sites et leurs scores.
+
+## 7. Paires relayées par l'hôte (`relink`) — trois Mac ou plus, puis avec un PC
+
+Porté le 2026-12-20 (macos_relink.rs, règles communes relink_regle.rs). Rien n'en a été essayé en
+partie : seuls les tests qui lisent les deux tranches de `Civ6_Exe_Child` le couvrent. Il faut au
+moins trois machines (un hôte, deux clients), toutes de la même version de BGE, et un **build de
+diagnostic** (`diag`, le défaut des builds locaux) pour les réglages de test.
+
+**Pose (chaque architecture, S).** Au démarrage, le journal du chargeur doit avoir
+`relink: re-link of relayed pairs installed (macOS aarch64)` (ou `x86_64`), puis
+`relink: a lost direct link goes through the host (with the fixes on, …)`. Une ligne
+`relink: unknown exe (…)` dit quelle fonction ne correspond pas : rien n'est posé. `relink=off`
+donne `relink: turned off (relink=off)`.
+
+**A. Re-lien d'une paire relayée à l'arrivée (3 machines, `relink_test`).**
+1. Machines H (hôte), A et B. Sur B, celui qui rejoint en dernier, mettre
+   `relink_test=<identifiant de A>` dans `rollover_proxy.cfg` (identifiant de joueur du salon,
+   0 pour le premier emplacement…). Au démarrage de B : `relink: test: the link to player … will fail
+   on arrival`.
+2. H crée la partie, A rejoint, puis B. B doit journaliser `relink: test: link to player <A> marked
+   failed, the host will relay the pair`, puis, environ 20 s plus tard, chez A et B :
+   `relink: NetRelay <B>-<A> (direct link failed, relayed through the host)`. La partie se lance
+   normalement : A et B se voient par l'hôte.
+3. Cocher « No First/Last moves (BGE) » au salon (le re-lien a lieu pendant le départ de tour
+   simultané). Au premier départ de tour : dans le chat, en jaune, le message de paire relayée
+   détectée ; chez le plus petit identifiant de la paire `relink: direct link attempt <a>-<b>
+   (steamID …)`, chez l'autre `relink: player <a> linked directly (connection …), pair …
+   removed from the relay`, puis chez l'initiateur `relink: attempt <a>-<b>: direct link` et, en
+   vert, le message de réussite. Chez H : `relink: pair <a>-<b> removed (announced as linked)`.
+4. À vérifier ensuite : aucun départ publié (ni pause, ni « a quitté la partie »), aucune
+   désynchro, les tours suivants passent ; `relink: NetRegister repeated on the re-linked
+   connection, dropped` (et `NetAppRegister`, `NetSnapshotProcessed`) au plus une fois chacun ;
+   `Civ6Proxy_RelayedPairs` vide (plus de message de paire relayée aux départs suivants).
+5. Faire partir H (hôte qui quitte, migration d'hôte) : A et B ne doivent **pas** être déconnectés
+   l'un de l'autre (avant le portage, Civ6 déconnectait chaque joueur de la table des relais).
+
+**B. Échec d'une tentative.** Recommencer A avec B derrière un réseau qui bloque la connexion
+directe (ou couper A pendant la tentative) : `relink: attempt …: failed, the pair stays relayed`,
+message rouge, au plus trois tentatives par paire et par partie, et la partie continue par l'hôte
+(`relink: NetRelay … already known, ignored` quand l'hôte renvoie la paire).
+
+**C. Liaison directe perdue en partie (POL actifs, `relink_drop`).**
+1. Sur A, `relink_drop=<identifiant de B>`. Au démarrage : `relink: test: the direct link to player
+   … will be closed at our next turn`.
+2. Au tour de A : `relink: test: closing the direct link to player <B> (connection …)`, puis
+   `relink: direct link to player <B> lost (connection …): kept through the host, pair <A>-<B>
+   relayed` chez A et `relink: player <A> lost its direct link to us: kept through the host…`
+   chez B (le `NetRelay` envoyé par A à travers l'hôte). Le transport signale ensuite l'ancienne
+   liaison : `relink: old link to player … closed, already through the host`.
+3. Ni A ni B ne quitte la partie, l'hôte n'exclut personne ; au départ de tour simultané suivant, la
+   paire est re-liée comme en A (étape 3, message vert).
+4. Sans les correctifs POL (un joueur sans BGE au salon) : `relink: link to player … closed, Civ6
+   drops it (fixes off)` et le comportement d'origine.
+
+**D. Machines mêlées.** Refaire A et C avec un PC Windows parmi les trois (PC hôte, puis PC dans la
+paire) : les messages réseau sont ceux de Windows, seul le relevé des adresses diffère. Refaire le
+tout en x86_64 (Rosetta, et si possible un Mac Intel) : le détour en ligne de `ConnectionClosed`
+n'a jamais été exécuté sous Rosetta.
+
+Points les plus fragiles : l'insertion dans la table connexion → joueur et l'ajout d'un partenaire
+appelés directement (fonctions internes du jeu, conventions d'appel lues sur leurs appelants), le
+retrait d'une entrée de table refait à la main (inliné dans l'exe), et l'identifiant de connexion
+sur 64 bits (32 sous Windows).

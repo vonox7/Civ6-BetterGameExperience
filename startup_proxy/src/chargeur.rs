@@ -140,6 +140,23 @@ mod tests {
         s.encode_utf16().collect()
     }
 
+    /// Les imports détournés par le proxy de démarrage dans chaque exe connu qui est là (1.0.12.74,
+    /// 1.0.12.58, 1.0.12.54 d'Epic ; DX12 et DX11) : chargement de GameCore (ce module), lecture des
+    /// scripts Lua (`options`). Celui de Steam (`debit_steam`) manque à l'exe Epic, transport EOS
+    /// seul.
+    #[test]
+    fn imports_dans_les_exes() {
+        crate::motifs::pour_chaque_exe(|chemin, _, image| unsafe {
+            for func in ["LoadLibraryW", "LoadLibraryA"] {
+                assert!(iat_slot(image, "kernel32.dll", func).is_some(), "{chemin}: {func}");
+            }
+            assert!(iat_slot(image, "HavokScript_FinalRelease.dll", "luaL_loadbuffer").is_some(), "{chemin}");
+            let steam = iat_slot(image, "steam_api64.dll", "SteamInternal_FindOrCreateUserInterface").is_some();
+            let epic = crate::exe::module_version(image) == Some([1, 0, 12, 54]);
+            assert_eq!(steam, !epic, "{chemin}: import de Steam");
+        });
+    }
+
     #[test]
     fn reconnait_l_original() {
         assert_eq!(gamecore(&w(r"C:\Jeu\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll")), Some(37));

@@ -199,6 +199,57 @@ avec `outils/gcore.py`. Les signatures du chargeur (`luaL_loadbuffer`, `load_fil
 3 et de l'étape 4 ci-dessus datent d'avant ces relevés : tout est porté dans les deux
 architectures.
 
+**Relecture des adresses x86_64 (2026-12-20).** Le commit f6339d8 a montré un trou dans ces
+tests : `ports_mac.rs` appelait en x86_64 le test du centre-ville à son adresse arm64 (`0xa8c674`,
+milieu d'une autre fonction en x86_64 : SIGBUS sous Rosetta). Les tests lisent les sites patchés,
+pas les fonctions que le Rust appelle lui-même par adresse. Relecture de tous les fichiers macOS
+(`proxy/src/*_mac.rs`, `startup_proxy/src/macos*.rs`), outils jetables en Python sur les deux
+tranches des binaires universels :
+- **Adresses** : 614 adresses distinctes hors tests (les deux architectures), chacune classée
+  dans chaque tranche (début de fonction selon `LC_FUNCTION_STARTS`, milieu de fonction, section de
+  données). Chaque constante d'une table ou d'une branche x86_64 qui désigne une fonction est un
+  début de fonction x86_64 ; les autres sont des sites (milieux de fonction voulus), des talons
+  (`__stubs`) ou des données. Aucune valeur arm64 ne passe plus en x86_64 : toutes les valeurs
+  communes aux deux architectures passent par `cfg!`/`#[cfg]` ou une table par architecture.
+- **Mêmes fonctions** : pour chaque paire (arm64, x86_64), le nombre d'appels directs (`bl`/`b`,
+  `call`/`jmp rel32`) est le même, à l'inlining près (`PlayerManager` 1 018/1 018, joueur
+  1 349/1 346, forces de combat 244/192/179 des deux côtés…). Seules exceptions, des fonctions
+  vérifiées par empreinte et relevées à part : l'anneau et l'ajout d'écouteur de
+  `partie_chargee_mac.rs` (11/5 et 10/4 : nœud de 0x38 contre 0x50 octets) et le réglage de session
+  de `macos_debit.rs` (3/1).
+- **Données** : les globales x86_64 (partie `0x13dc0b0`, paramètres `0x13dc0b8`, configuration
+  `0x13dc0a8`, moteur `0x13dc0c0`, configurations des joueurs `0x13dc0d8`, segments du congrès…)
+  sont dans la même section que leur pendant arm64, avec un nombre de références comparable
+  (`adrp`+`add`/`ldr` contre `rip+disp`) : 1 916/2 052, 569/606, 127/130, 365/430, 180/186 ; les
+  segments du congrès (15/26 et 15/23) sont en plus vérifiés par les tests du module. Les cinq
+  globales de la partie gardent les mêmes écarts entre elles dans les deux tranches.
+- **Décalages partagés** : 266 constantes entières communes aux deux architectures (champs, tailles, limites), cherchées
+  (encodage `disp8`/`disp32` en x86_64, immédiat `ldr`/`str`/`add`/`ldp` en arm64) dans les fonctions
+  que cite chaque module. Restaient sans trace x86_64 les champs du publieur d'événements de
+  `depart_mac.rs` (réimplémenté en Rust) : relus dans `0x101286e00` x86_64 (garde `+0x48c0`, jeu
+  `+4`, file `+0x20 + jeu × 0x90`, bascule `+0x30`, max `+0x34`, décalage lu `+0x3c`, observateur
+  `+0x40`, enregistrement `+8`/`+0x10`, foncteur `vtable+0x20`/`+0x30`, données `+0x50`, types
+  `+0xb0 + jeu × 0x4800`, 0x30 par type, distribution `+0x20`) : tous identiques. Les voix d'une
+  résolution (`+0x104`, congrès) sont lues par le dépouillement x86_64 (`0xc441b0`). Le drapeau de
+  l'attente de `rendements_mac.rs`, qui diffère (`0x2234` / `0x2e74`), est bien celui de chaque
+  tranche (`0x6f21ec` / `0x6fc870`).
+
+Aucune autre erreur trouvée. Pour que celle de f6339d8 ne repasse plus, `proxy/src/cibles_mac.rs`
+(tests seulement, commun aux deux crates) vérifie dans le jeu installé, quelle que soit
+l'architecture des tests, chaque paire (arm64, x86_64) de fonctions appelées par adresse : deux
+débuts de fonction, au même nombre d'appelants à 10 % près (au moins 3). Chaque module qui appelle
+le jeu par adresse a son test `cibles_des_appels_directs` (74 paires, 22 modules) ; ceux qui
+choisissent l'adresse par `cfg!` vérifient aussi que la valeur retenue est celle de l'architecture
+en cours. Essayé contre les binaires du zip : l'adresse fautive de f6339d8 est refusée (pas un début
+de fonction x86_64), une paire croisée aussi (force de mêlée contre force à distance : 244 contre
+192 appelants).
+
+Reste douteux : `A_ID` (`+0x60` de l'archive, `diag_settle_mac.rs`) n'a pas de trace x86_64 dans
+les fonctions relevées, mais ne sert qu'au journal du diagnostic ; les petits décalages (< 0x80)
+trouvés en `disp8` peuvent l'être par hasard, la recherche ne prouve que les grands. Ce que le
+Rust ne fait qu'en jouant (relais, registres d'argument des relais x86_64) reste à vérifier en
+partie complète sous Rosetta.
+
 **Fonctionnalités Windows et leur pendant macOS.** « Binaire » : où est le détour sous Windows (GC :
 GameCore, exe : l'exe du jeu).
 
@@ -210,6 +261,7 @@ GameCore, exe : l'exe du jeu).
 | `mods_ui` (reprises des mods du Workshop) | Lua/XML | non | portés (macos_mods) | — |
 | `avancement`, `debordement`, badge des quartiers | GC | non | portés (avancement_mac.rs) | — |
 | salon, options, rapport, logos, version au menu | exe | — | portés (macos_salon, macos_options, macos_rapport, macos_logos) | — |
+| options de partie (`option_partie.lua` : « No First/Last moves », fuite des critères de SetupParameters), presets de MPH (`equipes_presets`) | Lua | non | **portés le 2026-12-20** (macos_salon `option_lua`, macos_presets ; textes communs presets_texte.rs) | essai en partie : hôte Mac avec un preset d'équipe |
 | `absent_turn`, `rejoin`, `reload_all`, `snapshots`, `debit_steam` | exe | — | portés (macos_absent, macos_reload, macos_debit) | — |
 | `tours` (`tours_production`) | GC | non | **porté le 2026-12-17** (tours_mac.rs) | essai en partie |
 | `rendements_empire` (`ui_rendements`) | GC, Lua | non | **porté le 2026-12-17** (rendements_empire_mac.rs, `ui_rendements.lua` par macos_ui) | essai en partie |
@@ -218,11 +270,14 @@ GameCore, exe : l'exe du jeu).
 | `wmd` (frappe accélérée) | GC, exe | non | **porté le 2026-12-17** (wmd_mac.rs, posé depuis le proxy de GameCore, l'exe compris) | essai en partie ; disposition des membres d'une visualisation supposée celle de Windows |
 | `messages` (bornes du désérialiseur, gel du 2026-11-09) | exe | non | **porté le 2026-12-17** (macos_messages.rs) | essai en partie (`garde_messages=test`) |
 | `flush` (file entrante après un chargement) | exe | non | **porté le 2026-12-17** (macos_flush.rs) | essai en partie |
-| `relecture`, `relecture_sur_place`, `reparation_synchro` | GC, exe | non | absents, **reste à porter** (`reparation_synchro` s'accrochera aux sites de macos_sync_notes.rs) | réparation de synchro : un client Mac répare comme le jeu d'origine |
-| `sync_notes` (notes de l'hôte au contrôle de synchro) | exe | non | **porté le 2026-12-17** (macos_sync_notes.rs ; texte commun sync_notes_texte.rs ; `Civ6Proxy_SyncNotes` les rend) | essai en partie ; `sync_notes=debug` journalise le volume (pas de `resynchro_volume`) |
-| `cache_synchro`, `resynchro_volume` | exe | non | absents, **reste à porter** (hôte seulement) | un hôte Mac fait comme le jeu d'origine |
-| `executions` (compteur pour `cache_synchro`) | GC | non | absent, **reste à porter** | suit `cache_synchro` |
-| `relink` (paires relayées par l'hôte) | exe | non | absent, **reste à porter** : ancres de l'exe à trouver dans les deux tranches d'abord, sinon « non portable, raison X » | réseau à trois joueurs ou plus |
+| `reparation_synchro` (hôte : delta complet pour une archive qui ne converge pas) | exe | non | **porté le 2026-12-17** (macos_reparation_synchro.rs ; règles communes reparation_synchro_regle.rs) : pas de détour à lui, il passe par ceux de macos_sync_notes.rs (entrée du gestionnaire, ajout par delta) ; ensemble des variables modifiées de l'archive en `+0x38` (`std::set` de libc++, taille en `+0x48`) | essai en partie ; pas de banc de synchro (`banc_synchro`, diagnostic Windows) |
+| `relecture` (client : relecture fidèle d'une variable en service) | GC | non | **porté le 2026-12-17** (relecture_mac.rs) : les trois lectures (opérations d'unité `0xbd4520` / `0xbe96a0`, boosts `0x595ec` / `0x5d9b0`, analyseurs de résolutions `0x40bb64` / `0x403760`) trouvées par le nom de leur variable puis sa table ; la remise à zéro d'un analyseur (`0x3ea5f8` / `0x3df4c7`) sautée par un relais pendant la relecture d'un vecteur en service | essai en partie (journal `re-read: …`) ; `relecture_fidele=off` pour couper |
+| `relecture_sur_place` (client : ne relire que les variables qui diffèrent, données de création) | exe | non | **non porté** : ne sert que quand l'hôte renvoie une archive en données de création, ce qu'un hôte BGE ne fait qu'en mode `reparation_synchro=create` (diagnostic, Windows) ; la release envoie des deltas complets | aucun en release |
+| `sync_notes` (notes de l'hôte au contrôle de synchro) | exe | non | **porté le 2026-12-17** (macos_sync_notes.rs ; texte commun sync_notes_texte.rs ; `Civ6Proxy_SyncNotes` les rend) | essai en partie ; `sync_notes=debug` journalise le volume |
+| `resynchro_volume` (hôte : trop de réparations, rechargement de tous) | exe | non | **porté le 2026-12-17** (macos_resynchro_volume.rs ; règles communes resynchro_volume_regle.rs ; volume mesuré par les notes de synchro, rechargement par macos_reload.rs ; `Civ6Proxy_ResyncVolume`) | essai en partie |
+| `cache_synchro` (hôte : hachages d'archives gardés pendant la barrière) | exe | non | **porté le 2026-12-17** (macos_cache_synchro.rs ; règles communes cache_synchro_regle.rs ; appel du hachage `0x100bdbd84` / `0x100c885ee`, table du gestionnaire `0x101b11cd8` / `0x101c4cac8`) | essai en partie ; `cache_synchro=verify` pour comparer en partie |
+| `executions` (compteur pour `cache_synchro`) | GC | non | **porté le 2026-12-17** (executions_mac.rs ; réception `0x848528` / `0x826930`, ses deux appelants comme sous Windows) | sans lui le cache ne sert pas (journal `executions : …` du proxy) |
+| `relink` (paires relayées par l'hôte) | exe | non | **porté le 2026-12-20** (macos_relink.rs ; règles communes relink_regle.rs, partagées avec relink.rs). Re-lien au départ de tour simultané et liaison perdue gardée par l'hôte, comme sous Windows ; natives `Civ6Proxy_MacRelayedPairs`… rendues à `partie.lua` par une cale. Relevé ci-dessous (« relink ») | essai à trois machines ou plus : TESTS.md, section 7 ; jamais joué |
 | pings à « 0 ms » (`resend_pings`) | exe | non | **porté le 2026-12-17** (macos_pings.rs) | essai en partie |
 | `pings` (signaux d'équipe) | Lua | non | **porté le 2026-12-17** (macos_signaux.rs ; texte commun proxy/src/pings_texte.rs) | sans mod de médias : glyphes de police et WAV du proxy joués par `NSSound` (`BGD_PingsSansMedias`), fond de la roue et ondes sans image ; fil du son à vérifier (`pings : son joué …`) |
 | `medias` (mod `BGEPings`) | — | non | absent | textures DDS et banque Wwise de Windows ; l'hôte n'ajoute pas le mod à une partie où joue un Mac |
@@ -232,6 +287,50 @@ GameCore, exe : l'exe du jeu).
 | `journal_chokepoints` | GC | non | absent | diagnostic seulement |
 | `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
+
+### relink : relevé (2026-12-20)
+
+Fait sur `Civ6_Exe_Child` (Aspyr 1.4.6), les deux tranches lues séparément (aucune adresse d'une
+tranche reprise dans l'autre : le test `deux_tranches_distinctes` le vérifie). Point de départ :
+les noms RTTI des messages (`20NetIntroductionSteam`, `8NetRelay`, `16NetPeerInfoSteam`,
+`11NetRegister`, `14NetAppRegister`, `20NetSnapshotProcessed`) et des sessions
+(`16FNetSessionSteam`, `11FNetSession`), puis leurs vtables (typeinfo en - 8) et les traitements
+(+ 0x28), lus à côté des décompilations Windows de `CreateNetPlayer`, du traitement de
+l'introduction et des tables de relais.
+
+| | arm64 | x86_64 | preuve |
+|---|---|---|---|
+| vtables Introduction / Relay / PeerInfo | `0x101b15820` / `0x101b151e0` / `0x101b157e0` | `0x101c50570` / `0x101c4ff30` / `0x101c50530` | typeinfo ; vtable de `NetRelay` écrite par le gestionnaire de `NetPeerFailure` (`0x100c246fc` / `0x100cd6bcc`) |
+| traitements | `0x100c2e9d4`, `0x100c24c28`, `0x100c2e660` | `0x100ce2b00`, `0x100cd7110`, `0x100ce2780` | case + 0x28 |
+| vtables Register / AppRegister / SnapshotProcessed | `0x101b14c20` / `0x101b14c60` / `0x101b14d20` | `0x101c4f970` / `0x101c4f9b0` / `0x101c4fa70` | typeinfo |
+| gestionnaire réseau (pointeur global) | `0x10d40b4e0` | `0x10e2296a0` | `adrp/add/ldr` en `0x100c2ea28`, `lea rax,[rip+d] ; add rdi,[rax]` en `0x100ce2b50`, puis + 0x88 vers la recherche de connexion |
+| session `FNetSessionSteam` / `FNetSession` | `0x101b13c20` / `0x101b13190` | `0x101c4e910` / `0x101c4de18` | mêmes fonctions dans les deux : envoi routé + 0xa8, `disconnect` + 0xf8, relais vers `ConnectionClosed` + 0x110, file/joueurs/relais + 0x270/+ 0x278/+ 0x290 (`ldr x0,[x0,#0x48/0x40/0x60]`), « on part » + 0x2c0 (`+ 0x81`) |
+| `ConnectionClosed` | `0x100c0b8b4` (0xd38) | `0x100cbacb0` (0xf70) | relais + 0x110 `mov w2,#1 ; b` / `mov edx,1 ; jmp` ; prologue recopié 16 / 20 octets |
+| `disconnect` | `0x100c0a9b8` | `0x100cb9c00` | joueur relayé : saut par + 0x110 ; sinon transport + 0x28, fermeture vtable + 0x18 (connexion 64 bits) |
+| tête / retrait de file | `0x100c1f4c4` / `0x100c1f4e0` | `0x100cd1170` / `0x100cd1190` | appelés par le traitement de l'introduction après la session + 0x270 |
+| connexion d'un identifiant, steamID | `0x100bf051c`, `0x100befeb4` | `0x100c9ce70`, `0x100c9c710` | idem (`std::map` de libc++ en + 0x88) |
+| joueur réseau d'un identifiant | `0x100c00444` | `0x100caeaa0` | appelé par `disconnect` et l'envoi routé ; table des joueurs en + 0x18 du gestionnaire |
+| insertion connexion → joueur | `0x100c01524` | `0x100ce11d0` | `CreateNetPlayer` (`0x100bffd30` / `0x100cae280`) : `add x0,x19,#0x40` / `lea rsi,[r12+0x40]`, puis joueur au nœud + 8 ; retour indirect (x8 / rdi) |
+| ajout d'un partenaire relayé | `0x100c01c2c` | `0x100cafe00` | appelé deux fois (a, b puis b, a) par l'ajout de paire `0x100c01b6c` / `0x100cafd60` du traitement de `NetRelay` ; ne fait rien si la paire y est |
+| constructeur de message, réserve, `operator delete` | `0x100bfc9cc`, `0x100cccc8c`, `0x1017edfb0` | `0x100caae60`, `0x100d927d0`, `0x101922460` | gestionnaire de `NetPeerFailure`, retrait inliné de la table connexion → joueur au départ d'un joueur (`0x100c005b0` / `0x100caec0a`), vidage de la table des relais (`0x100c01a9c` / `0x100cafc70`) |
+
+Champs, les mêmes dans les deux tranches : message connexion + 0x10 (**64 bits**), expéditeur
+d'origine + 0x28, joueur + 0x3c, steamID + 0x40 (`NetRelay` : existant + 0x40), `NetRelay` de type
+0x4b5 et 0x48 octets ; joueur réseau connexion + 0x10 (64 bits), identifiant + 0x18 ; connexion en
+attente joueur + 0x40, « vers l'hôte » + 0x50, état + 0x54 (abandon 10, échec 0xb, comme sous
+Windows), steamID + 0x6c ; gestionnaire des joueurs hôte + 4, nous + 8, table connexion → joueur
++ 0x40 (seau : 32 bits bas de la clé modulo le nombre ; réserve + 0x64, compte + 0x54, nœud de 0x18).
+
+Différences avec Windows qui comptent : les entrées de session sont décalées de 8 (deux
+destructeurs), sauf l'envoi routé qui reste en + 0xa8 (Windows a une surcharge de moins avant lui) ;
+les retraits des tables sont inlinés (refaits dans le module, comme le jeu les fait : nœud rendu à
+la réserve de la table, vecteur d'un nœud de relais rendu par `operator delete`, compte baissé) ;
+l'insertion d'un partenaire relayé est une fonction à part entière (Windows : insertion puis ajout au
+vecteur). Pas de session EOS sous macOS : seuls `FNetSessionSteam` et sa base portent `disconnect`.
+
+Incertain, à voir en jeu : les fonctions internes appelées directement (conventions d'appel lues
+sur leurs appelants, pas sur une déclaration), et le chemin par lequel le transport du Mac
+atteint `ConnectionClosed` (le détour en ligne le couvre, quel que soit l'appelant).
 
 ## Plantages
 
@@ -245,6 +344,9 @@ puis rend la main au gestionnaire d'avant :
    adresse d'un module ;
 3. `plantage : n objet(s) C++ en haut de la pile` : les objets pointés depuis les 8 premiers Ko de la
    pile, au plus 32.
+
+La pile (point 1) est suivie des mots du haut de la pile qui tombent dans un module (`pile+…`) : quand
+le saut est allé hors du code, le premier est l'adresse de retour de l'appelant.
 
 Le type d'un objet vient du RTTI, que le jeu Mac garde : table virtuelle[-1] → `type_info` → nom
 (Apple met le bit 63 du pointeur de nom en arm64), démanglé par `__cxa_demangle`. Une table dont des

@@ -165,6 +165,7 @@ mod tests {
         dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.58").to_string());
     dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.58_gamecore_2024-06-26").to_string());
     dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.74").to_string());
+    dirs.push(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/1.0.12.54").to_string());
         let mut seen = 0;
         for dir in dirs {
             let path = std::path::Path::new(&dir).join(crate::noms::GAMECORE);
@@ -174,12 +175,13 @@ mod tests {
             let s = locate(&img).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
             eprintln!("{}: {s:x?}", path.display());
             // Adresses relevées (relatives) : 2020, 1.0.12.58 (même code que le GameCore du
-            // 2024-06-26), 1.0.12.74.
+            // 2024-06-26), 1.0.12.74, 1.0.12.54 (Epic).
             let nt = u32::from_le_bytes(file[0x3c..0x40].try_into().unwrap()) as usize;
             let known = match u32::from_le_bytes(file[nt + 8..nt + 12].try_into().unwrap()) {
                 0x5ee1_0d21 => Some(Sites { receive: 0x33080, call: 0x32883, jump: 0x57_0415 }),
                 0x654e_cd4e | 0x667c_6f5b => Some(Sites { receive: 0x37b50, call: 0x37353, jump: 0x59_0825 }),
                 0x6af3_bcb5 => Some(Sites { receive: 0x37b50, call: 0x37353, jump: 0x59_0865 }),
+                0x64ef_b90c => Some(Sites { receive: 0x36e40, call: 0x36643, jump: 0x59_08a5 }),
                 _ => None,
             };
             if let Some(k) = known {

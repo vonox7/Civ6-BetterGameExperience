@@ -293,6 +293,7 @@ unsafe extern "C" fn hook_loadbuffer(l: *mut c_void, buf: *const u8, size: usize
         }
         crate::salon::SCRIPT => (crate::salon::prepare(l, src), "salon : annonce de version ajoutée"),
         crate::recherche_dirigeants::SCRIPT_SOLO => (crate::recherche_dirigeants::patch_lua_solo(src), "configuration solo : recherche de dirigeants ajoutée"),
+        crate::liste_parties::SCRIPT => (crate::liste_parties::patch_lua(src), "liste des parties : un seul affichage par image"),
         crate::salon::SCRIPT_PARTIE => {
             let text = crate::salon::prepare_partie(l, src);
             (crate::rapport::prepare_suivi(l, text), "partie : relais du verdict et suivi des rapports de bug ajoutés")
@@ -302,6 +303,14 @@ unsafe extern "C" fn hook_loadbuffer(l: *mut c_void, buf: *const u8, size: usize
         }
         crate::maj::SCRIPT => (crate::maj::prepare(l, src), "maj : notification de mise à jour ajoutée"),
         crate::salon::SCRIPT_OPTION => (crate::salon::prepare_option(l, src), "option : « No First/Last moves (BGE) » ajoutée"),
+        crate::presets_mph::SCRIPT_HOTE => match crate::presets_mph::prepare_hostgame(l, src) {
+            Some(text) => (text, "presets : CITY_STATE_COUNT=12 de PPL Team retiré, équipes des presets d'équipe ajoutées"),
+            None => return real(l, buf, size, name),
+        },
+        crate::presets_mph::SCRIPT_LOGIQUE => (
+            crate::presets_mph::prepare_gamesetuplogic(l, src),
+            "presets : nombre de cités-États gardé quand la taille de carte ne change pas",
+        ),
         crate::rapport::SCRIPT => (crate::rapport::prepare(l, src), "rapport : bouton « Signaler un bug » du menu Échap ajouté"),
         crate::remap::SCRIPT => match crate::remap::prepare(l, src) {
             Some(text) => (text, "remap : the host loads its own game before the clients (Multiplayer Helper's remap)"),
@@ -553,14 +562,19 @@ mod tests {
         lib += include_str!("zones.rs");
         lib += include_str!("debit_steam.rs");
         lib += include_str!("messages.rs");
+        lib += include_str!("messages_regle.rs");
         lib += include_str!("assets.rs");
         lib += include_str!("ramasse_miettes.rs");
         lib += include_str!("bdd.rs");
         lib += include_str!("config_gardee.rs");
+        lib += include_str!("mods_lecture.rs");
+        lib += include_str!("textes_directs.rs");
+        lib += include_str!("sqlite_sans_stats.rs");
         lib += include_str!("vsync.rs");
         lib += include_str!("fin_chargement.rs");
         lib += include_str!("pool.rs");
         lib += include_str!("remap_leger.rs");
+        lib += include_str!("presets_texte.rs");
         lib += include_str!("maths_communes.rs");
         lib += include_str!("resynchro_volume.rs");
         // Correctifs de stabilité (POL) : pas de réglage joueur. Leurs clés ne sont lues que par les

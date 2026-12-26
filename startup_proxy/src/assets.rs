@@ -207,6 +207,25 @@ pub fn enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("cache_assets=")).last().map(str::trim) != Some("off")
 }
 
+/// L'enveloppe de `PathFileExistsW` et ses sites d'appel (1 à 3) dans l'exe projeté en `exe`.
+unsafe fn reperer(exe: usize) -> Result<(usize, Vec<usize>), String> {
+    let mut sites = Vec::new();
+    for at in motifs::chercher(exe, &motifs::motif(SITE_PROPRIETE)) {
+        sites.push(at + 13);
+    }
+    for at in motifs::chercher(exe, &motifs::motif(SITE_CHARGEMENT)) {
+        sites.push(at + 19);
+    }
+    if sites.is_empty() || sites.len() > 3 {
+        return Err(format!("{} call sites found instead of 1 to 3", sites.len()));
+    }
+    let cible = motifs::cible_rel32(sites[0]);
+    if sites.iter().any(|&s| motifs::cible_rel32(s) != cible) || !motifs::correspond(cible, &motifs::motif(ENVELOPPE)) {
+        return Err("the call sites do not call the PathFileExistsW wrapper".into());
+    }
+    Ok((cible, sites))
+}
+
 pub fn install(exe: usize) {
     let cfg = crate::options::read_config().map(|(t, _)| t).unwrap_or_default();
     if crate::salon::actif_off(&cfg) {
@@ -218,22 +237,13 @@ pub fn install(exe: usize) {
         return;
     }
     unsafe {
-        let mut sites = Vec::new();
-        for at in motifs::chercher(exe, &motifs::motif(SITE_PROPRIETE)) {
-            sites.push(at + 13);
-        }
-        for at in motifs::chercher(exe, &motifs::motif(SITE_CHARGEMENT)) {
-            sites.push(at + 19);
-        }
-        if sites.is_empty() || sites.len() > 3 {
-            log(&format!("assets: not installed, {} call sites found instead of 1 to 3", sites.len()));
-            return;
-        }
-        let cible = motifs::cible_rel32(sites[0]);
-        if sites.iter().any(|&s| motifs::cible_rel32(s) != cible) || !motifs::correspond(cible, &motifs::motif(ENVELOPPE)) {
-            log("assets: not installed, the call sites do not call the PathFileExistsW wrapper");
-            return;
-        }
+        let (cible, sites) = match reperer(exe) {
+            Ok(r) => r,
+            Err(e) => {
+                log(&format!("assets: not installed, {e}"));
+                return;
+            }
+        };
         ORIGINE.store(cible, Ordering::Relaxed);
         for &s in &sites {
             if let Err(e) = motifs::rediriger_appel(s, existe as *const () as usize) {
@@ -247,6 +257,16 @@ pub fn install(exe: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Les trois sites et l'enveloppe dans chaque exe connu qui est là (1.0.12.74, 1.0.12.58,
+    /// 1.0.12.54 d'Epic ; DX12 et DX11).
+    #[test]
+    fn sites_dans_les_exes() {
+        crate::motifs::pour_chaque_exe(|chemin, _, image| {
+            let (_, sites) = unsafe { reperer(image) }.unwrap_or_else(|e| panic!("{chemin}: {e}"));
+            assert_eq!(sites.len(), 3, "{chemin}");
+        });
+    }
 
     #[test]
     fn reglage() {

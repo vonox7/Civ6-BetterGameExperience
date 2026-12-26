@@ -6,7 +6,9 @@
 //! - **client** : une demande de copie que l'hôte envoie pour chaque joueur (`NetSnapshotRequest`)
 //!   marque le rechargement de tous ; la vérification de la partie chargée est gardée (l'hôte
 //!   l'attend), un « tour de synchro terminé » laissé par une manche d'avant le chargement ne termine
-//!   pas la barrière de ce chargement, et les ordres de jeu d'un joueur qui recharge sont ignorés ;
+//!   pas la barrière de ce chargement, et les ordres de jeu d'un joueur qui recharge sont ignorés
+//!   (jusqu'à sa fin de chargement, ou au `GameUpdate` par lequel l'hôte lance le tour ; pas du tout
+//!   si sa fin de chargement est arrivée avant la demande : BGE-DA4955) ;
 //!   après un chargement seul, la vérification que l'hôte n'attend pas est sautée (drapeaux du
 //!   `NetSnapshot`, lus par l'accroche de son `Process`, ce que fait `snapshots.rs` sous Windows) ;
 //! - **hôte** : `partie.lua` lance le rechargement de tous (une demande par joueur, l'hôte en
@@ -15,8 +17,9 @@
 //!
 //! `Civ6Proxy_SyncNotes` rend les notes de macos_sync_notes.rs, `""` sans elles (le bloc de `partie.lua` ne
 //! tourne qu'en sa présence). Les notes ne servent qu'au message de chat qui dit pourquoi l'hôte
-//! recharge tout ; la décision vient de la demande de copie du client, inchangée. Pas de
-//! `resynchro_volume` non plus (hôte seul, le bloc teste sa présence).
+//! recharge tout ; la décision vient de la demande de copie du client, inchangée. Le volume
+//! réparé d'un contrôle, mesuré par ces notes, peut aussi lancer le rechargement de tous
+//! (macos_resynchro_volume.rs, par `etat_pour` et `lancer_pour`).
 //!
 //! Relevé dans Civ6_Exe_Child (Civ6 Aspyr 1.4.6), adresses de l'exe (base `0x100000000`). Les
 //! tables virtuelles suivent l'ABI Itanium (deux destructeurs en tête) : `Process` des messages en
@@ -37,6 +40,8 @@
 //! | `NetGameSyncProcessed` vtable, `Process` | `0x101b14da0`, `0x100c2654c` | `0x101c4faf0`, `0x100cd8c30` |
 //! | `NetGameSyncCheck` vtable, `Process` | `0x101b14d60`, `0x100c26300` | `0x101c4fab0`, `0x100cd8920` |
 //! | `NetSnapshot` vtable, `Process` | `0x101b14ce0`, `0x100c25e70` | `0x101c4fa30`, `0x100cd8500` |
+//! | `NetSnapshotProcessed` vtable, `Process` | `0x101b14d20`, `0x100c26088` | `0x101c4fa70`, `0x100cd86d0` |
+//! | ordre de jeu (`NetGameCoreMessage`) vtable, texte | `0x101b1b278`, `0x1011f6dec` | `0x101c561a8`, `0x1012915d0` |
 //! | réception : test « le joueur local attend sa copie » (en ligne) | `0x100c11038` (0x6c octets) | `0x100cc0f85` (0x5e octets) |
 //!
 //! Le test de la réception est en ligne sous macOS (une fonction sous Windows) : sa suite
@@ -88,6 +93,11 @@ struct Exe {
     request_ctor: Fonction,
     ack_process: Fonction,
     check_process: Fonction,
+    /// `NetSnapshotProcessed::Process` : le chargement d'un joueur est fini.
+    loaded_process: Fonction,
+    /// Texte d'un ordre de jeu : jamais accroché, vérifié parce qu'il lit l'ID de l'ordre et sa
+    /// taille là où `order_id` les lit.
+    order_text: Fonction,
     /// Le test en ligne de la réception, remplacé ; la suite normale et celle d'un message ignoré.
     recv: Fonction,
     recv_normal: usize,
@@ -98,6 +108,8 @@ struct Exe {
     request_vtable: usize,
     ack_vtable: usize,
     check_vtable: usize,
+    loaded_vtable: usize,
+    order_vtable: usize,
     /// Octets de « fin de tour » recopiés dans le trampoline (sans instruction relative).
     turn_end_prologue: usize,
 }
@@ -115,6 +127,8 @@ const ARM: Exe = Exe {
     request_ctor: f("NetSnapshotRequest()", 0x1_00c2_584c, 0x44, 0x5ce5_7f11_0bbb_a994),
     ack_process: f("NetGameSyncProcessed::Process", 0x1_00c2_654c, 0x58, 0x82d0_da88_0eda_f373),
     check_process: f("NetGameSyncCheck::Process", 0x1_00c2_6300, 0x12c, 0x773e_1e5e_6ae2_04be),
+    loaded_process: f("NetSnapshotProcessed::Process", 0x1_00c2_6088, 0x9c, 0x1419_afc2_e823_2fd9),
+    order_text: f("texte d'un ordre de jeu", 0x1_011f_6dec, 0x60, 0x0a58_9e83_e546_c679),
     recv: f("test d'attente de la réception", 0x1_00c1_1038, 0x6c, 0xa383_5171_5787_b951),
     recv_normal: 0x1_00c1_12a0,
     sync: 0x1_0d40_b4d8,
@@ -124,6 +138,8 @@ const ARM: Exe = Exe {
     request_vtable: 0x1_01b1_4ca0,
     ack_vtable: 0x1_01b1_4da0,
     check_vtable: 0x1_01b1_4d60,
+    loaded_vtable: 0x1_01b1_4d20,
+    order_vtable: 0x1_01b1_b278,
     // stp ; stp ; stp ; add x29, sp, #0x20
     turn_end_prologue: 16,
 };
@@ -141,6 +157,8 @@ const X86: Exe = Exe {
     request_ctor: f("NetSnapshotRequest()", 0x1_00cd_7d70, 0x40, 0x056e_fae0_ab63_0963),
     ack_process: f("NetGameSyncProcessed::Process", 0x1_00cd_8c30, 0x40, 0x5678_b1cf_8849_d6db),
     check_process: f("NetGameSyncCheck::Process", 0x1_00cd_8920, 0x140, 0x9ffe_eef1_bc90_290f),
+    loaded_process: f("NetSnapshotProcessed::Process", 0x1_00cd_86d0, 0x90, 0x4771_e58d_68ed_43cf),
+    order_text: f("texte d'un ordre de jeu", 0x1_0129_15d0, 0x50, 0x1014_7c40_03f5_1519),
     recv: f("test d'attente de la réception", 0x1_00cc_0f85, 0x5e, 0x3c1b_9040_1b07_d132),
     recv_normal: 0x1_00cc_1234,
     sync: 0x1_0e22_9698,
@@ -150,6 +168,8 @@ const X86: Exe = Exe {
     request_vtable: 0x1_01c4_f9f0,
     ack_vtable: 0x1_01c4_faf0,
     check_vtable: 0x1_01c4_fab0,
+    loaded_vtable: 0x1_01c4_fa70,
+    order_vtable: 0x1_01c5_61a8,
     // push rbp ; mov rbp,rsp ; push r15 ; push r14 ; push r12 ; push rbx ; mov byte [rdi+8],1
     turn_end_prologue: 15,
 };
@@ -157,10 +177,13 @@ const X86: Exe = Exe {
 const EST_X86: bool = cfg!(target_arch = "x86_64");
 const EXE: Exe = if EST_X86 { X86 } else { ARM };
 
-/// L'entrée `Process` des vtables de messages (deux destructeurs, texte, écriture, lecture, process).
+/// Les entrées « texte » et `Process` des vtables de messages (deux destructeurs, texte, écriture,
+/// lecture, process).
+const TEXTE: usize = 0x10;
 const PROCESS: usize = 0x28;
 // Message : drapeaux, type, émetteur. Demande : joueur, raison. Réponse : joueur. Vérification :
-// test. NetSnapshot : drapeaux, taille des données.
+// test. Fin de chargement : joueur, information seulement. Ordre de jeu : l'ordre, sa taille.
+// NetSnapshot : drapeaux, taille des données.
 const MSG_HANDLED: usize = 8;
 const MSG_FLAGS: usize = 0xc;
 const MSG_FLAG_LOCAL: u8 = 4;
@@ -169,6 +192,9 @@ const MSG_SENDER: usize = 0x28;
 const MSG_PLAYER: usize = 0x3c;
 const MSG_REASON: usize = 0x40;
 const MSG_TEST: usize = 0x39;
+const MSG_INFO_ONLY: usize = 0x40;
+const MSG_ORDER: usize = 0x40;
+const MSG_ORDER_SIZE: usize = 0x50;
 const SNAPSHOT_FLAGS: usize = 0x3c;
 const SNAPSHOT_SIZE: usize = 0x58;
 /// Un `NetSnapshotRequest` fait 0x48 octets ; de la marge.
@@ -203,6 +229,7 @@ static SNAPSHOT_ORIG: AtomicUsize = AtomicUsize::new(0);
 static REQUEST_ORIG: AtomicUsize = AtomicUsize::new(0);
 static ACK_ORIG: AtomicUsize = AtomicUsize::new(0);
 static CHECK_ORIG: AtomicUsize = AtomicUsize::new(0);
+static LOADED_ORIG: AtomicUsize = AtomicUsize::new(0);
 /// Le dernier snapshot remis au jeu (`rj::pack`), jusqu'à ce qu'une barrière d'après chargement le lise.
 static LAST_SNAPSHOT: AtomicU64 = AtomicU64::new(0);
 
@@ -285,7 +312,7 @@ unsafe extern "C" fn round_complete(ctl: *mut u8) {
         return;
     }
     if let Some((_, _, host)) = network() {
-        ra::round_done(host, after_turn_end);
+        ra::round_done(host);
     }
 }
 
@@ -293,6 +320,7 @@ unsafe extern "C" fn round_complete(ctl: *mut u8) {
 unsafe extern "C" fn turn_end(ctl: *mut u8) {
     rj::AFTER_TURN_END.store(true, Ordering::Relaxed);
     LAST_SNAPSHOT.store(0, Ordering::Relaxed);
+    ra::turn_ended();
     let orig: unsafe extern "C" fn(*mut u8) = std::mem::transmute(TURN_END_ORIG.load(Ordering::Acquire));
     orig(ctl)
 }
@@ -338,7 +366,6 @@ unsafe extern "C" fn update(ctl: *mut u8) {
 /// accusé dû (`rejoin::snapshot_arrives`, appelé par `snapshots.rs` sous Windows).
 unsafe extern "C" fn on_snapshot(msg: usize, s: usize) {
     if msg != 0 && s != 0 && rd::<i32>(msg + SNAPSHOT_SIZE) > 0 {
-        ra::copy_arrived();
         let sync = sync_manager();
         let ack = sync != 0 && rd::<u8>(sync + SYNC_ACK_OWED) != 0;
         LAST_SNAPSHOT.store(rj::pack(rd(msg + SNAPSHOT_FLAGS), ack), Ordering::Relaxed);
@@ -427,6 +454,23 @@ unsafe fn start(turn: i32, player: i32) -> i32 {
     ra::CAN_START
 }
 
+/// Pour macos_resynchro_volume.rs (le gestionnaire de l'hôte, dans la manche de synchro), comme
+/// `state_for`, `start_for` et `host_ready` de reload_all.rs.
+pub(crate) fn hote_pret(cfg: &str) -> bool {
+    host_ready(cfg)
+}
+
+pub(crate) unsafe fn etat_pour(turn: i32, player: i32) -> i32 {
+    state(turn, player)
+}
+
+pub(crate) unsafe fn lancer_pour(turn: i32, player: i32) -> i32 {
+    start(turn, player)
+}
+
+pub(crate) const PEUT_LANCER: i32 = ra::CAN_START;
+pub(crate) const JOUEUR_PARTI: i32 = ra::PLAYER_LEFT;
+
 unsafe fn recheck() {
     if !RECHARGE.load(Ordering::Relaxed) {
         return;
@@ -445,12 +489,20 @@ unsafe extern "C" fn on_request(msg: usize, s: usize) {
     }
     let (sender, player, reason) = (rd::<i32>(msg + MSG_SENDER), rd::<i32>(msg + MSG_PLAYER), rd::<i32>(msg + MSG_REASON));
     let (local, host_id) = (local_player(s), host_player(s));
+    // Sur un client, à propos d'un chargement que ce joueur a déjà fini : le traitement du jeu
+    // lèverait son « attend la partie », que seul le message déjà reçu baisse.
+    let early = ra::take_early(player);
     match ra::classify(local == host_id, local, host_id, sender, player, reason, reloading(s, player)) {
         ra::Request::Plain => original(msg, s),
         ra::Request::Drop => log(&format!("reload: player {player}'s own request dropped, its copy is on its way")),
         ra::Request::Reload { keep } => {
             // Sur un client, l'hôte recharge aussi : sa propre demande suit.
-            ra::RELOADING.fetch_or(ra::bit(player) | ra::bit(host_id), Ordering::Relaxed);
+            ra::RELOADING.fetch_or(ra::bit(host_id), Ordering::Relaxed);
+            if early {
+                log(&format!("reload: the host's request for player {player} came after the end of that player's load, not applied"));
+                return;
+            }
+            ra::RELOADING.fetch_or(ra::bit(player), Ordering::Relaxed);
             original(msg, s);
             ra::MARKED.fetch_or(ra::bit(player), Ordering::Relaxed);
             if keep {
@@ -483,14 +535,51 @@ unsafe extern "C" fn on_check(msg: usize, s: usize) {
     original(msg, s)
 }
 
+/// Remplace `NetSnapshotProcessed::Process` : note une fin de chargement arrivée avant sa demande.
+unsafe extern "C" fn on_loaded(msg: usize, s: usize) {
+    if msg != 0 && s != 0 {
+        let player = rd::<i32>(msg + MSG_PLAYER);
+        let p = net_player(s, player);
+        let waiting = (p != 0).then(|| rd::<u8>(p + PLAYER_WAITING) != 0);
+        ra::load_over(local_player(s), host_player(s), player, rd::<u8>(msg + MSG_INFO_ONLY) != 0, waiting);
+    }
+    let original: Process = std::mem::transmute(LOADED_ORIG.load(Ordering::Acquire));
+    original(msg, s)
+}
+
+/// L'ID de l'ordre que porte un message de jeu.
+unsafe fn order_id(msg: usize) -> Option<u32> {
+    let order: usize = rd(msg + MSG_ORDER);
+    (order != 0 && rd::<u32>(msg + MSG_ORDER_SIZE) >= 4).then(|| rd::<u32>(order))
+}
+
+/// L'hôte lance un tour, sur un client qui n'attend pas de copie : plus personne ne recharge.
+unsafe fn turn_starts(s: usize) {
+    let left: Vec<String> = (0..ra::MAX_PLAYERS)
+        .filter(|p| ra::MARKED.load(Ordering::Relaxed) & ra::bit(*p) != 0 && reloading(s, *p))
+        .map(|p| p.to_string())
+        .collect();
+    if !left.is_empty() {
+        log(&format!("reload: the host starts the turn, player(s) {} no longer counted as reloading", left.join(", ")));
+    }
+    ra::host_starts_turn();
+}
+
 /// Appelée à la place du test en ligne de la réception : 1 si le message est ignoré. Le test du jeu
 /// (le joueur local attend sa copie et ne l'a pas reçue, message ni traité ni local), où « attend »
 /// vaut aussi pour un ordre de jeu d'un joueur qui recharge et dont la demande a été vue ici.
+/// L'ordre par lequel l'hôte lance un tour y met d'abord fin.
 unsafe extern "C" fn on_receive(s: usize, msg: usize) -> u32 {
     let p = net_player(s, local_player(s));
     let mut waiting = p != 0 && rd::<u8>(p + PLAYER_WAITING) != 0 && rd::<u8>(p + PLAYER_SENT) == 0;
     if !waiting && rd::<u32>(msg + MSG_TYPE) == ra::TYPE_GAME_ORDER {
         let sender = rd::<i32>(msg + MSG_SENDER);
+        if order_id(msg) == Some(ra::ORDER_GAME_UPDATE) {
+            let host_id = host_player(s);
+            if sender == host_id && local_player(s) != host_id {
+                turn_starts(s);
+            }
+        }
         if ra::MARKED.load(Ordering::Relaxed) & ra::bit(sender) != 0 && reloading(s, sender) {
             log(&format!("reload: game order from player {sender} ignored, sent before its load"));
             waiting = true;
@@ -712,9 +801,13 @@ unsafe fn installer_recharge(cfg: &str) {
         NEVER_SKIP.store(true, Ordering::Relaxed);
         log(&m);
     };
-    let fs = [&e.request_process, &e.request_ctor, &e.ack_process, &e.check_process, &e.recv];
+    let fs = [&e.request_process, &e.request_ctor, &e.ack_process, &e.check_process, &e.loaded_process, &e.order_text, &e.recv];
     let cases = [(e.request_vtable, &e.request_process), (e.ack_vtable, &e.ack_process), (e.check_vtable, &e.check_process)];
-    if let Err(m) = verifier(&fs).and_then(|_| verifier_cases(&cases)) {
+    let texte = || match rd::<usize>(image(e.order_vtable + TEXTE)) == image(e.order_text.adresse) {
+        true => Ok(()),
+        false => Err(format!("la vtable en {:#x} ne tient pas {}", e.order_vtable, e.order_text.nom)),
+    };
+    if let Err(m) = verifier(&fs).and_then(|_| verifier_cases(&cases)).and_then(|_| texte()) {
         return jamais(format!("reload: unknown exe ({m}), not installed; every check after a load is kept"));
     }
     // Le code de la réception d'abord construit : rien n'est changé s'il ne peut pas l'être.
@@ -744,6 +837,7 @@ unsafe fn installer_recharge(cfg: &str) {
         if let Err(m) = patch::write_code(recv_at, &code) {
             return jamais(format!("reload: receive relay: {m}, not installed; every check after a load is kept"));
         }
+        ra::SEES_TURN_START.store(true, Ordering::Relaxed);
     }
     RECHARGE.store(true, Ordering::Relaxed);
     let host = if ra::enabled(cfg) { "" } else { "; reload_all=off, not started by this machine" };
@@ -752,6 +846,26 @@ unsafe fn installer_recharge(cfg: &str) {
         std::env::consts::ARCH,
         if orders { "" } else { "; reload_orders=off" }
     ));
+}
+
+/// Accroche `NetSnapshotProcessed`, dont la fonction a été vérifiée par `installer`. Appelée après
+/// `relink::installer`, qui accroche la même case et veut y trouver la fonction du jeu : ce que la
+/// case tient alors (le jeu, ou l'accroche de relink devant le jeu) est appelé à la suite.
+pub unsafe fn installer_fin_de_chargement() -> Result<(), String> {
+    if !RECHARGE.load(Ordering::Relaxed) {
+        return Ok(());
+    }
+    let e = &EXE;
+    let case = case_process(e.loaded_vtable);
+    let (tenu, jeu) = (rd::<usize>(case), image(e.loaded_process.adresse));
+    if tenu != jeu && super::relink::snapshot_processed() != jeu {
+        return Err(format!("unexpected function in the vtable at {:#x}, a load over before its request is not seen", e.loaded_vtable));
+    }
+    LOADED_ORIG.store(tenu, Ordering::Release);
+    if !poser_case(case, on_loaded as Process as usize) {
+        return Err("vtable not writable for the load end, a load over before its request is not seen".into());
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -805,13 +919,14 @@ mod tests {
     fn verifier_fichier(t: &[u8], e: &Exe) {
         for f in [
             &e.update, &e.turn_end, &e.round_complete, &e.start_check, &e.lookup, &e.ack_on_receipt, &e.set_waiting, &e.snapshot_process,
-            &e.request_process, &e.request_ctor, &e.ack_process, &e.check_process, &e.recv,
+            &e.request_process, &e.request_ctor, &e.ack_process, &e.check_process, &e.loaded_process, &e.order_text, &e.recv,
         ] {
             assert_eq!(fnv(octets(t, f.adresse, f.taille)), f.empreinte, "{} en {:#x}", f.nom, f.adresse);
         }
-        for (vt, f) in [(e.snapshot_vtable, &e.snapshot_process), (e.request_vtable, &e.request_process), (e.ack_vtable, &e.ack_process), (e.check_vtable, &e.check_process)] {
+        for (vt, f) in [(e.snapshot_vtable, &e.snapshot_process), (e.request_vtable, &e.request_process), (e.ack_vtable, &e.ack_process), (e.check_vtable, &e.check_process), (e.loaded_vtable, &e.loaded_process)] {
             assert_eq!(case(t, vt + PROCESS), f.adresse, "vtable {vt:#x} : {}", f.nom);
         }
+        assert_eq!(case(t, e.order_vtable + TEXTE), e.order_text.adresse, "vtable d'un ordre de jeu");
     }
 
     #[test]
@@ -894,5 +1009,18 @@ mod tests {
         assert!(!host_ready(""), "rechargement non posé");
         new_game();
         assert!(!NEVER_SKIP.load(Ordering::Relaxed));
+    }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "Civ6_Exe_Child",
+            &[
+                ("session d'un ID", ARM.lookup.adresse, X86.lookup.adresse),
+                ("NetSnapshotRequest()", ARM.request_ctor.adresse, X86.request_ctor.adresse),
+            ],
+        );
     }
 }

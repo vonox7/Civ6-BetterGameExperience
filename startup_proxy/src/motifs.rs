@@ -43,6 +43,23 @@ pub unsafe fn cible_rel32(at: usize) -> usize {
     (at as i64 + 5 + exe::rd::<i32>(at + 1) as i64) as usize
 }
 
+/// Cible d'un `lea r,[rip+rel32]` de 7 octets en `at`.
+pub unsafe fn cible_lea(at: usize) -> usize {
+    cible_rel32(at + 2)
+}
+
+/// Adresses de `octets` dans toute l'image du module.
+pub unsafe fn chaines(module: usize, octets: &[u8]) -> Vec<usize> {
+    let image = std::slice::from_raw_parts(module as *const u8, crate::config_gardee::image_size(module));
+    image.windows(octets.len()).enumerate().filter(|(_, w)| *w == octets).map(|(i, _)| module + i).collect()
+}
+
+/// `adresse` désigne-t-elle exactement `octets`, dans l'image du module ?
+pub unsafe fn designe(module: usize, adresse: usize, octets: &[u8]) -> bool {
+    let fin = module + crate::config_gardee::image_size(module);
+    adresse >= module && adresse + octets.len() <= fin && std::slice::from_raw_parts(adresse as *const u8, octets.len()) == octets
+}
+
 /// Les octets en `at` correspondent-ils au motif ?
 pub unsafe fn correspond(at: usize, m: &[Option<u8>]) -> bool {
     let have = std::slice::from_raw_parts(at as *const u8, m.len());
@@ -64,6 +81,64 @@ pub unsafe fn rediriger_appel(site: usize, hook: usize) -> Result<usize, String>
     let rel = crate::patch::rel32(site, page).ok_or("page trop loin")?;
     crate::patch::write_rel32(site, rel);
     Ok(ancienne)
+}
+
+#[cfg(test)]
+const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
+
+/// Tests : la DLL `nom` du dossier de l'exe, dans chaque version connue où elle est là (dossiers de
+/// `crate::test_exe`), projetée comme les exes : `f(chemin, image)`.
+#[cfg(test)]
+pub fn pour_chaque_dll(nom: &str, mut f: impl FnMut(&str, usize)) {
+    let mut vues = 0;
+    for i in [0, 2, 4] {
+        let chemin = crate::test_exe(EXE_DIR, i, nom);
+        let Ok(fichier) = std::fs::read(&chemin) else { continue };
+        let image = projeter(&fichier);
+        f(&chemin, image.as_ptr() as usize);
+        vues += 1;
+    }
+    if vues == 0 {
+        eprintln!("{nom} absente, test sauté");
+    }
+}
+
+/// Tests : chaque exe connu qui est là (DX12 puis DX11 des 1.0.12.74, 1.0.12.58 et 1.0.12.54, dans
+/// l'ordre de `crate::test_exe`), projeté à ses RVA comme par le chargeur de Windows :
+/// `f(chemin, dx11, image)`. Rend le nombre d'exes vus.
+#[cfg(test)]
+pub fn pour_chaque_exe(mut f: impl FnMut(&str, bool, usize)) -> usize {
+    let mut vus = 0;
+    for (i, &(nom, dx11)) in [("CivilizationVI_DX12.exe", false), ("CivilizationVI.exe", true)].iter().cycle().take(6).enumerate() {
+        let chemin = crate::test_exe(EXE_DIR, i, nom);
+        let Ok(fichier) = std::fs::read(&chemin) else { continue };
+        let image = projeter(&fichier);
+        f(&chemin, dx11, image.as_ptr() as usize);
+        vus += 1;
+    }
+    if vus == 0 {
+        eprintln!("aucun exe du jeu, test sauté");
+    }
+    vus
+}
+
+/// En-têtes et sections d'un fichier PE projetés à leurs RVA.
+#[cfg(test)]
+fn projeter(file: &[u8]) -> Vec<u8> {
+    let rd32 = |o: usize| u32::from_le_bytes(file[o..o + 4].try_into().unwrap()) as usize;
+    let rd16 = |o: usize| u16::from_le_bytes(file[o..o + 2].try_into().unwrap()) as usize;
+    let pe = rd32(0x3c);
+    let mut image = vec![0u8; rd32(pe + 24 + 56)];
+    let headers = rd32(pe + 24 + 60);
+    image[..headers].copy_from_slice(&file[..headers]);
+    let first = pe + 24 + rd16(pe + 20);
+    for i in 0..rd16(pe + 6) {
+        let s = first + 40 * i;
+        let (vsize, rva, raw_size, raw) = (rd32(s + 8), rd32(s + 12), rd32(s + 16), rd32(s + 20));
+        let n = raw_size.min(vsize.max(raw_size)).min(file.len() - raw).min(image.len() - rva);
+        image[rva..rva + n].copy_from_slice(&file[raw..raw + n]);
+    }
+    image
 }
 
 #[cfg(test)]

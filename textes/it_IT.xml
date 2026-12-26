@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="it_IT">
 			<Text>A ogni ricaricamento, il gioco ricostruisce il database di configurazione e ripristina i suoi testi anche se nulla è cambiato dall'ultimo caricamento. Entrambi vengono mantenuti se invariati; le regole di gioco vengono ricaricate come sempre (circa 3 s per ricaricamento). Ha effetto al prossimo avvio del gioco.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="it_IT">
+			<Text>Database delle mod letto senza blocchi ripetuti</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="it_IT">
+			<Text>A ogni configurazione delle mod (apertura di una lobby, ritorno al menu, caricamento), il gioco blocca e sblocca il file del suo database delle mod a ogni piccola lettura. Viene invece mantenuto un solo blocco per tutta la fase. Il contenuto delle mod e del gioco non cambia. Ha effetto dal prossimo avvio del gioco.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="it_IT">
+			<Text>Ricerca diretta dei testi del gioco</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="it_IT">
+			<Text>Dopo ogni configurazione delle mod, il gioco rilegge circa 15.000 testi uno per uno, ordinando 12 lingue per ciascuno. Il testo nella tua lingua viene cercato direttamente; la ricerca originale serve solo se manca. I testi mostrati sono gli stessi. Ha effetto dal prossimo avvio del gioco.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="it_IT">
+			<Text>Nessuna statistica di memoria nei database del gioco</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="it_IT">
+			<Text>Il motore di database del gioco (SQLite) tiene statistiche a ogni allocazione di memoria, il che ne rallenta il lavoro. Vengono disattivate; il contenuto dei database non cambia. Ha effetto dal prossimo avvio del gioco.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="it_IT">
 			<Text>Nessuna pausa alla fine di un caricamento</Text>
 		</Row>
@@ -337,6 +355,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="it_IT">
 			<Text>Basato su Team Resource Visibility Sharing (号码菌). Una risorsa che un compagno di squadra vede e tu non ancora viene mostrata sulla mappa con un'icona sbiadita. Solo visualizzazione: nella partita non cambia nulla. Sostituisce la mod se è attiva.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="it_IT">
+			<Text>Squadre e slot dell'host automatici per i preset di MPH</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="it_IT">
+			<Text>Quando ospiti una partita e scegli il preset di Multiplayer Helper CWC, CivFR Squadrons, CPL Premier League, PPL Duel o PPL Team, gli slot ricevono la squadra in ordine: 1-2 in 1v1, 1-2-2-1 in 2v2, 1-2-2-1-1-2 in 3v3, 1-2-2-1-2-1-1-2 in 4v4. Le squadre vengono riassegnate solo se cambia il preset o il numero di slot; una squadra cambiata a mano resta. Conta solo l'impostazione dell'host. Con PPL Duel e PPL Team, l'host passa inoltre al 2° slot della lobby, se è aperto o occupato da un'IA.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="it_IT">
 			<Text>Registra script e XML caricati</Text>

@@ -1468,9 +1468,12 @@ mod tests {
 
     #[test]
     fn signature_xml() {
-        // Address in each known build: 15296837, 26407122 (exe of 2026-11-02), 26595377 (1.0.12.74).
-        for (exe, expected) in [("CivilizationVI_DX12.exe", [0xa2d280usize, 0xa2d700, 0xa2df50]), ("CivilizationVI.exe", [0xa1f3f0, 0xa1fc80, 0xa1f770])] {
-            let Some(bytes) = read(format!(r"{GAME}\Base\Binaries\Win64Steam\{exe}")) else { continue };
+        // Address in each known build: 15296837, 26407122 (exe of 2026-11-02), 26595377 (1.0.12.74),
+        // and Epic's 1.0.12.54 (951533), kept in `binaires_jeu`.
+        let dirs = [format!(r"{GAME}\Base\Binaries\Win64Steam"), concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54").to_string()];
+        let exes = [("CivilizationVI_DX12.exe", [0xa2d280usize, 0xa2d700, 0xa2df50, 0x9e8820]), ("CivilizationVI.exe", [0xa1f3f0, 0xa1fc80, 0xa1f770, 0x9d9ba0])];
+        for (dir, (exe, expected)) in dirs.iter().flat_map(|d| exes.map(|e| (d, e))) {
+            let Some(bytes) = read(format!(r"{dir}\{exe}")) else { continue };
             // Adresse virtuelle relative de chaque occurrence, par les en-têtes de sections.
             let base = bytes.as_ptr() as usize;
             let (nt, hits) = unsafe { (base + rd::<u32>(base + 0x3c) as usize, find_sig(&bytes, false)) };

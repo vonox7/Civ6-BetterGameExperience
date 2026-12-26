@@ -84,10 +84,16 @@ unsafe fn district(objet: usize) -> usize {
     chercher(objet, &cle)
 }
 
+/// Le test du centre-ville de l'architecture en cours (celui d'arm64 n'est, en x86_64, qu'un
+/// milieu de fonction : y sauter plante dès qu'un négociant hors centre-ville est sélectionné).
+const fn centre_ville() -> usize {
+    if cfg!(target_arch = "x86_64") { x86::EST_CENTRE_VILLE } else { EST_CENTRE_VILLE }
+}
+
 /// Remplace `EST_CENTRE_VILLE` dans `CanStart` : centre-ville, ou tout district pour une unité
 /// navale, comme à l'arrivée. Rend 0 ou 1 sur 32 bits (l'appelant teste `w0` entier).
 unsafe extern "C" fn depart_valide(objet: usize, unite: usize) -> u32 {
-    let original: unsafe extern "C" fn(usize) -> u32 = std::mem::transmute(gc(EST_CENTRE_VILLE));
+    let original: unsafe extern "C" fn(usize) -> u32 = std::mem::transmute(gc(centre_ville()));
     if original(objet) & 1 != 0 {
         return 1;
     }
@@ -191,6 +197,12 @@ mod tests {
     }
 
     #[test]
+    fn test_d_origine_de_l_architecture() {
+        let attendu = if cfg!(target_arch = "x86_64") { 0xa91660 } else { 0xa8c674 };
+        assert_eq!(centre_ville(), attendu);
+    }
+
+    #[test]
     fn relais_x86_64() {
         let r = relais_x86(0x1122_3344_5566_7788);
         // mov rsi, r14 ; jmp [rip+0] ; .quad
@@ -219,5 +231,12 @@ mod tests {
         assert_eq!(patch::cible_rel32_x86(x86::SITE, &t[x86::SITE..]), Some(x86::EST_CENTRE_VILLE));
         assert_eq!(&t[x86::SITE - 6..x86::SITE], &x86::AVANT);
         assert_eq!(&t[x86::SITE + 5..x86::SITE + 9], &x86::APRES);
+    }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier("GameCore_XP2.dll", &[("centre-ville", EST_CENTRE_VILLE, x86::EST_CENTRE_VILLE)]);
     }
 }

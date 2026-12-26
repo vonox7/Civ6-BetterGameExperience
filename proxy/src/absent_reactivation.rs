@@ -303,7 +303,7 @@ mod tests {
     /// found exactly once; with `SITES` filled in, at its address.
     #[test]
     fn signatures_in_the_installed_game() {
-        let path = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll";
+        let path = &crate::patch::test_gamecore();
         let Ok(b) = std::fs::read(path) else { return };
         let u32_at = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
         let pe = u32_at(0x3c);

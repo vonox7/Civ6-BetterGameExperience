@@ -9,6 +9,11 @@
 //! Commun à Windows, Linux et macOS ; `run` diffère : relance en administrateur sous Windows, erreur
 //! qui nomme le dossier sous Linux.
 //!
+//! Le proxy de démarrage va à côté de l'exe : `Base/Binaries/Win64Steam` pour le jeu Steam,
+//! `Base/Binaries/Win64EOS` pour celui d'Epic Games (`exe_dir`). Le manifeste de release garde
+//! `Win64Steam` comme destination : c'est le nom de la cible, que les installeurs déjà distribués
+//! vérifient.
+//!
 //! Sous macOS, rien n'est posé dans le jeu : `Civ6.app` est scellé par sa signature. Les deux dylibs
 //! vont dans `dylib/` du dossier de BetterGameExperience (`root`), sans droits d'administrateur, et
 //! le lanceur les injecte au lancement du jeu (macos/app.rs, `launch`). Les fonctions de ce module
@@ -40,6 +45,56 @@ pub const TARGETS: [Target; 2] = [
     Target { name: noms::GAMECORE_PROXY, dest: "DLC/Expansion2/Binaries/Win64", marker: b"RolloverProxyStatus" },
     Target { name: noms::DEMARRAGE, dest: "Base/Binaries/Win64Steam", marker: b"StartupProxyStatus" },
 ];
+
+/// Dossiers possibles de l'exe, sous le dossier du jeu : Steam, puis Epic Games (analyses/epic).
+#[cfg(not(target_os = "macos"))]
+const DOSSIERS_EXE: [&str; 2] = ["Base/Binaries/Win64Steam", "Base/Binaries/Win64EOS"];
+
+/// Dossier de l'exe du jeu, où va le proxy de démarrage : le premier de `DOSSIERS_EXE` qui contient
+/// `CivilizationVI.exe` ou `CivilizationVI_DX12.exe`, `Win64Steam` sinon.
+#[cfg(not(target_os = "macos"))]
+pub fn exe_dir(game: &Path) -> &'static str {
+    DOSSIERS_EXE
+        .into_iter()
+        .find(|d| ["CivilizationVI.exe", "CivilizationVI_DX12.exe"].iter().any(|e| game.join(d).join(e).is_file()))
+        .unwrap_or(DOSSIERS_EXE[0])
+}
+
+/// Jeu Epic Games : son exe est dans `Win64EOS`.
+#[cfg(not(target_os = "macos"))]
+pub fn is_epic(game: &Path) -> bool {
+    exe_dir(game) == DOSSIERS_EXE[1]
+}
+
+/// Proxy de démarrage posé dans un dossier sans exe : celui que l'installeur 0.16 et d'avant créait
+/// sous `Win64Steam` pour un jeu Epic, où le jeu ne le charge pas. Retiré à l'installation et à la
+/// désinstallation ; un fichier qui n'est pas le nôtre reste.
+#[cfg(not(target_os = "macos"))]
+fn stray_startup(game: &Path) -> Result<Option<PathBuf>, String> {
+    let dest = exe_dir(game);
+    for d in DOSSIERS_EXE.into_iter().filter(|d| *d != dest) {
+        let path = game.join(d).join(noms::DEMARRAGE);
+        if path.exists() && contains(&path, b"StartupProxyStatus")? {
+            return Ok(Some(path));
+        }
+    }
+    Ok(None)
+}
+
+#[cfg(target_os = "macos")]
+fn stray_startup(_game: &Path) -> Result<Option<PathBuf>, String> {
+    Ok(None)
+}
+
+/// Retire le proxy de démarrage d'un dossier sans exe, et ce dossier s'il est resté vide (créé
+/// pour lui seul).
+fn remove_stray(game: &Path) -> Result<(), String> {
+    if let Some(path) = stray_startup(game)? {
+        fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let _ = fs::remove_dir(path.parent().unwrap());
+    }
+    Ok(())
+}
 
 /// macOS : les mêmes marques, les dylibs étant compilées depuis les mêmes crates.
 #[cfg(target_os = "macos")]
@@ -113,7 +168,12 @@ fn contains(path: &Path, marker: &[u8]) -> Result<bool, String> {
 }
 
 impl Target {
+    /// Où la cible va sous `game` : à côté de l'exe pour le proxy de démarrage (`exe_dir`).
     fn path(&self, game: &Path) -> PathBuf {
+        #[cfg(not(target_os = "macos"))]
+        if self.name == noms::DEMARRAGE {
+            return game.join(exe_dir(game)).join(self.name);
+        }
         game.join(self.dest).join(self.name)
     }
 
@@ -241,7 +301,8 @@ fn apply(action: Action, game: &Path, work: &Path) -> Result<(), String> {
 /// d'accès ne s'y confond pas avec un fichier chargé.
 #[cfg(windows)]
 fn wait_unlocked(game: &Path) -> Result<(), String> {
-    let paths: Vec<PathBuf> = TARGETS.iter().map(|t| t.path(game)).chain(old_files(game).map(|(dll, _)| dll)).collect();
+    let stray = stray_startup(game).ok().flatten();
+    let paths: Vec<PathBuf> = TARGETS.iter().map(|t| t.path(game)).chain(old_files(game).map(|(dll, _)| dll)).chain(stray).collect();
     for _ in 0..120 {
         if !paths.iter().any(|p| locked(p)) {
             return Ok(());
@@ -263,7 +324,7 @@ fn locked(path: &Path) -> bool {
 /// Le premier dossier de destination où l'on ne peut pas écrire, s'il y en a un (Windows, Linux).
 #[cfg(not(target_os = "macos"))]
 fn not_writable(game: &Path) -> Option<PathBuf> {
-    TARGETS.iter().map(|t| game.join(t.dest)).find(|dir| {
+    TARGETS.iter().map(|t| t.path(game).parent().unwrap().to_path_buf()).find(|dir| {
         let probe = dir.join(".bgd_test");
         let ok = fs::write(&probe, b"").is_ok();
         let _ = fs::remove_file(&probe);
@@ -314,12 +375,20 @@ fn install(game: &Path, m: &Manifest, data: &[Vec<u8>]) -> Result<(), String> {
     }
     check_foreign(game)?;
     restore_old(game)?;
+    remove_stray(game)?;
     let mut staged = Vec::new();
     let mut published = 0;
     let result = (|| {
         for t in targets {
             let i = m.files.iter().position(|f| f.name == t.name).unwrap();
             let path = t.path(game);
+            // Windows, Linux : jamais de dossier créé dans le jeu, celui de l'exe ou de GameCore existe
+            // dans un jeu complet. macOS : `dylib/` du dossier de BetterGameExperience.
+            #[cfg(not(target_os = "macos"))]
+            if !path.parent().unwrap().is_dir() {
+                return Err(f(tx::X_IS_NOT_THE_CIVILIZATION_VI, &[&game.display()]));
+            }
+            #[cfg(target_os = "macos")]
             fs::create_dir_all(path.parent().unwrap()).map_err(|e| format!("{}: {e}", path.display()))?;
             let previous = match fs::read(&path) {
                 Ok(data) => Some(data),
@@ -354,6 +423,7 @@ fn install(game: &Path, m: &Manifest, data: &[Vec<u8>]) -> Result<(), String> {
 
 fn uninstall(game: &Path) -> Result<(), String> {
     restore_old(game)?;
+    remove_stray(game)?;
     for t in TARGETS.iter().rev() {
         if matches!(t.state(game, None)?, State::Installed | State::UpToDate) {
             let dll = t.path(game);
@@ -556,6 +626,89 @@ mod tests {
         assert_eq!(fs::read_dir(&faux).unwrap().count(), 0, "rien d'écrit hors du jeu");
         fs::remove_dir_all(&work).unwrap();
         fs::remove_dir_all(&faux).unwrap();
+    }
+
+    /// Jeu Epic Games : exe dans `Win64EOS`, pas de `Win64Steam`.
+    #[cfg(not(target_os = "macos"))]
+    fn jeu_epic(name: &str, files: &[(&str, &[u8])]) -> PathBuf {
+        let dir = game(name, &[("Base/Binaries/Win64EOS/CivilizationVI_DX12.exe", b"exe"), ("Base/Binaries/Win64EOS/CivilizationVI.exe", b"exe")]);
+        fs::remove_dir_all(dir.join("Base/Binaries/Win64Steam")).unwrap();
+        for (path, data) in files {
+            let p = dir.join(path);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, data).unwrap();
+        }
+        dir
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn dossier_de_l_exe() {
+        let dir = game("exe_steam", &[("Base/Binaries/Win64Steam/CivilizationVI.exe", b"exe")]);
+        assert_eq!(exe_dir(&dir), "Base/Binaries/Win64Steam");
+        assert!(!is_epic(&dir));
+        fs::remove_dir_all(&dir).unwrap();
+        let dir = jeu_epic("exe_epic", &[]);
+        assert_eq!(exe_dir(&dir), "Base/Binaries/Win64EOS");
+        assert!(is_epic(&dir));
+        assert_eq!(TARGETS[1].path(&dir), dir.join("Base/Binaries/Win64EOS").join(noms::DEMARRAGE));
+        assert_eq!(not_writable(&dir), None);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Epic : le proxy de démarrage va dans `Win64EOS`, sans créer `Win64Steam` ; celui que
+    /// l'installeur 0.16 y avait posé est retiré avec son dossier.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn pose_dans_un_jeu_epic() {
+        let (m, data) = release_de([b"proxy RolloverProxyStatus", b"demarrage StartupProxyStatus"]);
+        let dir = jeu_epic("pose_epic", &[]);
+        install(&dir, &m, &data).unwrap();
+        assert_eq!(read(&dir, &format!("Base/Binaries/Win64EOS/{}", noms::DEMARRAGE)).unwrap(), data[1]);
+        assert!(!dir.join("Base/Binaries/Win64Steam").exists(), "Win64Steam créé");
+        assert!(status(&dir, Some(&m)).iter().all(|(_, s)| *s == State::UpToDate));
+        fs::remove_dir_all(&dir).unwrap();
+
+        let egare = format!("Base/Binaries/Win64Steam/{}", noms::DEMARRAGE);
+        let dir = jeu_epic("egare_epic", &[(&egare, b"vieux StartupProxyStatus")]);
+        install(&dir, &m, &data).unwrap();
+        assert!(!dir.join("Base/Binaries/Win64Steam").exists(), "proxy égaré et son dossier retirés");
+        fs::remove_dir_all(&dir).unwrap();
+
+        // Un fichier d'un autre mod n'est pas touché.
+        let dir = jeu_epic("autre_epic", &[(&egare, b"chargeur ASI")]);
+        install(&dir, &m, &data).unwrap();
+        assert_eq!(read(&dir, &egare).unwrap(), b"chargeur ASI");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Epic : un proxy posé à la main dans `Win64EOS` (BGE 0.9 chez un joueur) est le nôtre, mis à
+    /// jour par l'installation et retiré par la désinstallation, comme le proxy égaré.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn proxy_pose_a_la_main_dans_un_jeu_epic() {
+        let ici = format!("Base/Binaries/Win64EOS/{}", noms::DEMARRAGE);
+        let egare = format!("Base/Binaries/Win64Steam/{}", noms::DEMARRAGE);
+        let dir = jeu_epic("main_epic", &[(&ici, b"0.9.0 StartupProxyStatus"), (&egare, b"0.16 StartupProxyStatus")]);
+        assert!(status(&dir, None).iter().any(|(n, s)| *n == noms::DEMARRAGE && *s == State::Installed));
+        uninstall(&dir).unwrap();
+        assert!(read(&dir, &ici).is_none());
+        assert!(!dir.join("Base/Binaries/Win64Steam").exists());
+        assert!(read(&dir, "Base/Binaries/Win64EOS/CivilizationVI.exe").is_some());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Dossier sans exe ni dossier de l'exe : refusé, rien n'est créé.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn jeu_incomplet_refuse() {
+        let dir = game("incomplet", &[]);
+        fs::remove_dir_all(dir.join("Base")).unwrap();
+        let (m, data) = release_de([b"proxy RolloverProxyStatus", b"demarrage StartupProxyStatus"]);
+        assert!(install(&dir, &m, &data).is_err());
+        assert!(!dir.join("Base").exists());
+        assert!(read(&dir, &cible(0)).is_none(), "rien de posé");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

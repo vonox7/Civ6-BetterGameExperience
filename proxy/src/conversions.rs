@@ -188,14 +188,15 @@ mod tests {
         sections.iter().find_map(|&(va, size, raw)| (va..va + size).contains(&rva).then(|| rva - va + raw)).unwrap()
     }
 
-    /// Les GameCore de `binaires_jeu` (1.0.12.58 aux adresses du tableau, 1.0.12.74 par `MOVED`) ;
-    /// une version absente est sautée.
+    /// Les GameCore de `binaires_jeu` (1.0.12.58 aux adresses du tableau, 1.0.12.74 par `MOVED`,
+    /// 1.0.12.54 par `MOVED_54`) ; une version absente est sautée.
     #[test]
     fn sites_dans_les_gamecore() {
         let racine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("binaires_jeu");
-        for (version, decale) in [("1.0.12.58", false), ("1.0.12.74", true)] {
+        use crate::patch::Adresses;
+        for (version, build) in [("1.0.12.58", Adresses::Connues), ("1.0.12.74", Adresses::V74), ("1.0.12.54", Adresses::V54)] {
             let Some((b, sections)) = gamecore(&racine.join(version).join("GameCore_XP2_FinalRelease.dll")) else { continue };
-            let ou = |a: u64| (if decale { crate::patch::moved_for_tests(a) } else { a }) as usize;
+            let ou = |a: u64| crate::patch::moved_in_build_for_tests(build, a) as usize;
             let m = motif(SIGNATURE_CONVERSIONS);
             let trouve: Vec<usize> =
                 (0..b.len() - m.len()).filter(|&o| correspond(&m, &b[o..o + m.len()])).filter_map(|o| adresse(&sections, o)).collect();

@@ -22,8 +22,8 @@
 //! table virtuelle (`+0x10` : ABI Itanium, deux destructeurs en tête ; le rembobinage y est en
 //! `+0x20`). Empreinte FNV-1a des quatre fonctions vérifiée avant de rien poser.
 //!
-//! Pas de `resynchro_volume` sous macOS : le volume d'une vérification est calculé et noté au
-//! journal en mode `sync_notes=debug` seulement.
+//! Le volume d'une vérification (archives réparées, octets) part à macos_resynchro_volume.rs, qui
+//! peut faire recharger tout le monde ; `sync_notes=debug` le note aussi au journal.
 
 use super::journal::log;
 use super::options::lire;
@@ -87,6 +87,8 @@ static INSERTION: AtomicUsize = AtomicUsize::new(0);
 static CREATION: AtomicUsize = AtomicUsize::new(0);
 static POSE: AtomicBool = AtomicBool::new(false);
 static DEBUG: AtomicBool = AtomicBool::new(false);
+/// `sync_notes` demandé (sinon les crochets ne servent qu'à `reparation_synchro`).
+static NOTES_ACTIVES: AtomicBool = AtomicBool::new(false);
 static NOTES: Mutex<Option<Notes>> = Mutex::new(None);
 
 fn fnv(octets: &[u8]) -> u64 {
@@ -133,25 +135,35 @@ unsafe fn nom_du_type(archive: usize) -> Option<String> {
 
 unsafe extern "C" fn sur_controle(sync: usize, message: usize) -> u64 {
     let orig: unsafe extern "C" fn(usize, usize) -> u64 = std::mem::transmute(GESTIONNAIRE.load(Ordering::Relaxed));
-    if message == 0 || rd::<u8>(message + MSG_TEST) != 0 {
+    if message == 0 {
         return orig(sync, message);
     }
-    avec_notes(|n| n.begin(rd::<i32>(message + MSG_JOUEUR)));
+    let (joueur, test) = (rd::<i32>(message + MSG_JOUEUR), rd::<u8>(message + MSG_TEST) != 0);
+    let notes = NOTES_ACTIVES.load(Ordering::Relaxed) && !test;
+    super::reparation_synchro::debut(joueur, test);
+    if notes {
+        avec_notes(|n| n.begin(joueur));
+    }
     let r = orig(sync, message);
-    if let Some((joueur, archives, octets)) = avec_notes(|n| n.end(r as u8 != 0)) {
+    super::reparation_synchro::fin(r as u8 != 0);
+    // Hors du verrou des notes : un rechargement de tout le monde peut partir d'ici.
+    if let Some((joueur, archives, octets)) = notes.then(|| avec_notes(|n| n.end(r as u8 != 0))).flatten() {
         if DEBUG.load(Ordering::Relaxed) {
             log(&format!("sync notes: check of player {joueur}: {archives} archives repaired, {octets} bytes"));
         }
+        super::resynchro_volume::apres_controle(joueur, archives, octets);
     }
     r
 }
 
 unsafe extern "C" fn sur_reparation(sync: usize, reparation: usize, serialiseur: usize, entree: usize, cle: u64, archive: usize) {
-    let orig: unsafe extern "C" fn(usize, usize, usize, usize, u64, usize) = std::mem::transmute(REPARATION.load(Ordering::Relaxed));
+    let orig: super::reparation_synchro::DeltaFn = std::mem::transmute(REPARATION.load(Ordering::Relaxed));
+    let creation: super::reparation_synchro::CreateFn = std::mem::transmute(CREATION.load(Ordering::Relaxed));
     if let Some(nom) = nom_du_type(archive) {
         avec_notes(|n| n.differs(&nom));
     }
-    orig(sync, reparation, serialiseur, entree, cle, archive);
+    // La réparation convergente choisit ce qui part (delta complet, ou celui d'origine).
+    super::reparation_synchro::delta(orig, Some(creation), sync, reparation, serialiseur, entree as *const _, cle, archive);
     let octets = if serialiseur == 0 {
         0
     } else {
@@ -192,13 +204,9 @@ unsafe fn vise(at: usize, cible: usize) -> bool {
     }
 }
 
-pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize) -> Result<(), String> {
-    let cfg = lire().unwrap_or_default();
-    if actif_off(&cfg) || !enabled(&cfg) {
-        log("sync notes: not installed (actif=off or sync_notes=off)");
-        return Ok(());
-    }
-    DEBUG.store(cfg.lines().filter_map(|l| l.trim().strip_prefix("sync_notes=")).last().map(str::trim) == Some("debug"), Ordering::Relaxed);
+/// Le code d'origine : à vérifier avant que `cache_synchro` ne réécrive son appel au hachage, dans
+/// ce même gestionnaire (macos.rs l'appelle avant de poser l'un ou l'autre).
+pub unsafe fn verifier(slide: isize) -> Result<(), String> {
     let image = |a: usize| (a as isize + slide) as usize;
     let e = &EXE;
     for g in std::iter::once(&e.gestionnaire).chain(e.appels.iter().map(|(_, g)| g)) {
@@ -211,6 +219,22 @@ pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize) -> Result
             return Err(format!("unexpected call at {site:#x}, not installed"));
         }
     }
+    Ok(())
+}
+
+/// `verifie` : ce que `verifier` a rendu sur le code d'origine.
+pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize, verifie: Result<(), String>) -> Result<(), String> {
+    let cfg = lire().unwrap_or_default();
+    let reparation = super::reparation_synchro::active();
+    if actif_off(&cfg) || (!enabled(&cfg) && !reparation) {
+        log("sync notes: not installed (actif=off, or sync_notes=off and reparation_synchro=off)");
+        return Ok(());
+    }
+    NOTES_ACTIVES.store(enabled(&cfg), Ordering::Relaxed);
+    DEBUG.store(cfg.lines().filter_map(|l| l.trim().strip_prefix("sync_notes=")).last().map(str::trim) == Some("debug"), Ordering::Relaxed);
+    verifie?;
+    let image = |a: usize| (a as isize + slide) as usize;
+    let e = &EXE;
     // Les relais d'abord : rien n'est écrit tant que l'un d'eux manque.
     let portee = if EST_X86 { 1 << 30 } else { 120 << 20 };
     let crochets = [sur_reparation as *const () as usize, sur_insertion as *const () as usize, sur_creation as *const () as usize];
@@ -227,7 +251,10 @@ pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize) -> Result
         patch::write_code(image(*site), &code)?;
     }
     POSE.store(true, Ordering::Relaxed);
-    log(&format!("sync notes: installed (macOS {}, {methode})", std::env::consts::ARCH));
+    log(&format!("sync notes: installed (macOS {}, {methode}){}", std::env::consts::ARCH, if NOTES_ACTIVES.load(Ordering::Relaxed) { "" } else { ", notes off" }));
+    if reparation {
+        log("sync repair: installed (macOS, through the sync notes hooks), mode FullDelta");
+    }
     Ok(())
 }
 

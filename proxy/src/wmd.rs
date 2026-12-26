@@ -93,7 +93,7 @@ const fn dispatch_prologue(disp: [u8; 4]) -> [u8; 17] {
 
 /// Un agencement par exe connu, nommé par la version du jeu : parmi ceux de la version en cours,
 /// celui dont tous les octets vérifiés correspondent est pris (DX12 ou DX11).
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         name: "DX12 1.0.12.74",
         vis_begin: ExeSite { name: "CombatVisBegin", address: 0x1_400f_0550, expected: dispatch_prologue([0x27, 0xdc, 0x21, 0x02]) },
@@ -129,6 +129,24 @@ const EXES: [Exe; 4] = [
         is_quick_combat: 0x1_4011_38a0,
         app: 0x1_412b_dc88,
         timescale: 0x557c,
+    },
+    Exe {
+        name: "DX12 1.0.12.54",
+        vis_begin: ExeSite { name: "CombatVisBegin", address: 0x1_400d_14d0, expected: dispatch_prologue([0xa7, 0xcc, 0x1e, 0x02]) },
+        vis_end: ExeSite { name: "CombatVisEnd", address: 0x1_400d_1530, expected: dispatch_prologue([0x57, 0xcc, 0x1e, 0x02]) },
+        user_config: 0x1_400f_9c10,
+        is_quick_combat: 0x1_400f_a7f0,
+        app: 0x1_412a_b6c8,
+        timescale: 0x556c,
+    },
+    Exe {
+        name: "DX11 1.0.12.54",
+        vis_begin: ExeSite { name: "CombatVisBegin", address: 0x1_400c_e920, expected: dispatch_prologue([0xd7, 0x81, 0x1b, 0x02]) },
+        vis_end: ExeSite { name: "CombatVisEnd", address: 0x1_400c_e980, expected: dispatch_prologue([0x87, 0x81, 0x1b, 0x02]) },
+        user_config: 0x1_400f_72e0,
+        is_quick_combat: 0x1_400f_7ec0,
+        app: 0x1_4127_4088,
+        timescale: 0x554c,
     },
 ];
 
@@ -412,8 +430,9 @@ mod tests {
             fn FreeLibrary(module: win::HMODULE) -> i32;
         }
         const LOAD_LIBRARY_AS_IMAGE_RESOURCE: u32 = 0x20;
-        // Exe d'un autre build : dossier dans CIV6_EXE_58_DIR (1.0.12.58).
-        let mut dirs = vec![format!(r"{GAME}\Base\Binaries\Win64Steam")];
+        // Exe d'un autre build : dossier dans CIV6_EXE_58_DIR (1.0.12.58), et ceux de la 1.0.12.54
+        // (Epic) gardés dans `binaires_jeu`.
+        let mut dirs = vec![format!(r"{GAME}\Base\Binaries\Win64Steam"), concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54").to_string()];
         dirs.extend(std::env::var("CIV6_EXE_58_DIR"));
         for (dir, (exe, kind)) in dirs.iter().flat_map(|d| [("CivilizationVI_DX12.exe", "DX12"), ("CivilizationVI.exe", "DX11")].map(|e| (d, e))) {
             let path = format!(r"{dir}\{exe}");

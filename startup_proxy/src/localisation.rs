@@ -51,7 +51,7 @@ impl Connexion {
         *((*(self.0 as *const usize)) as *const usize).byte_add(off)
     }
 
-    unsafe fn preparer(&self, sql: &str) -> Option<Requete> {
+    pub unsafe fn preparer(&self, sql: &str) -> Option<Requete> {
         let c = CString::new(sql).ok()?;
         let f: unsafe extern "C" fn(usize, *const c_char, i32) -> usize = std::mem::transmute(self.f(0x18));
         let r = f(self.0, c.as_ptr(), -1);
@@ -64,13 +64,14 @@ impl Connexion {
     }
 }
 
-struct Requete(usize);
+/// Requête préparée, réinitialisée puis libérée au `Drop`.
+pub struct Requete(usize);
 
 impl Requete {
     unsafe fn f(&self, off: usize) -> usize {
         *((*(self.0 as *const usize)) as *const usize).byte_add(off)
     }
-    unsafe fn avancer(&self) -> bool {
+    pub unsafe fn avancer(&self) -> bool {
         let f: unsafe extern "C" fn(usize) -> u8 = std::mem::transmute(self.f(0x20));
         f(self.0) != 0
     }
@@ -90,7 +91,7 @@ impl Requete {
         let f: unsafe extern "C" fn(usize, i32, *const c_char, i32) = std::mem::transmute(self.f(0x90));
         f(self.0, i, v.as_ptr(), -1)
     }
-    unsafe fn texte(&self, col: i32) -> Option<CString> {
+    pub unsafe fn texte(&self, col: i32) -> Option<CString> {
         let f: unsafe extern "C" fn(usize, i32) -> *const c_char = std::mem::transmute(self.f(0xf0));
         let p = f(self.0, col);
         (!p.is_null()).then(|| CStr::from_ptr(p).to_owned())

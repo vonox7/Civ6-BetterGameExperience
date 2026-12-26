@@ -386,4 +386,14 @@ mod tests {
         let lea = octets(&exe, cpu, 0x1_0128_fd0d, 7);
         assert_eq!(0x1_0128_fd14 + i32::from_le_bytes(lea[3..7].try_into().unwrap()) as usize, X86.app);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "Civ6_Exe_Child",
+            &[("configuration", ARM.config.adresse, X86.config.adresse), ("combat rapide", ARM.combat_rapide.adresse, X86.combat_rapide.adresse)],
+        );
+    }
 }

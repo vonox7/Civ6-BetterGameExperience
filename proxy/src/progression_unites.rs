@@ -193,21 +193,24 @@ mod tests {
     use super::*;
 
     /// Octets du site et du contexte relus dans les GameCore du dépôt (`binaires_jeu`) : 1.0.12.58
-    /// (2023-11-11 et 2024-06-26) et 1.0.12.74, aux adresses traduites par `MOVED`.
+    /// (2023-11-11 et 2024-06-26), 1.0.12.74 et 1.0.12.54 (Epic), aux adresses traduites par
+    /// `MOVED` et `MOVED_54`.
     #[test]
     fn octets_des_gamecore_connus() {
-        let dirs = ["1.0.12.58", "1.0.12.58_gamecore_2024-06-26", "1.0.12.74"];
+        use patch::Adresses;
+        let dirs = [
+            ("1.0.12.58", Adresses::Connues),
+            ("1.0.12.58_gamecore_2024-06-26", Adresses::Connues),
+            ("1.0.12.74", Adresses::V74),
+            ("1.0.12.54", Adresses::V54),
+        ];
         let mut seen = 0;
-        for dir in dirs {
+        for (dir, build) in dirs {
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../binaires_jeu").join(dir).join(crate::noms::GAMECORE);
             let Ok(file) = std::fs::read(&path) else { continue };
             seen += 1;
             let img = crate::pe::Image::file(&file).unwrap();
-            let moved = dir == "1.0.12.74";
-            let rva = |a: u64| {
-                let a = if moved { patch::moved_for_tests(a) } else { a };
-                (a - patch::IMAGE_BASE) as u32
-            };
+            let rva = |a: u64| (patch::moved_in_build_for_tests(build, a) - patch::IMAGE_BASE) as u32;
             assert_eq!(img.at(rva(AJOUT.address), AJOUT.expected.len()), Some(AJOUT.expected), "{} : site", path.display());
             for (addr, bytes) in CONTEXTE {
                 assert_eq!(img.at(rva(addr), bytes.len()), Some(bytes), "{} : {addr:#x}", path.display());

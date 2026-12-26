@@ -54,7 +54,9 @@
 //! - Le tampon de réception Steam de 0x800 octets (`14238e040`, une seule référence : le `lea` de
 //!   `14085dc4c` dans `FSteamTransportThread::Update`) est remplacé par un tampon de 128 Ko proche de
 //!   l'exe, et la taille passée à `ReadP2PPacket` (`mov r8d,800h` en `14085dc67`) devient 128 Ko.
-//! - **Adresses fixes, relevées sur 1.0.12.58 et 1.0.12.74** (table `EXES`, DX12 et DX11). Chaque site est vérifié octet par octet avant d'écrire : sur une
+//! - **Adresses fixes, relevées sur 1.0.12.58 et 1.0.12.74** (table `EXES`, DX12 et DX11). La
+//!   1.0.12.54 d'Epic (transport EOS seul) a une entrée sans tampon de réception : elle est
+//!   reconnue, rien n'y est posé, les morceaux restent ceux du jeu. Chaque site est vérifié octet par octet avant d'écrire : sur une
 //!   autre version, rien n'est posé et le journal le dit. Pour une nouvelle version, le test
 //!   `chunk_sites_by_pattern` cherche les mêmes motifs (`SETTER`, `RESET`, `RECV`) dans chaque exe
 //!   présent et affiche les adresses à recopier dans `EXES`. En jeu, la trace (premier réglage)
@@ -317,7 +319,7 @@ unsafe fn install_hooks(module: usize) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Essai de morceaux plus gros (adresses de 1.0.12.58 et 1.0.12.74)
+// Essai de morceaux plus gros (adresses de 1.0.12.58, 1.0.12.74 et 1.0.12.54)
 
 const BASE: u64 = 0x1_4000_0000;
 
@@ -329,14 +331,20 @@ struct Exe {
     reset: u64,
     global: u64,
     /// `lea rbx,[rip+tampon]` de `FSteamTransportThread::Update` ; `mov r8d,800h` 27 octets plus loin.
-    recv_lea: u64,
+    /// `None` : pas de transport Steam (exe Epic, transport EOS seul).
+    recv_lea: Option<u64>,
 }
 
-const EXES: [Exe; 4] = [
-    Exe { name: "DX12 1.0.12.74", setter: 0x1_407f_d2e0, reset: 0x1_407f_cfb0, global: 0x1_4129_4328, recv_lea: 0x1_4086_45ac },
-    Exe { name: "DX11 1.0.12.74", setter: 0x1_407f_c1e0, reset: 0x1_407f_beb0, global: 0x1_4128_2328, recv_lea: 0x1_4086_1f9c },
-    Exe { name: "DX12 1.0.12.58", setter: 0x1_407f_7ab0, reset: 0x1_407f_7780, global: 0x1_4128_f328, recv_lea: 0x1_4085_dc4c },
-    Exe { name: "DX11 1.0.12.58", setter: 0x1_407f_7330, reset: 0x1_407f_7000, global: 0x1_4127_c328, recv_lea: 0x1_4085_d96c },
+/// La 1.0.12.54 (Epic) a le réglage, la remise à zéro et la globale, aux mêmes formes (six
+/// références à la globale, comme en .58), mais pas de tampon de réception Steam : son entrée ne
+/// sert qu'à reconnaître l'exe, rien n'y est posé (voir `install_chunks`).
+const EXES: [Exe; 6] = [
+    Exe { name: "DX12 1.0.12.74", setter: 0x1_407f_d2e0, reset: 0x1_407f_cfb0, global: 0x1_4129_4328, recv_lea: Some(0x1_4086_45ac) },
+    Exe { name: "DX11 1.0.12.74", setter: 0x1_407f_c1e0, reset: 0x1_407f_beb0, global: 0x1_4128_2328, recv_lea: Some(0x1_4086_1f9c) },
+    Exe { name: "DX12 1.0.12.58", setter: 0x1_407f_7ab0, reset: 0x1_407f_7780, global: 0x1_4128_f328, recv_lea: Some(0x1_4085_dc4c) },
+    Exe { name: "DX11 1.0.12.58", setter: 0x1_407f_7330, reset: 0x1_407f_7000, global: 0x1_4127_c328, recv_lea: Some(0x1_4085_d96c) },
+    Exe { name: "DX12 1.0.12.54", setter: 0x1_407d_00e0, reset: 0x1_407c_fdb0, global: 0x1_4124_4c58, recv_lea: None },
+    Exe { name: "DX11 1.0.12.54", setter: 0x1_407c_d200, reset: 0x1_407c_ced0, global: 0x1_4123_2c58, recv_lea: None },
 ];
 
 /// `lea eax,[rcx-1] ; cmp eax,48Ch ; ja +11h ; mov eax,10h ; cmp ecx,eax ; cmovb ecx,eax ;
@@ -379,10 +387,10 @@ fn fingerprint(exe: &Exe, read: &dyn Fn(u64, usize) -> Vec<u8>) -> Result<(), St
     if !matches(RESET, &read(exe.reset, 11)) {
         return Err(format!("chunk size reset {:#x}: unexpected bytes", exe.reset));
     }
-    if !matches(RECV, &read(exe.recv_lea, 33)) {
-        return Err(format!("receive buffer {:#x}: unexpected bytes", exe.recv_lea));
+    match exe.recv_lea {
+        Some(at) if !matches(RECV, &read(at, 33)) => Err(format!("receive buffer {at:#x}: unexpected bytes")),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 unsafe fn write(at: usize, bytes: &[u8]) -> bool {
@@ -419,12 +427,19 @@ unsafe fn install_chunks(module: usize, chunk: u32) {
         crate::exe::for_this_game(e.name) && fingerprint(e, &read).map_err(|r| reasons.push(format!("{}: {r}", e.name))).is_ok()
     }) else {
         log(&format!(
-            "debit steam : essai de morceaux non posé ({}) ; adresses relevées sur 1.0.12.58 et 1.0.12.74",
+            "debit steam : essai de morceaux non posé ({}) ; adresses relevées sur 1.0.12.58, 1.0.12.74 et 1.0.12.54",
             crate::exe::no_table(&reasons)
         ));
         return;
     };
-    let lea = image(exe.recv_lea);
+    let Some(recv_lea) = exe.recv_lea else {
+        log(&format!(
+            "debit steam : {} sans transport Steam (EOS seul), tampon de réception d'origine, morceaux du jeu",
+            exe.name
+        ));
+        return;
+    };
+    let lea = image(recv_lea);
     let Some(buffer) = buffer_near(lea, RECV_BUFFER as usize) else {
         log("debit steam : pas de tampon à moins de 2 Go de l'exe, essai de morceaux non posé");
         return;
@@ -624,10 +639,11 @@ mod tests {
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// Les entrées de `EXES` sur leurs exes (1.0.12.74 installé ou `CIV6_EXE_74_DIR`, 1.0.12.58
-    /// par `CIV6_EXE_58_DIR`), et aucune autre entrée sur chacun.
+    /// par `CIV6_EXE_58_DIR`, 1.0.12.54 d'Epic dans `binaires_jeu` ou `CIV6_EXE_54_DIR`), et aucune
+    /// autre entrée sur chacun.
     #[test]
     fn chunk_table_on_its_exes() {
         for (i, name) in FILES.iter().enumerate() {
@@ -635,9 +651,11 @@ mod tests {
             let img = crate::pe::Image::file(&file).unwrap();
             let read = |a: u64, n: usize| img.at((a - BASE) as u32, n).map(<[u8]>::to_vec).unwrap_or_default();
             let own = i;
-            assert_eq!(fingerprint(&EXES[own], &read), Ok(()), "{}", EXES[own].name);
+            if let Some(entry) = EXES.get(own) {
+                assert_eq!(fingerprint(entry, &read), Ok(()), "{}", entry.name);
+            }
             for (_, other) in EXES.iter().enumerate().filter(|&(k, _)| k != own) {
-                assert!(fingerprint(other, &read).is_err(), "{} matches {}", other.name, EXES[own].name);
+                assert!(fingerprint(other, &read).is_err(), "{} matches {name} ({own})", other.name);
             }
         }
     }
@@ -664,9 +682,13 @@ mod tests {
                 .collect();
             let recvs: Vec<u64> = crate::pe::find_pattern(code, &crate::pe::pattern(RECV)).into_iter().map(at).collect();
             eprintln!("{path}: setter {setter:#x}, reset {resets:x?}, global {global:#x}, recv_lea {recvs:x?}");
-            assert_eq!((resets.len(), recvs.len()), (1, 1), "{path}");
-            let found = Exe { name: "", setter, reset: resets[0], global, recv_lea: recvs[0] };
+            // 1.0.12.54 (Epic) : transport EOS seul, pas de tampon de réception Steam.
+            let epic = i >= 4;
+            assert_eq!((resets.len(), recvs.len()), (1, !epic as usize), "{path}");
+            let found = Exe { name: "", setter, reset: resets[0], global, recv_lea: recvs.first().copied() };
             assert_eq!(fingerprint(&found, &read), Ok(()), "{path}");
+            let expected = &EXES[i];
+            assert_eq!((expected.setter, expected.reset, expected.global, expected.recv_lea), (setter, resets[0], global, found.recv_lea), "{path}");
         }
     }
 }

@@ -52,6 +52,9 @@ const MAX_CADRES: usize = 48;
 const RTLD_DEFAULT: *mut c_void = -2isize as *mut c_void;
 /// Mots lus en haut de la pile, et objets C++ journalisés au plus.
 const MOTS_PILE: usize = 1024;
+/// Mots de la pile où chercher des adresses de module, et adresses journalisées au plus.
+const MOTS_PILE_CODE: usize = 512;
+const MAX_MOTS_VUS: usize = 24;
 const MAX_OBJETS_PILE: usize = 32;
 /// Entrées d'une table virtuelle comparées à `__cxa_pure_virtual`.
 const ENTREES_VTABLE: usize = 24;
@@ -293,6 +296,20 @@ extern "C" fn gestionnaire(sig: c_int, info: *const u8, uc: *const u8) {
                     }
                     fp = suivant as usize;
                 }
+                // Mots du haut de la pile qui tombent dans un module : quand le saut est allé hors du
+                // code, le premier est l'adresse de retour de l'appelant.
+                let mut vus = 0;
+                for k in 0..MOTS_PILE_CODE {
+                    let Some(v) = lire_u64(sp + 8 * k) else { break };
+                    let texte = situer(v as usize);
+                    if !texte.ends_with("(?)") {
+                        lignes.push(format!("  pile+{:#x} {texte}", 8 * k));
+                        vus += 1;
+                        if vus == MAX_MOTS_VUS {
+                            break;
+                        }
+                    }
+                }
                 // Écrit avant la suite : si une lecture plus bas tournait mal, la pile est déjà là.
                 log(&lignes.join("\n"));
                 lignes.clear();
@@ -342,46 +359,48 @@ pub unsafe fn installer(quand: &str) {
 mod tests {
     use super::*;
 
-    extern "C" {
-        fn fork() -> c_int;
-        fn waitpid(pid: c_int, status: *mut c_int, options: c_int) -> c_int;
-        fn _exit(code: c_int) -> !;
-        fn setenv(name: *const c_char, value: *const c_char, overwrite: c_int) -> c_int;
-    }
-
     #[inline(never)]
     unsafe fn fautif(p: *const u64) -> u64 {
         std::ptr::read_volatile(p)
     }
 
-    /// Dans un processus fils : gestionnaire posé, lecture à l'adresse 8. Le journal (dossier
-    /// temporaire) dit le signal, l'adresse et la pile, et le fils meurt bien du signal.
+    /// Le côté qui plante, lancé seulement par `plantage_journalise` (variable BGE_TEST_PLANTAGE) :
+    /// gestionnaire posé, lecture à l'adresse 8.
+    #[test]
+    fn plantage_enfant() {
+        if std::env::var_os("BGE_TEST_PLANTAGE").is_none() {
+            return;
+        }
+        unsafe {
+            installer("test");
+            fautif(8 as *const u64);
+        }
+    }
+
+    /// Le binaire de test relancé dans un processus neuf (un `fork` d'un processus à plusieurs fils
+    /// peut rester bloqué sur un verrou pris ailleurs) : le journal (dossier temporaire) dit le
+    /// signal, l'adresse et la pile, et le processus meurt bien du signal.
     #[test]
     fn plantage_journalise() {
+        use std::os::unix::process::ExitStatusExt;
         let dir = std::env::temp_dir().join(format!("bge_plantage_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("dylib")).unwrap();
-        let dylibs = std::ffi::CString::new(dir.join("dylib").to_str().unwrap()).unwrap();
-        unsafe {
-            let pid = fork();
-            if pid == 0 {
-                // setenv de la libc, pas std::env::set_var : le verrou de l'environnement de std
-                // peut être tenu par un autre fil de test au moment du fork, et le fils
-                // l'attendrait sans fin.
-                setenv(c"BGE_DYLIBS".as_ptr(), dylibs.as_ptr(), 1);
-                installer("test");
-                fautif(8 as *const u64);
-                _exit(0);
-            }
-            let mut statut = 0;
-            waitpid(pid, &mut statut, 0);
-            assert_eq!(statut & 0x7f, 11, "mort par SIGSEGV (statut {statut:#x})");
-        }
+        let statut = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "macos::plantage::tests::plantage_enfant", "--test-threads=1", "--nocapture"])
+            .env("BGE_TEST_PLANTAGE", "1")
+            .env("BGE_DYLIBS", dir.join("dylib"))
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert_eq!(statut.signal(), Some(11), "mort par SIGSEGV ({statut:?})");
         let journal = std::fs::read_to_string(dir.join("RolloverProxy.log")).unwrap();
         let _ = std::fs::remove_dir_all(&dir);
         assert!(journal.contains("gestionnaire posé test"), "{journal}");
         assert!(journal.contains("plantage : SIGSEGV, adresse 0x8"), "{journal}");
         assert!(journal.contains("  pc 0x"), "{journal}");
+        assert!(journal.contains("  pile+0x"), "{journal}");
         assert!(journal.lines().filter(|l| l.starts_with("  0x")).count() >= 2, "pile : {journal}");
         // Registres : tous, l'adresse fautive (la lecture à 8) et le compte des objets de la pile.
         assert!(journal.contains("plantage : registres (adresse fautive 0x8)"), "{journal}");

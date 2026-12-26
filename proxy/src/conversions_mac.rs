@@ -187,4 +187,11 @@ mod tests {
         // `jmp rel32` final de « joueur humain », après `pop rbp`.
         assert_eq!(patch::cible_rel32_x86(0x9b5e60, &t[0x9b5e60..0x9b5e65]), Some(X86_ETAT.adresse));
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier("GameCore_XP2.dll", &[("joueur humain", HUMAIN.adresse, X86_HUMAIN.adresse)]);
+    }
 }

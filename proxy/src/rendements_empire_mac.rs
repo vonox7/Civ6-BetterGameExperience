@@ -326,4 +326,12 @@ mod tests {
         // Joueur local : mov rax, [rdi+0x248] ; mov eax, [rax+0x2da8].
         assert_eq!(&t[0x4257e4..0x4257f1], &[0x48, 0x8b, 0x87, 0x48, 0x02, 0, 0, 0x8b, 0x80, 0xa8, 0x2d, 0, 0]);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        let paires: Vec<_> = ARM.gestionnaires.iter().zip(&X86.gestionnaires).map(|(a, x)| ("gestionnaire", a.adresse, x.adresse)).collect();
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+    }
 }

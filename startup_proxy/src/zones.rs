@@ -555,8 +555,10 @@ mod tests {
     /// frontière d'instruction (`movaps` commence en 19).
     #[test]
     fn signature_dans_les_exes() {
-        for name in ["CivilizationVI_DX12.exe", "CivilizationVI.exe"] {
-            let Ok(file) = std::fs::read(format!(r"{EXE_DIR}\{name}")) else {
+        // Installed game, and the 1.0.12.54 (Epic) exes kept in `binaires_jeu`.
+        let dirs = [EXE_DIR, concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54")];
+        for (dir, name) in dirs.iter().flat_map(|d| ["CivilizationVI_DX12.exe", "CivilizationVI.exe"].map(|n| (d, n))) {
+            let Ok(file) = std::fs::read(format!(r"{dir}\{name}")) else {
                 eprintln!("absent, test sauté : {name}");
                 continue;
             };

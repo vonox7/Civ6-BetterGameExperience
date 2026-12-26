@@ -87,11 +87,13 @@ struct Exe {
     count: u64,
 }
 
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe { name: "DX12 1.0.12.74", call: 0x1_4083_f6d9, factory: 0x1_407f_ba40, buckets: 0x1_4129_4338, count: 0x1_4129_4340 },
     Exe { name: "DX11 1.0.12.74", call: 0x1_4083_d3a9, factory: 0x1_407f_a940, buckets: 0x1_4128_2338, count: 0x1_4128_2340 },
     Exe { name: "DX12 1.0.12.58", call: 0x1_4083_8c79, factory: 0x1_407f_6100, buckets: 0x1_4128_f338, count: 0x1_4128_f340 },
     Exe { name: "DX11 1.0.12.58", call: 0x1_4083_87e9, factory: 0x1_407f_5a90, buckets: 0x1_4127_c338, count: 0x1_4127_c340 },
+    Exe { name: "DX12 1.0.12.54", call: 0x1_4080_43b9, factory: 0x1_407c_e840, buckets: 0x1_4124_4c68, count: 0x1_4124_4c70 },
+    Exe { name: "DX11 1.0.12.54", call: 0x1_4080_1969, factory: 0x1_407c_b960, buckets: 0x1_4123_2c68, count: 0x1_4123_2c70 },
 ];
 
 type Factory = unsafe extern "C-unwind" fn(*mut c_void, u32, i32) -> *mut u8;
@@ -240,7 +242,7 @@ mod tests {
     }
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {

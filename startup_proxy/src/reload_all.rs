@@ -14,6 +14,11 @@
 //! - every machine ignores the game orders of a reloading player: that player never applies them
 //!   itself, and the copy does not hold them;
 //! - a reloading client keeps the check of its loaded game (`rejoin.rs`): the host waits for it;
+//! - the messages of two players come on two links, so a client held up on the host's link can learn
+//!   that a player has loaded before it learns that this player reloads: that request is then not
+//!   applied, as nothing would ever end it (`load_over`, BGE-DA4955: every order of that player was
+//!   ignored, and the turn never ended). In any case, the host's order that starts a turn
+//!   (`GameUpdate`) ends every reload on a client (`host_starts_turn`);
 //! - a player leaving ends the wait for it (`recheck`); the game only looks again when an answer
 //!   arrives.
 //! No reload of everyone starts in a turn where a player left (`note_left`, BGE-9AAB65): checks
@@ -27,7 +32,7 @@
 //! here could not be installed keeps every check after a load, for the same reason.
 //!
 //! Needs `rejoin.rs` (session, barrier) and, on the host, `sync_notes.rs`. Settings: `reload_all=off`
-//! keeps the game's own reload when this machine hosts. Addresses of both exes of 2026-11-05, checked at startup.
+//! keeps the game's own reload when this machine hosts. Addresses of the six exes, checked at startup.
 
 use crate::exe::rd;
 use crate::{log, patch, win};
@@ -57,9 +62,16 @@ struct Exe {
     /// that test. The message is in r15 there.
     ignore_call: u64,
     waiting_test: u64,
+    /// NetSnapshotProcessed (a player's load is over): vtable, process.
+    loaded_vtable: u64,
+    loaded_process: u64,
+    /// NetGameCoreMessage (a game order): vtable, text. Never hooked, read only to confirm where the
+    /// order's ID is (`order_id`).
+    order_vtable: u64,
+    order_text: u64,
 }
 
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         name: "DX12 1.0.12.74",
         request_vtable: 0x1_4105_0cd0,
@@ -71,6 +83,10 @@ const EXES: [Exe; 4] = [
         check_process: 0x1_4080_fb90,
         ignore_call: 0x1_4084_3fb8,
         waiting_test: 0x1_4084_19d0,
+        loaded_vtable: 0x1_4105_0d20,
+        loaded_process: 0x1_4081_1060,
+        order_vtable: 0x1_40fe_0178,
+        order_text: 0x1_4026_7360,
     },
     Exe {
         name: "DX11 1.0.12.74",
@@ -83,6 +99,10 @@ const EXES: [Exe; 4] = [
         check_process: 0x1_4080_eb10,
         ignore_call: 0x1_4084_1c88,
         waiting_test: 0x1_4083_f6a0,
+        loaded_vtable: 0x1_4104_17e0,
+        loaded_process: 0x1_4080_ffe0,
+        order_vtable: 0x1_40fd_0c78,
+        order_text: 0x1_4026_6320,
     },
     Exe {
         name: "DX12 1.0.12.58",
@@ -95,6 +115,10 @@ const EXES: [Exe; 4] = [
         check_process: 0x1_4080_a380,
         ignore_call: 0x1_4083_d558,
         waiting_test: 0x1_4083_af70,
+        loaded_vtable: 0x1_4104_ba80,
+        loaded_process: 0x1_4080_b850,
+        order_vtable: 0x1_40fd_ae98,
+        order_text: 0x1_4026_2020,
     },
     Exe {
         name: "DX11 1.0.12.58",
@@ -107,16 +131,66 @@ const EXES: [Exe; 4] = [
         check_process: 0x1_4080_9b20,
         ignore_call: 0x1_4083_d0c8,
         waiting_test: 0x1_4083_aae0,
+        loaded_vtable: 0x1_4103_b540,
+        loaded_process: 0x1_4080_aff0,
+        order_vtable: 0x1_40fc_a9e8,
+        order_text: 0x1_4026_0b40,
+    },
+    Exe {
+        name: "DX12 1.0.12.54",
+        request_vtable: 0x1_4100_4670,
+        request_process: 0x1_407d_b100,
+        request_ctor: 0x1_407d_8060,
+        ack_vtable: 0x1_4100_46e8,
+        ack_process: 0x1_407d_9c80,
+        check_vtable: 0x1_4100_2d88,
+        check_process: 0x1_407d_9bb0,
+        ignore_call: 0x1_4080_8c98,
+        waiting_test: 0x1_4080_66b0,
+        loaded_vtable: 0x1_4100_46c0,
+        loaded_process: 0x1_407d_b080,
+        order_vtable: 0x1_40f9_74f8,
+        order_text: 0x1_4023_adc0,
+    },
+    Exe {
+        name: "DX11 1.0.12.54",
+        request_vtable: 0x1_40ff_50d0,
+        request_process: 0x1_407d_8440,
+        request_ctor: 0x1_407d_5350,
+        ack_vtable: 0x1_40ff_5148,
+        ack_process: 0x1_407d_6fc0,
+        check_vtable: 0x1_40ff_37e8,
+        check_process: 0x1_407d_6ef0,
+        ignore_call: 0x1_4080_6248,
+        waiting_test: 0x1_4080_3c60,
+        loaded_vtable: 0x1_40ff_5120,
+        loaded_process: 0x1_407d_83c0,
+        order_vtable: 0x1_40f8_8048,
+        order_text: 0x1_4023_9220,
     },
 ];
 
-/// The "process" entry of message vtables (destructor, text, write, read, process).
+/// The "text" and "process" entries of message vtables (destructor, text, write, read, process).
+const TEXT: u64 = 1;
 const PROCESS: u64 = 4;
-/// Starts of the three process functions, of the constructor and of the waiting test.
+/// Starts of the process functions, of the constructor and of the waiting test.
 const REQUEST_START: [u8; 16] = [0x48, 0x85, 0xd2, 0x74, 0x60, 0x48, 0x89, 0x5c, 0x24, 0x10, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48];
 const ACK_START: [u8; 16] = [0x48, 0x83, 0xec, 0x28, 0x4c, 0x8b, 0xc2, 0x8b, 0x51, 0x38, 0x83, 0xfa, 0xff, 0x74, 0x27, 0x49];
 const CHECK_START: [u8; 16] = [0x40, 0x55, 0x48, 0x8d, 0x6c, 0x24, 0xa9, 0x48, 0x81, 0xec, 0x90, 0x00, 0x00, 0x00, 0x0f, 0xb6];
 const WAITING_START: [u8; 16] = [0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0x19, 0x48, 0x8b, 0xf9];
+/// Up to `call [rax+158h]`, the network player of the ID at + 0x38.
+const LOADED_START: [u8; 41] = [
+    0x48, 0x85, 0xd2, 0x74, 0x77, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0x02, 0x48, 0x8b, 0xfa, 0x8b,
+    0x51, 0x38, 0x48, 0x8b, 0xf1, 0x48, 0x8b, 0xcf, 0x48, 0x89, 0x5c, 0x24, 0x30, 0xff, 0x90, 0x58, 0x01, 0x00, 0x00,
+];
+/// Further: `cmp byte [rsi+3Ch],0 ; jne`, "information only".
+const LOADED_INFO_AT: u64 = 0x3f;
+const LOADED_INFO: [u8; 5] = [0x80, 0x7e, 0x3c, 0x00, 0x75];
+/// `mov edx,[rcx+48h] ; test rdx,rdx ; je ; mov rax,[rcx+38h]`: the size, then the order, whose first
+/// four bytes are its ID ("MsgHash(%u) Size(%i)").
+const ORDER_TEXT_START: [u8; 24] = [
+    0x48, 0x83, 0xec, 0x38, 0x4c, 0x8b, 0xda, 0x4d, 0x8b, 0xd0, 0x8b, 0x51, 0x48, 0x85, 0xd2, 0x74, 0x22, 0x48, 0x8b, 0x41, 0x38, 0x4c, 0x8d, 0x05,
+];
 /// The constructor up to `mov edx,4e7h` (the message type), then `lea rax,[vtable]` at + 0x24.
 const CTOR_START: [u8; 28] = [
     0x48, 0x89, 0x5c, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57, 0x48, 0x83, 0xec, 0x20, 0x41, 0x8b, 0xf0, 0x8b, 0xda, 0x45, 0x33,
@@ -132,11 +206,15 @@ const IGNORE_AFTER: [u8; 24] = [
 ];
 
 // Message: type, sender, first field. Requests: player, reason. Answers: player. Checks: test flag.
+// "Load is over": player, information only. Game orders: the order, its size.
 const MSG_TYPE: usize = 0x18;
 const MSG_SENDER: usize = 0x24;
 const MSG_PLAYER: usize = 0x38;
 const MSG_REASON: usize = 0x3c;
 const MSG_TEST: usize = 0x38;
+const MSG_INFO_ONLY: usize = 0x3c;
+const MSG_ORDER: usize = 0x38;
+const MSG_ORDER_SIZE: usize = 0x48;
 // Session: broadcast, local player, host player, network player by ID.
 const SESSION_BROADCAST: usize = 0xb8;
 const SESSION_LOCAL: usize = 0x148;
@@ -155,6 +233,7 @@ static REQUEST_ORIG: AtomicUsize = AtomicUsize::new(0);
 static ACK_ORIG: AtomicUsize = AtomicUsize::new(0);
 static CHECK_ORIG: AtomicUsize = AtomicUsize::new(0);
 static WAITING_ORIG: AtomicUsize = AtomicUsize::new(0);
+static LOADED_ORIG: AtomicUsize = AtomicUsize::new(0);
 type Process = unsafe extern "system" fn(usize, usize);
 type WaitingTest = unsafe extern "system" fn(usize) -> u8;
 type WaitingTestHook = unsafe extern "system" fn(usize, usize) -> u8;
@@ -286,12 +365,20 @@ unsafe extern "system" fn on_request(msg: usize, session: usize) {
     }
     let (sender, player, reason) = (rd::<i32>(msg + MSG_SENDER), rd::<i32>(msg + MSG_PLAYER), rd::<i32>(msg + MSG_REASON));
     let (local, host_id) = (local_player(session), host_player(session));
+    // On a client, about a load that player has already finished: the game's own handling would put
+    // up its "waits for the game" mark, which only the message already received takes down.
+    let early = take_early(player);
     match classify(local == host_id, local, host_id, sender, player, reason, reloading(session, player)) {
         Request::Plain => original(msg, session),
         Request::Drop => log(&format!("reload: player {player}'s own request dropped, its copy is on its way")),
         Request::Reload { keep } => {
             // On a client, the host reloads too: its own request follows.
-            RELOADING.fetch_or(bit(player) | bit(host_id), Ordering::Relaxed);
+            RELOADING.fetch_or(bit(host_id), Ordering::Relaxed);
+            if early {
+                log(&format!("reload: the host's request for player {player} came after the end of that player's load, not applied"));
+                return;
+            }
+            RELOADING.fetch_or(bit(player), Ordering::Relaxed);
             original(msg, session);
             MARKED.fetch_or(bit(player), Ordering::Relaxed);
             if keep {
@@ -329,9 +416,39 @@ unsafe extern "system" fn on_check(msg: usize, session: usize) {
     original(msg, session)
 }
 
+/// Replaces `NetSnapshotProcessed::Process`: notes a load that is over before its request came.
+unsafe extern "system" fn on_loaded(msg: usize, session: usize) {
+    if msg != 0 && session != 0 {
+        let player = rd::<i32>(msg + MSG_PLAYER);
+        let p = net_player(session, player);
+        let waiting = (p != 0).then(|| rd::<u8>(p + PLAYER_WAITING) != 0);
+        load_over(local_player(session), host_player(session), player, rd::<u8>(msg + MSG_INFO_ONLY) != 0, waiting);
+    }
+    let original: Process = std::mem::transmute(LOADED_ORIG.load(Ordering::Relaxed));
+    original(msg, session)
+}
+
+/// The ID of the order a game message carries.
+unsafe fn order_id(msg: usize) -> Option<u32> {
+    let order: usize = rd(msg + MSG_ORDER);
+    (order != 0 && rd::<u32>(msg + MSG_ORDER_SIZE) >= 4).then(|| rd::<u32>(order))
+}
+
+/// The host starts a turn, on a client that does not wait for a copy: nobody reloads any more.
+unsafe fn turn_starts(session: usize) {
+    let left: Vec<String> = (0..MAX_PLAYERS)
+        .filter(|p| MARKED.load(Ordering::Relaxed) & bit(*p) != 0 && reloading(session, *p))
+        .map(|p| p.to_string())
+        .collect();
+    if !left.is_empty() {
+        log(&format!("reload: the host starts the turn, player(s) {} no longer counted as reloading", left.join(", ")));
+    }
+    host_starts_turn();
+}
+
 /// Replaces the receive path's "the local player waits for its copy" test, which makes the game
 /// ignore a game message: also a game order from a player that reloads and whose request has been
-/// seen here.
+/// seen here. The host's order that starts a turn ends that first.
 unsafe extern "system" fn on_waiting_test(session: usize, msg: usize) -> u8 {
     let original: WaitingTest = std::mem::transmute(WAITING_ORIG.load(Ordering::Relaxed));
     let waiting = original(session);
@@ -339,6 +456,12 @@ unsafe extern "system" fn on_waiting_test(session: usize, msg: usize) -> u8 {
         return waiting;
     }
     let sender = rd::<i32>(msg + MSG_SENDER);
+    if order_id(msg) == Some(ORDER_GAME_UPDATE) {
+        let host_id = host_player(session);
+        if sender == host_id && local_player(session) != host_id {
+            turn_starts(session);
+        }
+    }
     if MARKED.load(Ordering::Relaxed) & bit(sender) != 0 && reloading(session, sender) {
         log(&format!("reload: game order from player {sender} ignored, sent before its load"));
         return 1;
@@ -398,20 +521,28 @@ pub(crate) unsafe extern "C-unwind" fn lua_recheck(l: *mut c_void) -> i32 {
 }
 
 /// Checks this table against an exe; `read(address, n)` returns n bytes (fewer when out of the
-/// image), `delta` is added to the addresses stored in the image (0 in the file).
-fn fingerprint<'a>(t: &Exe, delta: u64, read: impl Fn(u64, usize) -> &'a [u8]) -> Result<(), String> {
-    for (name, vtable, process, start) in [
-        ("snapshot request", t.request_vtable, t.request_process, &REQUEST_START),
-        ("sync answer", t.ack_vtable, t.ack_process, &ACK_START),
-        ("sync check", t.check_vtable, t.check_process, &CHECK_START),
+/// image), `delta` is added to the addresses stored in the image (0 in the file). `behind_relink` is
+/// the function `relink.rs` calls from its own hook on the "load is over" entry (0 without one).
+fn fingerprint<'a>(t: &Exe, delta: u64, behind_relink: u64, read: impl Fn(u64, usize) -> &'a [u8]) -> Result<(), String> {
+    for (name, vtable, entry, process, start) in [
+        ("snapshot request", t.request_vtable, PROCESS, t.request_process, &REQUEST_START[..]),
+        ("sync answer", t.ack_vtable, PROCESS, t.ack_process, &ACK_START[..]),
+        ("sync check", t.check_vtable, PROCESS, t.check_process, &CHECK_START[..]),
+        ("load is over", t.loaded_vtable, PROCESS, t.loaded_process, &LOADED_START[..]),
+        ("game order", t.order_vtable, TEXT, t.order_text, &ORDER_TEXT_START[..]),
     ] {
-        let slot = read(vtable + 8 * PROCESS, 8);
-        if slot.len() != 8 || u64::from_le_bytes(slot.try_into().unwrap()) != process.wrapping_add(delta) {
+        let slot = read(vtable + 8 * entry, 8);
+        let expected = process.wrapping_add(delta);
+        let hooked = vtable == t.loaded_vtable && behind_relink == expected;
+        if slot.len() != 8 || (u64::from_le_bytes(slot.try_into().unwrap()) != expected && !hooked) {
             return Err(format!("{name}: the vtable at {vtable:#x} does not hold {process:#x}"));
         }
         if read(process, start.len()) != start {
             return Err(format!("{name}: unexpected bytes at {process:#x}"));
         }
+    }
+    if read(t.loaded_process + LOADED_INFO_AT, LOADED_INFO.len()) != LOADED_INFO {
+        return Err(format!("load is over: unexpected bytes at {:#x}", t.loaded_process + LOADED_INFO_AT));
     }
     let c = read(t.request_ctor, CTOR_VTABLE_AT + 7);
     if c.len() != CTOR_VTABLE_AT + 7 || c[..CTOR_START.len()] != CTOR_START || c[CTOR_VTABLE_AT..CTOR_VTABLE_AT + 3] != [0x48, 0x8d, 0x05] {
@@ -434,13 +565,15 @@ fn fingerprint<'a>(t: &Exe, delta: u64, read: impl Fn(u64, usize) -> &'a [u8]) -
     Ok(())
 }
 
-/// Puts `hook` in a vtable's process entry.
-unsafe fn hook_process(module: usize, vtable: u64, hook: Process) -> bool {
+/// Puts `hook` in a vtable's process entry, after storing what it holds in `original`: the entry is
+/// live at once. That is the game's function, or `relink.rs`'s hook (`fingerprint`).
+unsafe fn hook_process(module: usize, vtable: u64, hook: Process, original: &AtomicUsize) -> bool {
     let slot = (module + (vtable + 8 * PROCESS - BASE) as usize) as *mut usize;
     let mut old = 0u32;
     if win::VirtualProtect(slot.cast(), 8, win::PAGE_EXECUTE_READWRITE, &mut old) == 0 {
         return false;
     }
+    original.store(*slot, Ordering::Relaxed);
     *slot = hook as usize;
     win::VirtualProtect(slot.cast(), 8, old, &mut old);
     true
@@ -462,9 +595,10 @@ pub unsafe fn install() {
     let module = win::GetModuleHandleW(std::ptr::null()) as usize;
     let image = |address: u64| module + (address - BASE) as usize;
     let delta = (module as u64).wrapping_sub(BASE);
+    let behind_relink = crate::relink::snapshot_processed() as u64;
     let mut reasons = Vec::new();
     let Some(i) = EXES.iter().position(|t| {
-        crate::exe::for_this_game(t.name) && fingerprint(t, delta, |address, n| std::slice::from_raw_parts(image(address) as *const u8, n)).map_err(|e| reasons.push(format!("{}: {e}", t.name))).is_ok()
+        crate::exe::for_this_game(t.name) && fingerprint(t, delta, behind_relink, |address, n| std::slice::from_raw_parts(image(address) as *const u8, n)).map_err(|e| reasons.push(format!("{}: {e}", t.name))).is_ok()
     }) else {
         crate::rejoin::never_skip();
         log(&format!("reload: unknown exe ({}), not installed; every check after a load is kept", crate::exe::no_table(&reasons)));
@@ -493,14 +627,13 @@ pub unsafe fn install() {
     }
     MODULE.store(module, Ordering::Relaxed);
     WAITING_ORIG.store(image(t.waiting_test), Ordering::Relaxed);
-    // Each original is stored before its entry is replaced: the entry is live at once.
-    for (name, vtable, process, hook, original) in [
-        ("snapshot request", t.request_vtable, t.request_process, on_request as Process, &REQUEST_ORIG),
-        ("sync answer", t.ack_vtable, t.ack_process, on_ack as Process, &ACK_ORIG),
-        ("sync check", t.check_vtable, t.check_process, on_check as Process, &CHECK_ORIG),
+    for (name, vtable, hook, original) in [
+        ("snapshot request", t.request_vtable, on_request as Process, &REQUEST_ORIG),
+        ("sync answer", t.ack_vtable, on_ack as Process, &ACK_ORIG),
+        ("sync check", t.check_vtable, on_check as Process, &CHECK_ORIG),
+        ("load end", t.loaded_vtable, on_loaded as Process, &LOADED_ORIG),
     ] {
-        original.store(image(process), Ordering::Relaxed);
-        if !hook_process(module, vtable, hook) {
+        if !hook_process(module, vtable, hook, original) {
             crate::rejoin::never_skip();
             log(&format!("reload: VirtualProtect failed for the {name}, not installed; every check after a load is kept"));
             return;
@@ -508,6 +641,7 @@ pub unsafe fn install() {
     }
     if let Some(rel) = rel {
         patch::write_rel32(image(t.ignore_call), rel);
+        SEES_TURN_START.store(true, Ordering::Relaxed);
     }
     TABLE.store(i, Ordering::Relaxed);
     let host = if enabled(&cfg) { "" } else { "; reload_all=off, not started by this machine" };
@@ -519,7 +653,7 @@ mod tests {
     use super::*;
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {
@@ -544,7 +678,7 @@ mod tests {
             };
             let read = |address: u64, n: usize| offset(&file, address).map_or(&[][..], |o| &file[o..][..n]);
             for (j, t) in EXES.iter().enumerate() {
-                let r = fingerprint(t, 0, read);
+                let r = fingerprint(t, 0, 0, read);
                 if i == j {
                     assert_eq!(r, Ok(()), "{} on {name}", t.name);
                 } else {

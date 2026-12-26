@@ -445,4 +445,20 @@ mod tests {
         assert!(contient(0xc44150, 0x100, &[0x48, 0x8b, 0x98, 0xa0, 0x0f, 0, 0]), "mov rbx, [rax+0xfa0]");
         assert!(contient(0xc44150, 0x100, &[0x41, 0xc7, 0x44, 0xb7, 0x04, 1, 0, 0, 0]), "mov [r15+rsi*4+4], 1");
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        // arm64 : les valeurs de l'autre branche des constantes, relevées par les tests arm64.
+        let paires = [
+            ("PlayerManager", 0x9eba84, X86_GESTION_JOUEURS),
+            ("configuration du joueur", 0x383328, X86_CONFIG_JOUEUR),
+            ("type de dirigeant", 0x38a0cc, X86_TYPE_LEADER),
+            ("a rencontré", 0x91fb20, X86_A_RENCONTRE),
+        ];
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+        let ici: Vec<usize> = paires.iter().map(|p| if cfg!(target_arch = "x86_64") { p.2 } else { p.1 }).collect();
+        assert_eq!(ici, [GESTION_JOUEURS, CONFIG_JOUEUR, TYPE_LEADER, A_RENCONTRE]);
+    }
 }

@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="ja_JP">
 			<Text>再読み込みのたびに、前回のロードから何も変わっていなくても、ゲームは構成データベースを作り直し、テキストを元に戻します。変更がなければ両方を保持します。ゲームのルールは通常どおり読み込み直されます（再読み込み1回あたり約3秒）。次回のゲーム起動時に有効になります。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="ja_JP">
+			<Text>Modデータベースを繰り返しロックせずに読み込む</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="ja_JP">
+			<Text>ゲームはModを構成するたびに（ロビーを開く、メニューに戻る、ロード時）、小さな読み込みごとにModデータベースのファイルをロックし、解除します。代わりに、この処理の間は1つのロックを保持します。Modやゲームの内容は変わりません。次回のゲーム起動時に有効になります。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="ja_JP">
+			<Text>ゲームのテキストを直接検索</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="ja_JP">
+			<Text>Modを構成するたびに、ゲームは約15,000件のテキストを1件ずつ読み直し、そのたびに12言語を並べ替えます。使用中の言語のテキストを直接検索し、見つからない場合だけ元の検索を使います。表示されるテキストは同じです。次回のゲーム起動時に有効になります。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="ja_JP">
+			<Text>ゲームのデータベースでメモリ統計を取らない</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="ja_JP">
+			<Text>ゲームのデータベースエンジン（SQLite）はメモリ割り当てのたびに統計を取り、処理が遅くなります。この統計を無効にします。データベースの内容は変わりません。次回のゲーム起動時に有効になります。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="ja_JP">
 			<Text>ロードの最後に待機しない</Text>
 		</Row>
@@ -337,6 +355,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="ja_JP">
 			<Text>Team Resource Visibility Sharing（号码菌）に基づく。チームメイトには見えていて自分にはまだ見えない資源を、薄いアイコンでマップに表示します。表示のみで、ゲームには何も影響しません。このMODが有効な場合はそれに代わります。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="ja_JP">
+			<Text>MPHのプリセットでチームとホストのスロットを自動設定</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="ja_JP">
+			<Text>ゲームをホストしてMultiplayer HelperのプリセットCWC、CivFR Squadrons、CPL Premier League、PPL Duel、PPL Teamのいずれかを選ぶと、各スロットに順番にチームが割り当てられます。1v1は1-2、2v2は1-2-2-1、3v3は1-2-2-1-1-2、4v4は1-2-2-1-2-1-1-2です。チームが再設定されるのはプリセットかスロット数が変わったときだけで、手動で変えたチームはそのまま残ります。ホストの設定だけが有効です。 PPL DuelとPPL Teamでは、ロビーの2番目のスロットが空いているかAIの場合、ホストもそこへ移動します。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="ja_JP">
 			<Text>読み込んだスクリプトと XML を記録</Text>

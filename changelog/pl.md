@@ -2,6 +2,65 @@
 
 [English](../CHANGELOG.md) · inne języki: zobacz [listę zmian po angielsku](../CHANGELOG.md).
 
+## BetterGameExperience 0.17.0
+
+W grze wieloosobowej wszyscy ludzcy gracze muszą mieć 0.17.0, aby działały poprawki
+**[wszyscy gracze]**: poczekalnia, w której są 0.16.0 i 0.17.0, je wyłącza.
+
+### Instalacja i aktualizacje
+- **Epic Games Store (wersja zapoznawcza)**: BetterGameExperience obsługuje teraz wersję gry z Epic
+  Games (1.0.12.54). Instalator znajduje ją przez launcher Epic i umieszcza swoje pliki obok exe gry.
+  Dwa dodatki sieciowe pozostają tylko dla Steam, bo transport Epic ich nie potrzebuje albo na nie nie
+  pozwala: dzielenie dużych wiadomości i przekazywanie przez hosta utraconego połączenia. Jeszcze nie
+  sprawdzone w prawdziwej grze: dajcie znać, co widzicie.
+- **Uruchamianie ze Steam na macOS**: gra nie startowała z opcji uruchamiania Steam, bo Steam przekazuje
+  pakiet aplikacji zamiast jej pliku wykonywalnego. Launcher uruchamia teraz plik wykonywalny pakietu.
+  Wkład: theflogat.
+- **Instalator**: mniej fałszywych alarmów antywirusów (instalator nie usuwa już starszych instalatorów
+  z folderu pobranych plików i prościej wykrywa uruchomioną grę), logo BetterGameExperience jako ikona
+  w Windows i macOS, a instalator Windows jest publikowany także osobno obok swojego zipa.
+
+### Poprawki gry wieloosobowej [wszyscy gracze]
+- **SI religijna i desynchronizacje**: w każdej turze każdy komputer od nowa wyliczał cele nawracania
+  religijnej SI dla wszystkich cywilizacji, łącznie z ludźmi, w momencie zależnym od komputera. Ta lista
+  stanowiła prawie wszystkie desynchronizacje w raportach błędów, a używa jej tylko SI. Nie jest już
+  wyliczana dla graczy ludzkich; gracze SI ją zachowują. Windows i macOS.
+
+### Tryb wieloosobowy
+- **Gra zablokowana na turze martwego gracza**: tura cywilizacji, która zginęła, mogła znów stać się
+  aktywna i nikt jej nie kończył, więc tura gry nigdy się nie kończyła. Host kończy ją teraz jak turę
+  nieobecnego gracza.
+- **Wyrzuceni gracze zachowują miejsce człowieka**: wyrzucony gracz przechodził do SI, którą każdy
+  komputer prowadził wtedy osobno. Teraz pozostaje człowiekiem jak gracz, który się rozłączył, a host
+  kończy jego tury do jego powrotu. Obsługa rozłączeń się zmieniła: poczekalnia, w której są 0.16.0
+  i 0.17.0, już jej nie dzieli, wszyscy potrzebują do tego 0.17.0.
+- **„Game settings differ from the host's" między Makiem a PC**: to ostrzeżenie pojawiało się w każdej
+  poczekalni z graczami Mac i Windows, bo trzy opcje BetterGameExperience były liczone tylko w Windows.
+  Teraz są liczone wszędzie. Wkład: theflogat.
+- **Pingi zablokowane na 0 ms w transporcie Epic i crossplay**: poprawka, dzięki której pingi w Steam
+  są mierzone, obejmuje teraz także ten transport.
+- **Presety Multiplayer Helper**: poprawione presety PPL (PPL Team w Small, poziom morza, Pangaea Ultima,
+  wioski plemienne, nazwa francuska), PPL Team nie wymusza już 12 miast-państw, a liczba miast-państw
+  wybrana przez hosta zostaje przy zmianie rozmiaru mapy. Przy presetach CWC, CivFR Squadrons, CPL
+  Premier League, PPL Duel i PPL Team miejsca dostają drużyny po kolei (1-2-2-1 w 2v2), a przy PPL Duel
+  i PPL Team host przechodzi na 2. miejsce (ustawienie **Automatyczne drużyny i miejsce hosta dla
+  presetów MPH**, domyślnie włączone). Windows i macOS.
+
+### macOS
+Większość dodatków, które były tylko dla Windows, jest teraz także na Macu. Częściowo wkład: theflogat.
+- **Interfejs**: postęp technologii i ustroju jako x/y (+z), odznaka dzielnic i zgromadzona produkcja
+  na banerze miasta, tury szlaków handlowych na flagach jednostek, tury produkcji ze stałymi premiami
+  ustroju, plony imperium odświeżane po gubernatorach i wielkich postaciach, minimapa i kamera na całą
+  mapę od początku, szybsza animacja ataku nuklearnego, pingi drużynowe, wbudowane mody interfejsu
+  (baner miasta, polityki, raporty…) i poprawki tekstów z Windows. Wersja BetterGameExperience jest
+  widoczna w menu głównym i w raportach błędów.
+- **Sieć i synchronizacja**: ochrona przed błędnymi wiadomościami sieciowymi, sprawdzanie i naprawa
+  synchronizacji przez hosta, utracone połączenia przekazywane przez hosta, ponowne wysyłanie pingów
+  bez odpowiedzi, brak umów z człowiekiem w trakcie przetwarzania tury oraz lżejsze pierwsze ładowanie
+  z Multiplayer Helper.
+- **Szybkość**: szybsze przetwarzanie tury (zgrupowane aktualizacje miast i dyplomacji, szybsza
+  triangulacja mapy, zapamiętane plony pól, szybsze sprawdzanie ulepszeń).
+
 ## BetterGameExperience 0.16.0
 
 W grze wieloosobowej wszyscy ludzcy gracze muszą mieć 0.16.0, aby działały poprawki

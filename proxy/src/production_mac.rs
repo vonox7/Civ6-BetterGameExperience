@@ -247,4 +247,12 @@ mod tests {
             assert_eq!([&pousse[..], suite].concat(), &t[f.adresse..f.adresse + prologue], "{} x86_64 : prologue", f.nom);
         }
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier("GameCore_XP2.dll", &[("joueur par id", PAR_ID, x86::PAR_ID)]);
+        assert_eq!(PAR_ID_ICI, if cfg!(target_arch = "x86_64") { x86::PAR_ID } else { PAR_ID });
+    }
 }

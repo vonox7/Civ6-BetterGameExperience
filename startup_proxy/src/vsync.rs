@@ -263,14 +263,18 @@ mod tests {
         assert_eq!(intervalle_voulu(2, true), 2, "autre intervalle : rien ne change");
     }
 
+    /// Dans chaque exe connu qui est là (1.0.12.74, 1.0.12.58, 1.0.12.54 d'Epic ; DX12 et DX11) :
+    /// un seul `::Begin()` et un seul `::End()` qui citent leur chaîne, et un seul site `Present`,
+    /// celui du DX12 ou celui du DX11 selon l'exe.
     #[test]
-    fn motifs_uniques_dans_l_exe_dx12() {
-        let Ok(exe) = std::fs::read(r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam\CivilizationVI_DX12.exe")
-        else {
-            return;
-        };
-        assert_eq!(motifs::trouver(&exe, &motifs::motif(SITE_PRESENT)).len(), 1);
-        assert_eq!(motifs::trouver(&exe, &motifs::motif(DEBUT)).len(), 2, "départagées par la chaîne");
-        assert_eq!(motifs::trouver(&exe, &motifs::motif(FIN)).len(), 1);
+    fn sites_dans_les_exes() {
+        crate::motifs::pour_chaque_exe(|chemin, dx11, image| unsafe {
+            assert_eq!(motifs::chercher(image, &motifs::motif(DEBUT)).len(), 2, "départagées par la chaîne ({chemin})");
+            let debut = fonction(image, DEBUT, b"LoadGameViewState::Begin()").unwrap_or_else(|e| panic!("{chemin}: {e}"));
+            let fin = fonction(image, FIN, b"LoadGameViewState::End()").unwrap_or_else(|e| panic!("{chemin}: {e}"));
+            assert_ne!(debut, fin);
+            let (dx12_sites, dx11_sites) = (motifs::chercher(image, &motifs::motif(SITE_PRESENT)).len(), motifs::chercher(image, &motifs::motif(SITE_PRESENT_DX11)).len());
+            assert_eq!((dx12_sites, dx11_sites), if dx11 { (0, 1) } else { (1, 0) }, "{chemin}");
+        });
     }
 }

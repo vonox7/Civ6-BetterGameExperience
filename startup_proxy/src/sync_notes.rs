@@ -39,7 +39,7 @@ struct Exe {
     add_create: u64,
 }
 
-const EXES: [Exe; 4] = [
+const EXES: [Exe; 6] = [
     Exe {
         name: "DX12 1.0.12.74",
         check_call: 0x1_407f_9d26,
@@ -83,6 +83,28 @@ const EXES: [Exe; 4] = [
         map_insert: 0x1_407e_c4d0,
         missing_call: 0x1_407f_171f,
         add_create: 0x1_407f_2940,
+    },
+    Exe {
+        name: "DX12 1.0.12.54",
+        check_call: 0x1_407c_cc56,
+        handler: 0x1_407c_9510,
+        repair_call: 0x1_407c_a0dd,
+        add_repair: 0x1_407c_b950,
+        extra_call: 0x1_407c_9be9,
+        map_insert: 0x1_407c_51f0,
+        missing_call: 0x1_407c_a5ff,
+        add_create: 0x1_407c_b820,
+    },
+    Exe {
+        name: "DX11 1.0.12.54",
+        check_call: 0x1_407c_9ee6,
+        handler: 0x1_407c_67a0,
+        repair_call: 0x1_407c_736d,
+        add_repair: 0x1_407c_8be0,
+        extra_call: 0x1_407c_6e79,
+        map_insert: 0x1_407c_2760,
+        missing_call: 0x1_407c_788f,
+        add_create: 0x1_407c_8ab0,
     },
 ];
 
@@ -340,7 +362,7 @@ mod tests {
     use super::*;
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
-    const FILES: [&str; 4] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
+    const FILES: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
     /// File offset of a virtual address, from the PE section table.
     fn offset(file: &[u8], address: u64) -> Option<usize> {

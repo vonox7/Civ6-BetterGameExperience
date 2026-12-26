@@ -337,4 +337,15 @@ mod tests {
         // Méthode +0x20 de l'élément : voix en +0x10 + 4 × joueur.
         assert_eq!(t[0xc3a80b..0xc3a80f], [0x89, 0x54, 0x87, 0x10]);
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        let paires: Vec<_> = APPELEES[..7].iter().zip(&X86_APPELEES[..7]).map(|(a, x)| (a.nom, a.adresse, x.adresse)).collect();
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+        let ici = if cfg!(target_arch = "x86_64") { &X86_APPELEES } else { &APPELEES };
+        let appelees = [EST_SEGMENT, INDICE_RESOLUTION, FAVEUR_JOUEUR, PARAMETRES_CONGRES, COUT_VOIX, CHANGER_FAVEUR, ELEMENT_PROPOSITION];
+        assert_eq!(appelees.to_vec(), ici[..7].iter().map(|f| f.adresse).collect::<Vec<_>>(), "adresses de l'architecture en cours");
+    }
 }

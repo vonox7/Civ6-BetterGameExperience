@@ -123,10 +123,22 @@ mod tests {
         r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam\CivilizationVI.exe",
     ];
 
+    /// Les exe installés, et ceux des versions archivées dans `binaires_jeu` (dont la 1.0.12.54
+    /// d'Epic Games).
+    fn exes() -> Vec<String> {
+        let mut v: Vec<String> = EXES.iter().map(|s| s.to_string()).collect();
+        for version in ["1.0.12.58", "1.0.12.74", "1.0.12.54"] {
+            for exe in ["CivilizationVI.exe", "CivilizationVI_DX12.exe"] {
+                v.push(format!(concat!(env!("CARGO_MANIFEST_DIR"), "/../binaires_jeu/{}/{}"), version, exe));
+            }
+        }
+        v
+    }
+
     #[test]
     fn signature_unique_dans_les_deux_exe() {
         assert_eq!(SAUT, 0x2f);
-        for path in EXES {
+        for path in &exes() {
             let Ok(data) = std::fs::read(path) else {
                 eprintln!("absent, test sauté : {path}");
                 continue;

@@ -399,4 +399,12 @@ mod tests {
         assert_eq!(rip(0xbe7350), X86_64.parametres, "lea rax, [rip + paramètres]");
         assert_eq!(t[0xbe7357..0xbe735e], [0x44, 0x8b, 0xa8, 0x8c, 0x05, 0, 0], "mov r13d, [rax+0x58c]");
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        let paires: Vec<_> = ARM64.appelees.iter().zip(&X86_64.appelees).map(|(a, x)| (a.nom, a.adresse, x.adresse)).collect();
+        super::super::cibles::verifier("GameCore_XP2.dll", &paires);
+    }
 }

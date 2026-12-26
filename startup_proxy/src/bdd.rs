@@ -65,7 +65,7 @@ const ACTIONS: usize = 0x208;
 /// type u32 en +0x10, gestionnaire en +0x18).
 const GESTIONNAIRES: usize = 0xc8;
 /// Objet de `UpdateContent` : cadre de mods (premier argument de l'application des composants).
-const CADRE: usize = 0x30;
+pub(crate) const CADRE: usize = 0x30;
 /// Base de gameplay : connexion.
 const CONNEXION: usize = 8;
 /// Connexion : compteur de modifications.
@@ -147,8 +147,8 @@ unsafe fn reussi(resultat: *const u8) -> bool {
     !resultat.is_null() && *resultat & 1 != 0 && *(resultat.add(4) as *const i32) == 0
 }
 
-unsafe extern "C" fn update_content(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
-    let orig: unsafe extern "C" fn(usize, *mut u8, *mut c_void) -> *mut u8 = std::mem::transmute(ORIG_UPDATE.load(Ordering::Relaxed));
+unsafe extern "C-unwind" fn update_content(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
+    let orig: unsafe extern "C-unwind" fn(usize, *mut u8, *mut c_void) -> *mut u8 = std::mem::transmute(ORIG_UPDATE.load(Ordering::Relaxed));
     DANS_UPDATE.store(true, Ordering::Relaxed);
     GARDEE.store(false, Ordering::Relaxed);
     BASE.store(0, Ordering::Relaxed);
@@ -439,7 +439,10 @@ unsafe extern "C" fn composants(cadre: usize, liste: *mut c_void) -> u8 {
 
 static CONTENU: AtomicUsize = AtomicUsize::new(0);
 
-unsafe extern "C" fn update_content_entree(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
+/// `C-unwind` : si l'originale déroule la pile, la lecture tenue par `mods_lecture` est relâchée,
+/// puis le processus s'arrête (`panic = "abort"` en release) : l'exception ne va pas plus loin.
+unsafe extern "C-unwind" fn update_content_entree(contenu: usize, resultat: *mut u8, rappel: *mut c_void) -> *mut u8 {
+    let _lecture = crate::mods_lecture::tenir(contenu);
     CONTENU.store(contenu, Ordering::Relaxed);
     update_content(contenu, resultat, rappel)
 }
@@ -483,7 +486,9 @@ unsafe fn unique(exe_base: usize, nom: &str, m: &str) -> Result<Vec<usize>, Stri
     Ok(v)
 }
 
-unsafe fn installer(exe_base: usize) -> Result<(), String> {
+/// `UpdateContent` et ses cinq appels détournés (remise, données embarquées, composants, copie de
+/// débogage, remise de la localisation), dans l'exe projeté en `exe_base`.
+unsafe fn reperer(exe_base: usize) -> Result<(usize, [usize; 5]), String> {
     let uc = unique(exe_base, "UpdateContent", UPDATE_CONTENT)?;
     let [uc] = uc[..] else { return Err(format!("UpdateContent found {} times", uc.len())) };
     let cibles: [(&str, Vec<usize>); 5] = [
@@ -504,6 +509,11 @@ unsafe fn installer(exe_base: usize) -> Result<(), String> {
         let [s] = trouves[..] else { return Err(format!("{} calls to {nom} in UpdateContent", trouves.len())) };
         sites[i] = s;
     }
+    Ok((uc, sites))
+}
+
+unsafe fn installer(exe_base: usize) -> Result<(), String> {
+    let (uc, sites) = reperer(exe_base)?;
     let hooks = [
         remise as *const () as usize,
         embarquees as *const () as usize,
@@ -534,6 +544,16 @@ mod tests {
     fn reglage() {
         assert!(enabled(""));
         assert!(!enabled("bdd_gardee=off"));
+    }
+
+    /// `UpdateContent` et ses cinq appels dans chaque exe connu qui est là (1.0.12.74, 1.0.12.58,
+    /// 1.0.12.54 d'Epic ; DX12 et DX11).
+    #[test]
+    fn sites_dans_les_exes() {
+        crate::motifs::pour_chaque_exe(|chemin, _, image| {
+            let (uc, sites) = unsafe { reperer(image) }.unwrap_or_else(|e| panic!("{chemin}: {e}"));
+            assert!(sites.iter().all(|&s| s > uc && s < uc + UPDATE_CONTENT_TAILLE), "{chemin}");
+        });
     }
 
     #[test]

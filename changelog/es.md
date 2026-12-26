@@ -2,6 +2,72 @@
 
 [English](../CHANGELOG.md) · otros idiomas: ver el [registro en inglés](../CHANGELOG.md).
 
+## BetterGameExperience 0.17.0
+
+En multijugador, todos los jugadores humanos deben tener la 0.17.0 para las correcciones
+**[todos los jugadores]**: una sala que mezcla 0.16.0 y 0.17.0 las desactiva.
+
+### Instalación y actualizaciones
+- **Epic Games Store (versión preliminar)**: BetterGameExperience ahora es compatible con la versión de
+  Epic Games del juego (1.0.12.54). El instalador la encuentra mediante el lanzador de Epic y coloca sus
+  archivos junto al exe del juego. Dos añadidos de red siguen siendo solo de Steam, porque el
+  transporte de Epic no los necesita o no los permite: la división de los mensajes grandes y el relevo
+  a través del anfitrión de una conexión perdida. Aún no probado en una partida real: cuéntanos lo que
+  veas.
+- **Inicio desde Steam en macOS**: el juego no arrancaba desde la opción de inicio de Steam, porque
+  Steam pasa el paquete de la aplicación en lugar de su ejecutable. El lanzador ahora inicia el
+  ejecutable del paquete. Contribución de theflogat.
+- **Instalador**: menos falsos positivos de antivirus (el instalador ya no borra instaladores antiguos
+  de tu carpeta de descargas y detecta el juego en marcha de forma más sencilla), el logotipo de
+  BetterGameExperience como icono en Windows y macOS, y el instalador de Windows también se publica
+  suelto junto a su zip.
+
+### Correcciones multijugador [todos los jugadores]
+- **IA religiosa y desincronizaciones**: en cada turno, cada equipo recalculaba los objetivos de
+  conversión de la IA religiosa para todas las civilizaciones, humanos incluidos, en un momento que
+  depende del equipo. Esta lista suponía casi todas las desincronizaciones de los informes de errores,
+  y solo la usa la IA. Ya no se calcula para los jugadores humanos; los jugadores IA la conservan.
+  Windows y macOS.
+
+### Multijugador
+- **Partida atascada en el turno de un jugador muerto**: una civilización eliminada podía ver su turno
+  activo de nuevo, y nadie lo terminaba, así que el turno de juego nunca acababa. El anfitrión ahora lo
+  termina como el de un jugador ausente.
+- **Los jugadores expulsados conservan un puesto humano**: un jugador expulsado pasaba a la IA, que cada
+  equipo jugaba entonces por su cuenta. Ahora sigue siendo humano como un jugador que se desconecta, y
+  el anfitrión termina sus turnos hasta que vuelve. La gestión de las desconexiones ha cambiado: una
+  sala que mezcla 0.16.0 y 0.17.0 ya no la comparte, todos necesitan la 0.17.0 para ella.
+- **«Game settings differ from the host's» entre Mac y PC**: este aviso aparecía en toda sala con
+  jugadores de Mac y de Windows, porque tres opciones de BetterGameExperience solo se contaban en
+  Windows. Ahora se cuentan en todas partes. Contribución de theflogat.
+- **Pings atascados en 0 ms en el transporte de Epic y crossplay**: la corrección que mantiene medidos
+  los pings en Steam ahora cubre también este transporte.
+- **Preajustes de Multiplayer Helper**: los preajustes PPL están corregidos (PPL Team en Small, nivel
+  del mar, Pangaea Ultima, aldeas tribales, nombre francés), PPL Team ya no impone 12 ciudades-estado,
+  y el número de ciudades-estado elegido por el anfitrión se mantiene cuando cambia el tamaño del mapa.
+  Con los preajustes CWC, CivFR Squadrons, CPL Premier League, PPL Duel y PPL Team, las ranuras reciben
+  su equipo en orden (1-2-2-1 en 2v2), y con PPL Duel y PPL Team el anfitrión pasa a la 2.ª ranura
+  (ajuste **Equipos y ranura del anfitrión automáticos para los preajustes de MPH**, activado por
+  defecto). Windows y macOS.
+
+### macOS
+La mayoría de los añadidos que eran solo de Windows ahora están también en Mac. Contribución en parte
+de theflogat.
+- **Interfaz**: progreso de la tecnología y el principio como x/y (+z), insignia de distritos y
+  producción en reserva en el estandarte de la ciudad, turnos de las rutas comerciales en las banderas
+  de las unidades, turnos de producción con las bonificaciones fijas de gobierno, rendimientos del
+  imperio actualizados tras los gobernadores y los personajes ilustres, minimapa y cámara sobre todo el
+  mapa desde el inicio, animación de ataque nuclear más rápida, pings de equipo, los mods de interfaz
+  integrados (estandarte de ciudad, políticas, informes…) y las correcciones de texto de Windows. La
+  versión de BetterGameExperience aparece en el menú principal y en los informes de errores.
+- **Red y sincronización**: protección contra mensajes de red mal formados, control y reparación de la
+  sincronización por el anfitrión, conexiones perdidas relevadas por el anfitrión, pings sin respuesta
+  reenviados, ningún acuerdo hacia un humano durante el procesamiento del turno, y la primera carga
+  aligerada con Multiplayer Helper.
+- **Velocidad**: procesamiento de turno más rápido (actualizaciones de ciudades y diplomacia agrupadas,
+  triangulación del mapa más rápida, rendimientos de casillas en caché, comprobación de mejoras más
+  rápida).
+
 ## BetterGameExperience 0.16.0
 
 En multijugador, todos los jugadores humanos deben tener la 0.16.0 para las correcciones

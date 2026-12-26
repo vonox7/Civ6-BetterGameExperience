@@ -404,4 +404,11 @@ mod tests {
         assert_eq!(&t[0xaff5c8..0xaff5d2], &[0x41, 0x0f, 0xbf, 0x47, 0x28, 0x41, 0x0f, 0xbf, 0x4f, 0x2a]);
         assert_eq!(&t[0xaff5e2..0xaff5e5], &[0xff, 0x50, 0x78], "call [rax+0x78]");
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier("GameCore_XP2.dll", &[("carte", ARM.carte, X86.carte)]);
+    }
 }

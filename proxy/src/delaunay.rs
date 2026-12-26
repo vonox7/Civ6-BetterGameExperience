@@ -85,10 +85,11 @@ const TRIANGULATION: Site = Site {
 /// Corps entier de la fermeture (`1805c9bb0`..`1805cab56`) et du test du cercle
 /// (`1805c8d80`..`1805c8fdf`) : empreintes FNV-1a 64 des octets du fichier. Ni l'un ni l'autre n'a
 /// de relocation.
-/// The second value is the fingerprint in the 1.0.12.74 build (same code, other relative addresses).
-const EMPREINTES: [(u64, u64, [u64; 2]); 2] = [
-    (0x1_805c_9bb0, 0x1_805c_ab56, [0x7322_a5b0_b92b_66b6, 0x295b_d911_ef85_0010]),
-    (0x1_805c_8d80, 0x1_805c_8fdf, [0xaf42_4267_f769_5c5b, 0x4c79_7c81_b095_06dc]),
+/// The second value is the fingerprint in the 1.0.12.74 build, the third in the 1.0.12.54 build
+/// (Epic) : same code, other relative addresses.
+const EMPREINTES: [(u64, u64, [u64; 3]); 2] = [
+    (0x1_805c_9bb0, 0x1_805c_ab56, [0x7322_a5b0_b92b_66b6, 0x295b_d911_ef85_0010, 0x20ea_5f08_cb8f_4f03]),
+    (0x1_805c_8d80, 0x1_805c_8fdf, [0xaf42_4267_f769_5c5b, 0x4c79_7c81_b095_06dc, 0x88a8_f429_bae6_1136]),
 ];
 
 // Fonctions et données de l'originale, adresses Ghidra.
@@ -815,7 +816,9 @@ mod tests {
     }
     const DONT_RESOLVE_DLL_REFERENCES: u32 = 1;
     const PAGE_READWRITE: u32 = 4;
-    const DLL: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll";
+
+    /// Le GameCore d'origine lu par les tests (`patch::test_gamecore`).
+    static DLL: std::sync::LazyLock<String> = std::sync::LazyLock::new(crate::patch::test_gamecore);
 
     type Malloc = unsafe extern "C" fn(usize, usize) -> usize;
     type Free = unsafe extern "C" fn(usize);
@@ -832,10 +835,10 @@ mod tests {
     /// L'originale chargée sans DllMain, imports système et CRT résolus ; les autres DLL du jeu
     /// (base de données, Havok…) ne servent pas aux fonctions appelées ici.
     unsafe fn charger() -> Option<(usize, Jeu)> {
-        if !std::path::Path::new(DLL).exists() {
+        if !std::path::Path::new(&*DLL).exists() {
             return None;
         }
-        let h = LoadLibraryExW(win::wide(DLL).as_ptr(), std::ptr::null_mut(), DONT_RESOLVE_DLL_REFERENCES) as usize;
+        let h = LoadLibraryExW(win::wide(&DLL).as_ptr(), std::ptr::null_mut(), DONT_RESOLVE_DLL_REFERENCES) as usize;
         assert_ne!(h, 0, "chargement de l'originale");
         let pe = h + rd::<u32>(h + 0x3c) as usize;
         let mut desc = h + rd::<u32>(pe + 0x18 + 0x78) as usize;
@@ -1211,7 +1214,7 @@ mod tests {
     fn identique_a_l_originale() {
         unsafe {
             let Some((h, jeu)) = charger() else {
-                eprintln!("absent, test sauté : {DLL}");
+                eprintln!("absent, test sauté : {}", *DLL);
                 return;
             };
             verifier_version(h).expect("version de l'originale");

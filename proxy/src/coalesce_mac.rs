@@ -491,4 +491,14 @@ mod tests {
         assert_eq!(&t[0x24d175..0x24d17c], &[0x4c, 0x8b, 0xb0, 0x78, 0x02, 0, 0], "mov r14, [rax+0x278]");
         assert_eq!(&t[0x90ac48..0x90ac4b], &[0x83, 0xfe, 0xff], "cmp esi, -1");
     }
+
+    /// Fonctions du jeu appelées par adresse (pas des sites patchés) : débuts de fonction des deux
+    /// tranches, au même nombre d'appelants (voir cibles_mac.rs).
+    #[test]
+    fn cibles_des_appels_directs() {
+        super::super::cibles::verifier(
+            "GameCore_XP2.dll",
+            &[("villes", ARM.villes.adresse, X86.villes.adresse), ("en jeu", ARM.en_jeu, X86.en_jeu)],
+        );
+    }
 }

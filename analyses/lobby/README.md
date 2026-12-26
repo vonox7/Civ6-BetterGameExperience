@@ -227,6 +227,9 @@ effet réel une fois connue la règle de l'exe.
 - **Remarque.** `DB.MakeHash` est le même hachage que les clés de config : `MAPSIZE_TINY` =
   -601637951, la valeur du journal.
 
+- **Corrigé (2026-12-14)** côté BGE : 12 en dur retiré, PPL Team en Small, nombre gardé si la taille
+  ne change pas. Voir [startup_proxy/README.md](../../startup_proxy/README.md#presets-de-multiplayer-helper).
+
 **L3. Demande de swap orpheline.**
 - **Cause.** Une demande refusée (emplacement pris par un humain qui n'a rien demandé) reste dans
   `FNetPlayer+0x20`. Elle n'est effacée que par une nouvelle demande ou par l'exécution du swap

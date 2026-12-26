@@ -75,7 +75,9 @@ mod tests {
     extern "system" {
         fn LoadLibraryExW(name: *const u16, file: *mut std::ffi::c_void, flags: u32) -> crate::win::HMODULE;
     }
-    const DLL: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll";
+
+    /// Le GameCore d'origine lu par les tests (`patch::test_gamecore`).
+    static DLL: std::sync::LazyLock<String> = std::sync::LazyLock::new(crate::patch::test_gamecore);
 
     static APPELS_CANAL: AtomicU32 = AtomicU32::new(0);
 
@@ -90,12 +92,12 @@ mod tests {
     /// rend la main sans y toucher.
     #[test]
     fn la_cellule_n_est_plus_ecrite() {
-        if !std::path::Path::new(DLL).exists() {
-            eprintln!("absent, test sauté : {DLL}");
+        if !std::path::Path::new(&*DLL).exists() {
+            eprintln!("absent, test sauté : {}", *DLL);
             return;
         }
         unsafe {
-            let h = LoadLibraryExW(crate::win::wide(DLL).as_ptr(), std::ptr::null_mut(), 1) as usize;
+            let h = LoadLibraryExW(crate::win::wide(&DLL).as_ptr(), std::ptr::null_mut(), 1) as usize;
             assert_ne!(h, 0);
             patch::check(h, &[ECRITURE_CELLULE]).expect("octets attendus");
             let vtable = [entree as *const () as usize; 16];

@@ -20,6 +20,7 @@ mod chargeur;
 mod options_texte;
 mod salon_texte;
 mod recherche_dirigeants;
+mod liste_parties;
 mod xml_texte;
 mod rapport_texte;
 mod http;
@@ -52,11 +53,17 @@ mod assets;
 mod ramasse_miettes;
 mod bdd;
 mod config_gardee;
+mod config_menu;
+mod mods_lecture;
+mod textes_directs;
+mod sqlite_sans_stats;
 mod localisation;
 mod vsync;
 mod fin_chargement;
 mod pool;
 mod remap_leger;
+mod presets_mph;
+mod presets_texte;
 #[cfg(feature = "diag")]
 mod zones;
 mod debit_steam;
@@ -111,13 +118,15 @@ pub extern "system" fn BgdSuiviMessages(on: u32) {
 
 /// Tests: path of the exe a table index stands for, in the order of the tables: 0 and 1 the
 /// 1.0.12.74 build (`CIV6_EXE_74_DIR`, or the installed game when unset), 2 and 3 the 1.0.12.58
-/// build (`CIV6_EXE_58_DIR`). A build whose folder is not set or lacks the file is skipped.
+/// build (`CIV6_EXE_58_DIR`), 4 and 5 the 1.0.12.54 build, Epic's (`CIV6_EXE_54_DIR`, or
+/// `binaires_jeu/1.0.12.54` when unset). A build whose folder is not set or lacks the file is skipped.
 #[cfg(test)]
 pub(crate) fn test_exe(installed: &str, index: usize, name: &str) -> String {
-    let var = ["CIV6_EXE_74_DIR", "CIV6_EXE_58_DIR"][index / 2];
+    let var = ["CIV6_EXE_74_DIR", "CIV6_EXE_58_DIR", "CIV6_EXE_54_DIR"][index / 2];
     match std::env::var(var) {
         Ok(dir) => format!(r"{dir}\{name}"),
         Err(_) if index / 2 == 0 => format!(r"{installed}\{name}"),
+        Err(_) if index / 2 == 2 => format!(concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54\{}"), name),
         Err(_) => format!("{var} not set"),
     }
 }
@@ -199,8 +208,17 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
+            // Avant que le jeu n'ouvre ses bases et ne crée son dictionnaire des textes : l'exe
+            // l'appelle lui-même (`Localization::Initialize`), après tous les DllMain.
+            sqlite_sans_stats::install();
+            textes_directs::install();
             bdd::install(exe_base);
+            // L'adresse de l'étape de configuration se lit avant config_gardee, qui redirige l'appel
+            // où elle est lue ; le détour à son entrée se pose après config_gardee et config_menu,
+            // qui lisent son code.
+            let etape_config = config_gardee::etape_config(exe_base);
             config_gardee::install(exe_base);
+            mods_lecture::install(exe_base, etape_config);
             vsync::install(exe_base);
             fin_chargement::install(exe_base);
             pool::install(exe_base);

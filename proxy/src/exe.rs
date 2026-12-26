@@ -277,7 +277,8 @@ mod tests {
     }
 
     /// Version lue dans les vrais exe, projetés comme images sans être exécutés : celle de
-    /// l'installation, et 1.0.12.58 si `CIV6_EXE_58_DIR` désigne ses exe.
+    /// l'installation, 1.0.12.58 si `CIV6_EXE_58_DIR` désigne ses exe, et 1.0.12.54 (Epic) dans
+    /// `binaires_jeu`.
     #[test]
     fn version_des_exe() {
         #[link(name = "kernel32")]
@@ -289,6 +290,7 @@ mod tests {
         let installed = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam".to_string();
         let mut dirs = vec![(installed, None)];
         dirs.extend(std::env::var("CIV6_EXE_58_DIR").map(|d| (d, Some([1, 0, 12, 58]))));
+        dirs.push((concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54").to_string(), Some([1, 0, 12, 54])));
         for (dir, expected) in dirs {
             let mut seen = Vec::new();
             for exe in ["CivilizationVI_DX12.exe", "CivilizationVI.exe"] {

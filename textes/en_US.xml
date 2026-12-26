@@ -134,6 +134,24 @@
 		<Row Tag="LOC_BGD_OPT_CONFIG_GARDEE_AIDE" Language="en_US">
 			<Text>On a reload, the game rebuilds its configuration database and reverts its texts even when nothing changed since the last load. Both are kept when unchanged; the game rules are still reloaded as usual (about 3 s per reload). Takes effect at the next game launch.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_NOM" Language="en_US">
+			<Text>Mod database read without repeated locking</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_MODS_LECTURE_AIDE" Language="en_US">
+			<Text>Each time the game configures its mods (opening a lobby, returning to the menu, loading), it locks and unlocks its mod database file for every small read. One lock is held for the whole step instead. Nothing changes in the content of the mods or of the game. Takes effect at the next game launch.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_NOM" Language="en_US">
+			<Text>Direct lookup of game texts</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_TEXTES_DIRECTS_AIDE" Language="en_US">
+			<Text>After each mod configuration, the game reads about 15,000 texts again one by one, sorting 12 languages for each. The text in your language is looked up directly; the original search is used only when it is missing. The texts shown are the same. Takes effect at the next game launch.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_NOM" Language="en_US">
+			<Text>No memory statistics in the game databases</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_SQLITE_SANS_STATS_AIDE" Language="en_US">
+			<Text>The game's database engine (SQLite) keeps statistics on every memory allocation, which slows down its work. They are turned off; the content of the databases does not change. Takes effect at the next game launch.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_PAUSE_FIN_CHARGEMENT_NOM" Language="en_US">
 			<Text>No pause at the end of a load</Text>
 		</Row>
@@ -337,6 +355,12 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_RESSOURCES_EQUIPE_AIDE" Language="en_US">
 			<Text>Based on Team Resource Visibility Sharing (号码菌). A resource that a teammate can see but you cannot yet is shown on the map with a faded icon. Display only: nothing changes in the game. Replaces the mod if it is active.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_NOM" Language="en_US">
+			<Text>Automatic teams and host slot for MPH presets</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EQUIPES_PRESETS_AIDE" Language="en_US">
+			<Text>When you host a game and pick the Multiplayer Helper preset CWC, CivFR Squadrons, CPL Premier League, PPL Duel or PPL Team, the slots get their teams in order: 1-2 in 1v1, 1-2-2-1 in 2v2, 1-2-2-1-1-2 in 3v3, 1-2-2-1-2-1-1-2 in 4v4. Teams are set again only when the preset or the number of slots changes; a team changed by hand stays. Only the host's setting counts. With PPL Duel and PPL Team, the host also moves to the 2nd slot of the lobby, if it is open or held by an AI.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_JOURNAL_NOM" Language="en_US">
 			<Text>Log loaded scripts and XML</Text>
