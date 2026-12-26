@@ -1,6 +1,6 @@
 # vt.py gc|exe rttiname : vtables of the class
-import struct,sys
-G="/Users/vonox7/Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/MacOS/"
+import os,struct,sys
+G=os.path.expanduser("~/Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/MacOS/")
 def load(w):
     d=open(G+{'gc':'GameCore_XP2.dll','exe':'Civ6_Exe_Child'}[w],'rb').read()
     if d[:4]==b'\xca\xfe\xba\xbe':

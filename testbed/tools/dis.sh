@@ -1,10 +1,10 @@
 #!/bin/bash
 # dis.sh gc|exe addr : prints function containing addr
 D="$HOME/Library/Application Support/BetterGameExperience/testbed/disasm"
-python3 - "$@" "$D" <<'P'
+TESTBED="$(cd "$(dirname "$0")/.." && pwd)" python3 - "$@" "$D" <<'P'
 import sys,bisect,subprocess,os,pickle,mmap,re
 which,addr,*rest=sys.argv[1:]; D=rest[-1]; addr=int(addr,16)
-sys.path.insert(0,'/Users/vonox7/workspace/civ-6-bge-perf/testbed')
+sys.path.insert(0,os.environ['TESTBED'])
 c=f"{D}/{which}.starts"
 if not os.path.exists(c):
     import turnprofile; pickle.dump(turnprofile.starts({'gc':'GameCore_XP2.dll','exe':'Civ6_Exe_Child'}[which]),open(c,'wb'))
