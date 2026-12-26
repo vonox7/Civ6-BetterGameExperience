@@ -10,10 +10,15 @@
 - **Not proven yet: that nothing else causes this crash.** Running: `tools/optypes.c` makes the array larger; once with the
   watchpoint (0 hits expected), then 8 runs with BGE's normal options.
 - Until then use `multi_t76`: its save has the 7 types and no such operation.
-- **Crash while quitting (162515.ips): the same cause**, see 17:58. **TBB pure virtual call: already handled in BGE**, see 18:00.
+- **Crash while quitting (162515.ips): the same cause**, see 17:43. **TBB pure virtual call: already handled in BGE**, see 17:44.
 - Next: read the 8 runs; then look for new crashes with `multi_t76` and the `grow` saves, whose mods are all installed.
 
-## 18:00 Crash reports of real matches: two, the same TBB crash
+## 17:49 With a larger array nothing is written to freed memory
+
+Run 1226-174712 (`optypes` + `freewatch`, 5 turns, `actif=off`): **0** changed blocks, 0 watchpoint hits. Without `optypes`: 5 hits in
+3 turns (173717). Same state at the end as all good runs before (`18e919ac08d5`), so the larger array changes nothing in the game.
+
+## 17:44 Crash reports of real matches: two, the same TBB crash
 
 All `Civ6*.ips` on this Mac and in `BetterGameExperience/crashes` read. From real matches: 2026-12-17 (221936) and 2026-12-26 (112532),
 both `__cxa_pure_virtual` at `Civ6_Exe_Child+0x8cbbec`. The rest are testbed runs and our own tools.
@@ -25,7 +30,7 @@ both `__cxa_pure_virtual` at `Civ6_Exe_Child+0x8cbbec`. The rest are testbed run
   original path has 0 skipped as well (34 periods logged), so the race did not show there either. Two crashes in many hours of real play are too
   rare for our short runs. What would prove it: a line `jobs: task skipped` on the original path (`job_queue=off`).
 
-## 17:58 Crashes while quitting: the turn 109 damage, found later
+## 17:43 Crashes while quitting: the turn 109 damage, found later
 
 At exit each AI listener is destroyed, and a damaged one crashes there. All three games had loaded `multi_t107`:
 
