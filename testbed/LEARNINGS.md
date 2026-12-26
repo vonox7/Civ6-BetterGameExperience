@@ -22,6 +22,9 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 - **Nothing else may run beside a speed run.** Idle test games used 2.5 to 6 cores and doubled the turn times of others. All times of
   2026-12-26, 16:28 to 17:14, are worthless for that reason.
 - Compare builds in alternating runs (A, B, A, B), several of each, same save, same baseline. Never use times from different hours.
+- Screens the game opens by itself have to be switched off, nobody closes them. The timeline only covers the map (`SuppressInfoPopups 1`). The natural
+  disaster screen **stops a single player game** until it is closed: probably why run 1226-174856 was stuck. Both off in `bench` since 18:15 on
+  2026-12-26; do not compare times across that. The user noticed it, we had not.
 - Profilers change the times: ours makes a turn 8.8 s instead of 5.6 s. Take shares from it, never seconds.
 - A short `sample` misleads: it said 28 % of a turn is waiting, whole turns showed more than half.
 - The bench overstates animations: it also moves the units of the human player.

@@ -3,8 +3,8 @@
 For every agent (or person) who works here, with none of the earlier conversations. You lead the work? Go on with
 [ORCHESTRATOR.md](ORCHESTRATOR.md) after this file.
 
-**Goals.** 1. No desync, stuck turn or crash in multiplayer. 2. Turn rollover 10 times faster, above all late in the
-game, with and without AIs; single player is enough for that work.
+**Goals**, their subgoals and how far we are: at the top of [README.md](README.md). In short: multiplayer without desyncs, stuck turns
+and crashes, and turn rollover 10 times faster.
 
 ## Which file holds what
 
@@ -12,9 +12,9 @@ Each fact stands in one file only. Link to it, do not repeat it.
 
 | file | holds | edited |
 |---|---|---|
-| HANDOVER.md | goals, rules | on `testbed` only |
+| HANDOVER.md | rules | on `testbed` only |
 | [LEARNINGS.md](LEARNINGS.md) | mistakes not to repeat | on `testbed` only |
-| [README.md](README.md) | how to run games, saves, tools | on `testbed` only |
+| [README.md](README.md) | goals and progress, how to run games, saves, tools | on `testbed` only |
 | [BACKLOG.md](BACKLOG.md) | where things stand, pull requests, open work | on `testbed` only |
 | [ORCHESTRATOR.md](ORCHESTRATOR.md) | how to lead: taking over, reviews, briefs of the agents | on `testbed` only |
 | `journal/<topic>.md` | what was tried, results, exact next commands | on the branch of its topic only |
@@ -45,7 +45,14 @@ The user decided these on 2026-12-26.
 - `testbed*` branches are pushed to `fork` by the orchestrator, never to `origin`, never with force. The fork is public: no Steam IDs, names of
   players, tokens, saves or raw logs in commits.
 - `shim.m` keeps FireTuner open in network games, which would help cheaters: that patch never goes into BGE or a pull request.
-- A change of speed must leave the game's state identical, since other players may not have it.
+- Speed work goes two ways, and the first has to bring large gains on its own: (1) changes that leave the game's state identical; (2) changes
+  that alter what AIs do or when, only as an option and only when all players have BGE.
+- Moves and fights of others need not be shown; an option shows them again.
+- What counts is the time from ending the turn until the player can play again, in single player and multiplayer.
+- Speedups should help Windows players too, where possible: prefer fixes in code both systems share, and say in each pull request what
+  was tested on Windows (so far nothing; the user has no Windows machine, but may rent one in the cloud).
+- Test what people play: in single player the game's default settings, in multiplayer what is popular there (BBG, simultaneous turns). Online speed
+  stays the rule for our games.
 - Worktrees only in `.worktrees/<topic>` inside the repository.
 - Results are written to files all the time: everything may be killed at any moment.
 

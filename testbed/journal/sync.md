@@ -6,6 +6,7 @@
   itself is not**. With only b restarted: 5 desyncs of 5 without the fix, 0 of 4 with 7654f5c.
 - **Rejoin test: not decided.** The harness can do it (`rejoin`, `rejoin_test`), 1 run without the fix was ok (1226-175443), but it
   proves nothing: no camp was drawn after the rejoin. `sync_t3` has room for one camp only, on turn 4. With the fix: 0 runs.
+- The save `sync_camps_t3` exists, and the 12 rejoin runs below are in the queue since 18:03 (BACKLOG.md): read queue/3_*.log first.
 - Next: 1. a save where camps keep coming (`BARBS_SETTING=2` triples BBG's maximum; `new_save` never run yet), then per build 3 runs with
   b away for 0 turns and 3 for 1 turn. `B=~/Library/Application\ Support/BetterGameExperience/testbed/builds`:
   - `python3 testbed/civ.py new_save sync_camps_t3 2 BARBS_SETTING=2 "$B/main-fed7526"` (check that it prints GAMESPEED_ONLINE)
