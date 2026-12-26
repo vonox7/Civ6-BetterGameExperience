@@ -4,10 +4,9 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-26, 18:05: no agents running, a script does the leftover runs)
 
-**Read its results first.** `BetterGameExperience/testbed/queue/run.sh` runs one after the other: a new save with many camps (done, `sync_camps_t3`),
-the proof runs of the crash (done, closed), the rejoin test (4 series of 3), a trial and then the A/B of the speed options on `multi_t76`, and
-`grow` from turn 49 to 250. `queue/progress.log` says how far it got, `queue/*.log` and `perf/ab2.txt` hold the results. Still running?
-`pgrep -fl queue/run.sh`. Nobody has judged the results yet: put them into the journals. A rejoin run only counts if RandCalls.csv
+**Read its results first.** `BetterGameExperience/testbed/queue/run2.sh` runs one after the other: A resume with BBG #690, B to D the rejoin test without a
+fix, with BBG #690, with the BGE fix alone; E the A/B of the speed options on `multi_t76`; F `grow` from turn 49. `queue/progress.log` says how far
+it got, `queue/*.log` and `perf/ab2.txt` hold the results. Still running? `pgrep -fl queue/run`. A rejoin run only counts if RandCalls.csv
 shows `AddBarbCamps` after the rejoin.
 
 `testbed` is merged into all topic branches, and `civ.py` waits until the game knows its DLC, refuses saves with missing mods and checks for Online
@@ -22,6 +21,18 @@ speed: seen working in one new match.
 - **AI-only game**: latest save `ai_t49`, nothing late yet.
 - **Baseline build**: baseline-1, the source of the installed BGE, no fixes added.
 
+## Pull requests already open
+
+The user's own, opened on 2026-12-26 before the testbed worked. Know them before you start on a problem: **both fixes are in all our test games.**
+
+| pull request | what it fixes | in our tests |
+|---|---|---|
+| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Desyncs with barbarian camps: draws them from the game's synchronised generator (`Game.GetRandNum`), and the chance of the setting "Civilized" no longer depends on who rejoined. Not tested in a real game by its text | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
+| [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
+
+Both wait for a review by the maintainers. When one is merged or changed: rebuild, and change this table. A third place in BBG still uses the
+unsynchronised generator, `scripts/bbg_unitcommands.lua` 142 (Martyr), not covered by #690.
+
 ## On the way to a pull request
 
 | improvement | commit | repository | what is missing |
@@ -31,20 +42,20 @@ speed: seen working in one new match.
 | `parallel_saves` | `94128b5` | BGE | proven gain, loading such a save, review |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | proven gain, a run of the split build, review |
 | `event_speed` | `a7149dd` (WIP, to be split) | BGE | any measurement, how it looks, review |
-| Barbarian camps drawn from the game's synchronised generator | none yet | BBG | the patch; ask the user first |
+| Martyr promotion drawn from the synchronised generator (`bbg_unitcommands.lua` 142) | none yet | BBG | the patch, whether it runs on every machine at all; ask the user: part of #690 or its own |
 
 ## Open work
 
 **Sync**
 1. The rejoin test, on a save where camps keep coming.
-2. A cure that does not depend on each player's history, best in BBG (table above).
+2. BBG #690 is the cure that does not depend on each player's history: prove it in the game (queue, A to C). With it, is the BGE fix still needed?
 3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
 4. Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
 5. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
 
 **Crash**
 1. (Closed: the crash at turn 109.)
-2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports). Probably fixed in BGE since ee33d65, not proven.
+2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports): BGE #44, see above. Probable, not proven.
 3. New crashes on the saves of `grow`.
 
 **Speed**, in this order

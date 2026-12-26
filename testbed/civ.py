@@ -154,6 +154,10 @@ class Player:
                    DYLD_INSERT_LIBRARIES=":".join(filter(None, [
                        str(self.bge / "dylib/libBGE_Chargeur.dylib"), str(BED / "shim.dylib"), os.environ.get("CIV_INSERT"),
                        os.environ.get("CIV_PROFILE") and str(build("sampler", "sampler.c"))])))
+        if own_bbg():
+            env["CIV_BBG"] = str(own_bbg())
+        else:
+            env.pop("CIV_BBG", None)
         with open(self.home / "stdout.log", "wb") as out:
             # Own session: the game survives the shell or app that started it.
             # The argument overrides, for this process only, a macOS preference that ignores HOME: it is
@@ -280,6 +284,12 @@ def build_name(dylibs):
     version = Path(dylibs) / "VERSION"
     name = str(dylibs).replace(str(BED / "builds"), "builds").replace(str(HOME), "~")
     return f"{name} ({version.read_text().splitlines()[0]})" if version.exists() else name
+
+
+def own_bbg():
+    """Folder with the files of BBG that differ from the installed one: builds/bbg-pr690, unless CIV_BBG names another or `none`."""
+    folder = os.environ.get("CIV_BBG", str(BED / "builds/bbg-pr690"))
+    return Path(folder) if folder != "none" and Path(folder).exists() else None
 
 
 def build(name, source):
@@ -549,7 +559,7 @@ def log_run(run, dylibs):
                          "| run | result | turns | mean s | load | others | harness | BGE | note |\n|---|---|---|---|---|---|---|---|---|\n")
     with open(index, "a") as f:
         f.write(f"| {run.name} | {(run / 'result').read_text().strip()} | {len(times)} | {mean} | {os.getloadavg()[0]:.0f} | {others} "
-                f"| {source} | {dylibs}{cfg} | {note} |\n")
+                f"| {source} | {dylibs}{cfg} | {own_bbg().name if own_bbg() else 'BBG as installed'}; {note} |\n")
 
 
 def play(turns=10, seed=1):
