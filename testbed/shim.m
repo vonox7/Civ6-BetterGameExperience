@@ -1,0 +1,158 @@
+/* Injected next to BGE's loader, for what the game offers no setting for.
+ *
+ * FireTuner's TCP ports (4318, 4319) are fixed, so a second instance cannot listen: this
+ * moves them by CIV_TUNER_OFFSET. So is the UDP port of network games, 62056: joining a game hosted on
+ * the same Mac fails at once without this.
+ *
+ * CIV_WINDOW=left|right puts the window in the top left or bottom right corner, once: both games
+ * open centered, one hiding the other.
+ *
+ * The game closes FireTuner for good once it hosts or joins a network game. The test games only play
+ * each other, on this Mac: that handler is turned off. TESTBED ONLY, never in a BGE release: it keeps
+ * players from running Lua in games with others.
+ *
+ * SIGUSR1 writes the game's window to $HOME/shot.png. A process may capture its own window without
+ * the screen recording permission. */
+#import <Cocoa/Cocoa.h>
+#import <ImageIO/ImageIO.h>
+#include <dlfcn.h>
+#include <libkern/OSCacheControl.h>
+#include <mach-o/dyld.h>
+#include <mach/mach.h>
+#include <pthread.h>
+#include <signal.h>
+#include <sys/mman.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <stdlib.h>
+#include <sys/socket.h>
+
+static int shim_bind(int fd, const struct sockaddr *addr, socklen_t len) {
+    const char *offset = getenv("CIV_TUNER_OFFSET");
+    if (offset && addr && addr->sa_family == AF_INET && len >= sizeof(struct sockaddr_in)) {
+        struct sockaddr_in in = *(const struct sockaddr_in *)addr;
+        int port = ntohs(in.sin_port), type = 0;
+        socklen_t size = sizeof type;
+        getsockopt(fd, SOL_SOCKET, SO_TYPE, &type, &size);
+        if (type == SOCK_STREAM && (port == 4318 || port == 4319)) {
+            in.sin_port = htons(port + atoi(offset));
+            /* The game listens again after each client. Without this, that fails for good while the
+             * previous connection is still closing. */
+            int yes = 1;
+            setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof yes);
+            return bind(fd, (const struct sockaddr *)&in, sizeof in);
+        }
+        if (type == SOCK_DGRAM && port == 62056) {
+            in.sin_port = htons(port + atoi(offset));
+            int result = bind(fd, (const struct sockaddr *)&in, sizeof in);
+            fprintf(stderr, "shim: game port %d (%d)\n", port + atoi(offset), result);
+            return result;
+        }
+    }
+    return bind(fd, addr, len);
+}
+
+__attribute__((used, section("__DATA,__interpose"))) static struct {
+    const void *replacement, *original;
+} interpose[] = {{(const void *)shim_bind, (const void *)bind}};
+
+static void place_window(int tries) {
+    for (NSWindow *w in NSApp.windows) {
+        if (!w.visible || !(w.styleMask & NSWindowStyleMaskTitled) || w.frame.size.width < 800) continue;
+        NSRect screen = w.screen.visibleFrame, frame = w.frame;
+        BOOL right = strcmp(getenv("CIV_WINDOW"), "right") == 0;
+        [w setFrameOrigin:NSMakePoint(right ? NSMaxX(screen) - frame.size.width : NSMinX(screen),
+                                      right ? NSMinY(screen) : NSMaxY(screen) - frame.size.height)];
+        return;
+    }
+    if (tries > 0)
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(),
+                       ^{ place_window(tries - 1); });
+}
+
+static void capture(void) {
+    /* Removed from recent SDKs, still in the system. */
+    CGImageRef (*image_of)(CGRect, uint32_t, uint32_t, uint32_t) = dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
+    NSWindow *window = nil;
+    for (NSWindow *w in NSApp.windows)
+        if (w.visible && w.frame.size.width >= 800) window = w;
+    if (!window || !image_of) return;
+    CGImageRef image = image_of(CGRectNull, kCGWindowListOptionIncludingWindow, (uint32_t)window.windowNumber,
+                                kCGWindowImageBoundsIgnoreFraming | kCGWindowImageNominalResolution);
+    if (!image) return;
+    NSString *path = [@(getenv("HOME")) stringByAppendingPathComponent:@"shot.png"];
+    NSString *part = [path stringByAppendingString:@".part"];
+    CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:part],
+                                                                CFSTR("public.png"), 1, NULL);
+    if (out) {
+        CGImageDestinationAddImage(out, image, NULL);
+        if (CGImageDestinationFinalize(out)) rename(part.UTF8String, path.UTF8String);
+        CFRelease(out);
+    }
+    CGImageRelease(image);
+}
+
+#ifdef __arm64__
+extern kern_return_t mach_vm_remap(vm_map_t, mach_vm_address_t *, mach_vm_size_t, mach_vm_offset_t, int, vm_map_t,
+                                   mach_vm_address_t, boolean_t, vm_prot_t *, vm_prot_t *, vm_inherit_t);
+
+/* Civ6 1.4.6 arm64 (game 1.0.12.54). Each patch replaces the instruction at `at + 4 * index`, only if
+ * all of `code` is there: with another game version, nothing is touched. */
+static const struct {
+    const char *what;
+    uintptr_t at;
+    uint32_t code[4];
+    int index;
+    uint32_t with;
+} PATCHES[] = {
+    /* The tuner's handler of "network session started", which closes it: returns at once. */
+    {"kept open", 0x10149ff8c, {0xa9bd57f6, 0xa9014ff4, 0xa9027bfd, 0x910083fd}, 0, 0xd65f03c0 /* ret */},
+    /* Its update of each frame, skipped during a network game: ldr, ldr, cmp, b.eq (skip). */
+    {"updated in game", 0x1014a0dc4, {0xf9732909, 0xf9539108, 0xeb08013f, 0x54001660}, 3, 0xd503201f /* nop */},
+};
+
+/* Same method as proxy/src/patch_mac.rs: signed pages cannot be made writable, a MAP_JIT copy of
+ * them is mapped in their place. */
+static int write_instruction(uint8_t *at, uint32_t with) {
+    size_t size = getpagesize();
+    uint8_t *page = (uint8_t *)((uintptr_t)at & ~(size - 1));
+    uint8_t *copy = mmap(NULL, size, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANON | MAP_JIT, -1, 0);
+    if (copy == MAP_FAILED) return -1;
+    pthread_jit_write_protect_np(0);
+    memcpy(copy, page, size);
+    *(uint32_t *)(copy + (at - page)) = with;
+    pthread_jit_write_protect_np(1);
+    mach_vm_address_t target = (mach_vm_address_t)page;
+    vm_prot_t current, maximum;
+    kern_return_t kr = mach_vm_remap(mach_task_self(), &target, size, 0, VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE,
+                                     mach_task_self(), (mach_vm_address_t)copy, TRUE, &current, &maximum,
+                                     VM_INHERIT_COPY);
+    munmap(copy, size);
+    sys_icache_invalidate(at, 4);
+    return kr;
+}
+
+static void keep_tuner(void) {
+    uint32_t game = 0; /* Not always image 0: injected libraries can come first. */
+    while (game < _dyld_image_count() && _dyld_get_image_header(game)->filetype != MH_EXECUTE) game++;
+    for (size_t i = 0; i < sizeof PATCHES / sizeof *PATCHES; i++) {
+        uint8_t *at = (uint8_t *)(PATCHES[i].at + _dyld_get_image_vmaddr_slide(game));
+        int same = !memcmp(at, PATCHES[i].code, sizeof PATCHES[i].code);
+        int result = same ? write_instruction(at + 4 * PATCHES[i].index, PATCHES[i].with) : -2;
+        fprintf(stderr, "shim: tuner %s: %s (%d)\n", PATCHES[i].what, result ? "FAILED" : "done", result);
+    }
+}
+#endif
+
+__attribute__((constructor)) static void start(void) {
+    if (strcmp(getprogname(), "Civ6_Exe_Child")) return;
+#ifdef __arm64__
+    keep_tuner();
+#endif
+    static dispatch_source_t usr1;
+    signal(SIGUSR1, SIG_IGN);
+    usr1 = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGUSR1, 0, dispatch_get_main_queue());
+    dispatch_source_set_event_handler(usr1, ^{ capture(); });
+    dispatch_resume(usr1);
+    if (getenv("CIV_WINDOW")) dispatch_async(dispatch_get_main_queue(), ^{ place_window(240); });
+}
