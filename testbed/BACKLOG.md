@@ -42,7 +42,7 @@ unsynchronised generator, `scripts/bbg_unitcommands.lua` 142 (Martyr), not cover
 | `parallel_saves` | `94128b5` | BGE | proven gain, loading such a save, review |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | proven gain, a run of the split build, review |
 | `event_speed` | `a7149dd` (WIP, to be split) | BGE | any measurement, how it looks, review |
-| Martyr promotion drawn from the synchronised generator (`bbg_unitcommands.lua` 142) | none yet | BBG | the patch, whether it runs on every machine at all; ask the user: part of #690 or its own |
+| Martyr promotion drawn from the synchronised generator (`bbg_unitcommands.lua` 142) | none yet | BBG | the patch, whether it runs on every machine at all; same cause and same change as #690, so it belongs in there while that is open, else its own; ask the user before pushing |
 
 ## Open work
 
