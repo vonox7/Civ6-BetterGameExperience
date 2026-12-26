@@ -159,6 +159,22 @@ mod tests {
         assert!(find(&hay, &sig("07")).is_empty());
     }
 
+    /// La place que `dans_l_entete` emploie dans l'exe du jeu : vide, et assez grande pour tous les
+    /// relais du chargeur (moins de 64 octets chacun).
+    #[test]
+    fn place_dans_l_en_tete_de_l_exe() {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let p = std::path::Path::new(&home).join("Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/MacOS/Civ6_Exe_Child");
+        let Ok(b) = std::fs::read(p) else { return };
+        let be = |o: usize| u32::from_be_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+        for i in 0..be(4) {
+            let t = &b[be(16 + 20 * i)..be(16 + 20 * i) + be(20 + 20 * i)];
+            let (debut, fin) = unsafe { place_libre(t.as_ptr()) }.unwrap();
+            assert!(fin - debut > 2048, "{debut:#x} {fin:#x}");
+            assert!(t[debut..fin].iter().all(|&o| o == 0));
+        }
+    }
+
     #[test]
     fn branches() {
         // b 0x42d2c0 en 0x846138 (GameCore arm64, fin de DiplomacyAction::Execute).
@@ -219,7 +235,78 @@ pub unsafe fn executable_near(bytes: &[u8], pres: usize, portee: usize) -> Resul
             munmap(p as *mut c_void, len);
         }
     }
-    Err(format!("pas de mémoire exécutable à moins de {} Mo de {pres:#x}", portee >> 20))
+    dans_l_entete(bytes, pres, portee)
+        .map_err(|e| format!("pas de mémoire exécutable à moins de {} Mo de {pres:#x} ({e})", portee >> 20))
+}
+
+/// Dernier recours d'`executable_near` : la place libre entre les commandes de chargement et la
+/// première section de l'image qui contient `pres`. En arm64, l'exe du jeu n'a que ce choix : 218 Mo
+/// de données le suivent, et rien n'est libre avant lui.
+unsafe fn dans_l_entete(bytes: &[u8], pres: usize, portee: usize) -> Result<usize, String> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    #[repr(C)]
+    struct DlInfo {
+        fname: *const std::ffi::c_char,
+        fbase: *mut c_void,
+        sname: *const std::ffi::c_char,
+        saddr: *mut c_void,
+    }
+    extern "C" {
+        fn dladdr(addr: *const c_void, info: *mut DlInfo) -> c_int;
+    }
+    /// Fin de ce qui est déjà pris, et l'image concernée : une seule par dylib (l'exe).
+    static PRIS: AtomicUsize = AtomicUsize::new(0);
+    static IMAGE: AtomicUsize = AtomicUsize::new(0);
+    let mut info: DlInfo = std::mem::zeroed();
+    if dladdr(pres as *const c_void, &mut info) == 0 || info.fbase.is_null() {
+        return Err("image introuvable".into());
+    }
+    let base = info.fbase as usize;
+    let (debut, fin) = place_libre(base as *const u8).ok_or("en-tête illisible")?;
+    let at = match IMAGE.load(Ordering::Relaxed) {
+        0 => base + debut,
+        i if i == base => PRIS.load(Ordering::Relaxed),
+        _ => return Err("en-tête d'une autre image déjà employé".into()),
+    };
+    let at = (at + 15) & !15;
+    if at + bytes.len() > base + fin || at.abs_diff(pres) + bytes.len() >= portee {
+        return Err("en-tête plein ou trop loin".into());
+    }
+    if std::slice::from_raw_parts(at as *const u8, bytes.len()).iter().any(|&b| b != 0) {
+        return Err("en-tête déjà occupé".into());
+    }
+    write_code(at, bytes)?;
+    IMAGE.store(base, Ordering::Relaxed);
+    PRIS.store(at + bytes.len(), Ordering::Relaxed);
+    Ok(at)
+}
+
+/// Décalages dans une image Mach-O 64 bits : fin des commandes de chargement, début de la première
+/// section qui a un contenu dans le fichier.
+unsafe fn place_libre(image: *const u8) -> Option<(usize, usize)> {
+    const MH_MAGIC_64: u32 = 0xfeed_facf;
+    const LC_SEGMENT_64: u32 = 0x19;
+    const EN_TETE: usize = 32;
+    let u32_ = |o: usize| std::ptr::read_unaligned(image.add(o) as *const u32) as usize;
+    if u32_(0) != MH_MAGIC_64 as usize {
+        return None;
+    }
+    let (nombre, fin_commandes) = (u32_(16), EN_TETE + u32_(20));
+    let (mut o, mut premiere) = (EN_TETE, usize::MAX);
+    for _ in 0..nombre {
+        if u32_(o) == LC_SEGMENT_64 as usize {
+            for s in 0..u32_(o + 64) {
+                // Décalage dans le fichier, nul pour une section sans contenu. `__TEXT` commence en 0
+                // dans le fichier : c'est aussi le décalage dans l'image.
+                let decalage = u32_(o + 72 + 80 * s + 48);
+                if decalage != 0 {
+                    premiere = premiere.min(decalage);
+                }
+            }
+        }
+        o += u32_(o + 4);
+    }
+    (premiere != usize::MAX && fin_commandes < premiere).then_some((fin_commandes, premiere))
 }
 
 /// `b` arm64 de `depuis` vers `vers`, s'il est à portée (±128 Mo).
