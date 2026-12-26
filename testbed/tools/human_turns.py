@@ -1,8 +1,10 @@
 """Rollover as a player sees it: the human ends the turn (forced, no orders), time until the turn is theirs again.
 
     python3 testbed/tools/human_turns.py late_t136 6 <event_speed> <build>      STARTS GAME C
+
+CIV_PROFILE=1 records it for turnprofile.py, which then counts only the waits, not the pauses between them.
 """
-import sys, time, hashlib, signal
+import os, sys, time, hashlib, signal
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import civ
@@ -10,7 +12,7 @@ from civ import C, BED, wait
 signal.signal(signal.SIGTERM, lambda *a: sys.exit("terminated"))
 save, turns, speed = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 build = BED / "builds" / sys.argv[4]; cfg = C.bge / "rollover_proxy.cfg"; old = cfg.read_bytes() if cfg.exists() else None
-civ.quiet([C]); began = time.time(); C.stop(); run = civ.new_run(f"human{speed}-{save}"); times, result = [], "ok"
+civ.quiet([C]); began = time.time(); C.stop(); run = civ.new_run(f"human{speed}-{save}"); times, windows, result = [], [], "ok"
 try:
     cfg.write_text(f"maj_auto=off\njob_queue=on\nevent_speed={speed}\n")
     civ.build_shim(), civ.steam(), civ.keep_preference()
@@ -18,6 +20,7 @@ try:
     civ.no_screens(C); C.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
     mine = "Players[Game.GetLocalPlayer()]:IsTurnActive()"
     print("local player", C.ask("InGame", "Game.GetLocalPlayer()"), "turn", C.turn(), "active", C.ask("InGame", mine), flush=True)
+    if os.environ.get("CIV_PROFILE"): os.kill(C.pid(), signal.SIGUSR2)
     for _ in range(turns):
         turn = C.turn(); time.sleep(1.5); state = f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine})"
         # Shift+Enter, again each second while the turn has not ended; the time counts from the one that worked.
@@ -31,7 +34,10 @@ try:
             result = f"BLOCKED at turn {turn}"; civ.look(run); break
         if not wait(lambda: not C.pid() or C.ask("InGame", f"Game.GetCurrentGameTurn() > {turn} and {mine}") == "true", 45, 0.05) or not C.pid():
             result = f"STUCK at turn {turn}" if C.pid() else "LOST"; civ.look(run); break
-        times.append(time.monotonic() - t0); print(f"turn {turn}: {times[-1]:.2f} s", flush=True)
+        windows.append((turn, t0, time.monotonic())); times.append(windows[-1][2] - t0); print(f"turn {turn}: {times[-1]:.2f} s", flush=True)
+    if os.environ.get("CIV_PROFILE") and windows and C.pid():
+        civ.save_profile(run, [f"{turn} {a:.4f}" for turn, a, _ in windows] + [f"{windows[-1][0] + 1} {windows[-1][2]:.4f}"])
+        (run / "windows.txt").write_text("".join(f"{a:.4f} {b:.4f}\n" for _, a, b in windows))
     if result == "ok":
         state = civ.marked(C.lua("InGame", (civ.HERE / "state.lua").read_text(), 30))
         print("state", hashlib.sha256("\n".join(state).encode()).hexdigest()[:12]); (run / "c.state").write_text("\n".join(state) + "\n")

@@ -2,6 +2,18 @@
 
 ## Now (2026-12-26, 22:40)
 
+- **23:50: where 4.15 s of a turn go with `event_speed=8`** (run 1226-234345, `late_t136`, 4 turns ended by the human, `CIV_PROFILE=1`; hardly slower than
+  the 4.06 s without the profiler, so the times can be used here). One run.
+
+  | part, per turn | s | what could be done |
+  |---|---|---|
+  | Game Core computes the players, one after the other | 1.85 | `9f6578` holds 1.54 of it: `AI::Control::Manager::DoTurnActivate` (3db308) 0.83, a5a1d8 0.38, 3dbcb8 0.32 (both unnamed). Spread thin: no function has more than 0.1 s of its own |
+  | autosave, on the Game Core thread | 0.52 | 0.43 of it is zlib: `parallel_saves` (measured only on `multi_t76`: no gain) |
+  | moves of own units after the end of the turn, at normal speed | about 0.45 | the copy of the turn-active flag is still on (`own=1>1`); the live flag is not |
+  | other held animations, sped up 8 times | about 0.6 | hide them |
+  | rest: handshake between main thread and Game Core, start and end of the turn | about 0.7 | `quick_updates` for a part; the first gap (0.27) and the last (0.13) are not explained |
+
+  The three easy ones together are at most about 1 s. Even without any waiting 1.85 s of computing stay: 10 times faster needs the AI's computing to shrink.
 - **23:42: a gain for a real player. The human ends the turn (Shift+Enter), time until the turn is theirs again: 5.62 → 4.06 s with `event_speed=8`
   (28 % less), final state identical (5d001b4e7ea4).** One run each, 6 turns (136 to 141), `late_t136`, build `evdiag` (0c3667e and logging),
   `tools/human_turns.py`. Every turn was faster (4.0 to 4.2 s against 4.6 to 6.7 s).
