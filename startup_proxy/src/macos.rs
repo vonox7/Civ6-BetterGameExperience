@@ -249,6 +249,13 @@ unsafe fn ouvrir_proxy(original: &str, mode: c_int) -> Option<*mut c_void> {
     STATUS.fetch_or(ST_PROXY, Ordering::Relaxed);
     salon::PROXY.store(h as usize, Ordering::Relaxed);
     log(&format!("chargeur : {original} demandé, {} chargé à sa place", noms::MAC_GAMECORE_PROXY));
+    // L'exe ouvre GameCore une fois par partie, mais il reste chargé de l'une à l'autre : le proxy
+    // remet à neuf ce que la partie d'avant y a laissé (proxy/src/alea_terrain_mac.rs).
+    let nouvelle_partie = dlsym(h, c"BgdNouvellePartie".as_ptr());
+    if !nouvelle_partie.is_null() {
+        let f: unsafe extern "C" fn() = std::mem::transmute(nouvelle_partie);
+        f();
+    }
     plantage::installer("au chargement de GameCore");
     Some(h)
 }

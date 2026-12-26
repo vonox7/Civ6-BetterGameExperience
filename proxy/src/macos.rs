@@ -101,6 +101,8 @@ mod hachage_sites;
 mod avancement;
 #[path = "executions_mac.rs"]
 mod executions;
+#[path = "alea_terrain_mac.rs"]
+mod alea_terrain;
 #[path = "relecture_mac.rs"]
 mod relecture;
 #[path = "spectateurs_calcul.rs"]
@@ -338,6 +340,12 @@ unsafe fn poser_correctifs() {
     match relecture::installer(base, &cfg) {
         Ok(m) => log(&format!("relecture : {m}")),
         Err(e) => log(&format!("relecture : {e}")),
+    }
+    // Le générateur de TerrainBuilder repart de zéro à chaque partie, comme dans un GameCore neuf :
+    // hors correctifs POL (voir l'en-tête du module).
+    match alea_terrain::installer(base, &cfg) {
+        Ok(m) => log(&format!("terrain random numbers: {m}")),
+        Err(e) => log(&format!("terrain random numbers: {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
