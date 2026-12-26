@@ -30,6 +30,11 @@ Read this before the first run. One line for the rule, then what taught it. Find
   (our tracing library) and to a turn that stood still (our watchpoint tool).
 - Always run a control, the same test without the change or with both games restarted.
 - Where it crashes is often not where the damage was done. Find who wrote (`tools/freewatch.c`), not who read.
+- Read the registers of a crash before calling it new: three crashes while quitting showed a table address of the game plus 2 or 5 times
+  2^32, the same damage as at turn 109. The place alone made them look like bugs of their own.
+- `MallocScribble` is no help: it did nothing in a test here. Guards of our own behind blocks crash
+  the exe, which writes up to `malloc_size`. Keeping freed blocks back (`tools/freewatch.c`) works.
+- Check a watch tool in a toy program first, with a hit: ours stopped the game for ever because it did not know its own signal.
 - "Reproduced" means the mechanism here, not the real match. Say which.
 - Ask of every fix whom it could hurt: players without it, on another system, or who rejoin. The desync fix looked perfect in 4 of 4
   runs, and only that question showed its two limits.
@@ -39,6 +44,7 @@ Read this before the first run. One line for the rule, then what taught it. Find
 ## Harness
 
 - Runs end with a reason within seconds. No long timeouts, and every game is closed also after a failure.
+- A series reads `civ.py` again for every run: do not leave a merge conflict or half an edit in the worktree it runs from.
 - Quit games through Lua: `SIGTERM` only opens a dialog. Start them 5 s apart: two logins to 2K at once make hosting hang.
 - The connection to a game may drop just after a load: ask again instead of giving up.
 - Never `pkill` by name, never `civ.py stop` without a name while others work: only what you started.
