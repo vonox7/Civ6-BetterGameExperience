@@ -54,8 +54,17 @@ finds none of the others. So **new test games should differ from each other**, a
 1. **Read first, it is the cheapest.** Search BBG and the other installed mods for what can differ between two machines: `TerrainBuilder.GetRandomNumber`,
    `math.random`, `Game.GetLocalPlayer` in gameplay code, values kept in script variables (lost on a rejoin), the order of `pairs`. First pass over BBG 7.5.1:
    three uses of the first (two fixed by #690, Martyr open), none of the second; the variables, `pairs`, the other mods and SQL are not looked at.
-2. **Leaders with code of their own in BBG's scripts come first:** Mvemba, Qin (Unifier), Gilgamesh, Ludwig, Julius Caesar, Wu Zetian, Hammurabi, Basil;
-   Inca, Sumeria, Macedon, Byzantium, Russia, Mali, Canada. Then all others, as the game's own code has special cases too.
+2. **All leaders, none is taken as safe.** Each of the four layers can be the cause:
+   - *BBG, existing leaders:* most changes are in its data files (`sql/Base`, `XP1`, `XP2`, `NFP`, `LP`, `DLC_*`), so nearly every leader differs from the plain
+     game. Code of their own in the scripts too, so these first: Mvemba, Qin (Unifier), Gilgamesh, Ludwig, Julius Caesar, Wu Zetian, Hammurabi, Basil; Inca,
+     Sumeria, Macedon, Byzantium, Russia, Mali, Canada.
+   - *BBG, new leaders* (`sql/BBG_Expanded`: Te Kinich, Trisong, Ahiram, Al Hasan, Thule, Olympia, Vercingetorix, Spearthrower, Goths, Austria, Taino,
+     Stanislaw): they need the separate mod "BBG Expanded", **not installed here**. Its leaders stay untested until the user subscribes to it.
+   - *BGE:* rewrites functions of the game that depend on leader and civilization, such as `improvements.rs` (may this player build this improvement: traits,
+     remembered for each player). A wrong shortcut may show with one leader only. Such options have a mode `verify` that computes both ways and counts
+     differences: **run varied games with it, it finds errors without waiting for a desync.**
+   - *The plain game:* assume it has bugs of its own, in any leader's ability. Its Lua uses the unsynchronised generator for maps and in a few
+     windows, which is no danger in itself; its compiled code is not searched.
 3. **Settings read by BBG's scripts:** `BARBS_SETTING` (2 = more camps, 3 = "Civilized"), `BBCC_SETTING`, `BBCC_SETTING_YIELD`, `VICTORY_TRADITIONAL_DOMINATION`,
    `TRADITIONAL_DOMINATION_LEVEL`. Then map script and size, disaster intensity, city-states, number of AIs, game modes. What multiplayer groups commonly
    use comes before the exotic.
@@ -64,7 +73,9 @@ finds none of the others. So **new test games should differ from each other**, a
    once, and only after a failure take things away one at a time.
 5. **Provoke events** through FireTuner on both machines alike or, better, with a save just before them: condemn a Martyr, religious fights, disasters,
    captured cities, nukes, wonders, great people, emergencies, congress. One save for each, kept as a regression test.
-6. **Coverage table** in journal/sync.md: which leaders, maps, settings and events have run without a desync, and how many turns.
+6. **Whose bug is it?** Repeat a failure with the same seed: with BGE's options off, then without BBG, then the plain game. That decides where the fix goes
+   (a bug of the plain game: through BGE). The harness needs a way to start without BBG and with all options of BGE off.
+7. **Coverage table** in journal/sync.md: which leaders, maps, settings and events have run without a desync, and how many turns.
 
 Speed the same way: a result counts once it holds on at least two different late games, as the share of AIs, city-states and units differs.
 
