@@ -651,6 +651,31 @@ def look(run):
         print("look:", repr(e))
 
 
+# The game's NotificationPanel.lua clears its list while it walks through it, so a stack of notifications keeps an entry. When autoplay ends, the
+# panel destroys its controls and then sets a callback on that dead one: an endless loop in the game, or a crash from the damaged heap
+# (journal/perf.md). Clearing until nothing is left avoids it. The counters show whether it would have happened.
+CLEAR_NOTIFICATIONS = """
+    if not TestbedClear then
+        TestbedClear, TestbedLeft, TestbedRefreshed = ClearNotifications, 0, 0
+        local release, again = ReleaseNotificationEntry, false
+        function ReleaseNotificationEntry(...)
+            if again then TestbedLeft = TestbedLeft + 1 end
+            return release(...)
+        end
+        function ClearNotifications()
+            TestbedClear()
+            again = true
+            for i = 1, 20 do
+                local before = TestbedLeft
+                TestbedClear()
+                if TestbedLeft == before then break end
+            end
+            again = false
+        end
+        Events.NotificationRefreshRequested.Add(function() TestbedRefreshed = TestbedRefreshed + 1 end)
+    end"""
+
+
 def timed_turns(turns, run, times):
     """The turns of a bench: adds the seconds of each to `times`, returns "ok" or why it ended."""
     turn = first = C.turn()
@@ -658,6 +683,7 @@ def timed_turns(turns, run, times):
     C.lua("NaturalDisasterPopup", """
         if UI.GetInterfaceMode() == InterfaceModeTypes.CINEMATIC then Close() end
         function ShowRandomEvent() end""")
+    C.lua("NotificationPanel", CLEAR_NOTIFICATIONS)
     C.lua("InGame", f"""
         local me = Game.GetLocalPlayer()
         AutoplayManager.SetTurns({turns + 1}) AutoplayManager.SetReturnAsPlayer(me)
@@ -701,6 +727,8 @@ def bench(save, turns=5, dylibs=BASELINE):
             step = f"NO STATE after {len(times)} turns"
             wait(lambda: not C.pid() or C.ask("InGame", "AutoplayManager.IsActive()") == "false", 20)
             state = marked(C.lua("InGame", (HERE / "state.lua").read_text(), 30))
+            print("notifications: list left over", C.ask("NotificationPanel", "TestbedLeft"), "times, panel destroyed",
+                  C.ask("NotificationPanel", "TestbedRefreshed"), "times")
     except (OSError, TunerError) as e:
         result = f"{step}, the game {'did not answer' if C.pid() else 'was gone'}: {e!r}"
     print(f"bench: {result} at {time.strftime('%T')}", flush=True)
