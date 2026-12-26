@@ -9,6 +9,12 @@
                                     restarted first, the others only go back to the main menu
     python3 civ.py reload_test <save> [who] [turns] [runs] [dylib dir]   resume, then play, several times;
                                     a run with both restarted comes first
+    python3 civ.py rejoin [b|none] [away] [dylib dir]   b leaves the running match, or is restarted, and joins it
+                                    again after a played `away` turns alone
+    python3 civ.py rejoin_test <save> [b|none] [before] [away] [after] [runs] [dylib dir]   turns before, during and after.
+                                    `dir of a:dir of b` for a different BGE in each game, here and in resume and reload_test
+    python3 civ.py new_save <save> [turns] [settings] [dylib dir]   plays a new match and keeps it. BARBS_SETTING=2: BBG
+                                    adds camps nearly every turn (sync tests)
     python3 civ.py play 10 [seed]   both play 10 turns (bot.lua); every turn, compares the state of the two games
     python3 civ.py bench <save> 5 [dylib dir]   a third game, c (CIV_BENCH=d: a fourth): times 5 AI turns from saves/<save>.Civ6Save
     python3 civ.py grow <save> 250 25   a game e where AIs play every civilization; keeps <save>_t25, _t50... for
@@ -132,6 +138,7 @@ class Player:
             return
         self.setup()
         self.settings()
+        dylibs = str(dylibs).split(":")[self.name == "b" if ":" in str(dylibs) else 0]
         for lib in ("libBGE_Chargeur.dylib", "BGD_GameCore_XP2.dylib"):
             # A new file each time: macOS kills a process that maps a signed file rewritten in place.
             (self.bge / "dylib" / lib).unlink(missing_ok=True)
@@ -313,38 +320,52 @@ def menu(p, dylibs):
         need(wait(p.ready, 60), f"{p.name}: main menu, logged on")
 
 
-def start(dylibs=BASELINE):
+def start(dylibs=BASELINE, players=None):
     BED.mkdir(parents=True, exist_ok=True)
     build_shim()
     steam()
     keep_preference()
-    for p in ALL:
+    for p in players or ALL:
         if not p.pid():
             p.start(dylibs)
             time.sleep(STAGGER)
-    for p in ALL:
+    for p in players or ALL:
         menu(p, dylibs)
 
 
-def lobby():
-    host(A)
+def lobby(settings=""):
+    host(A, settings)
     join()
 
 
-def host(player):
+def host(player, settings=""):
+    """A new LAN match at Online speed. `settings`: more values of the game's configuration, `BARBS_SETTING=2,...`."""
+    more = "".join(f"GameConfiguration.SetValue('{k}', {v})\n" for k, v in (s.split("=") for s in settings.split(",") if s))
     player.lua("MainMenu", f"""
         GameConfiguration.SetToDefaults(GameModeTypes.LAN)
         GameConfiguration.RegenerateSeeds()
         GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
         GameConfiguration.SetGameSpeedType(DB.MakeHash('GAMESPEED_ONLINE'))
         GameConfiguration.SetValue('GAME_NAME', '{GAME_NAME}')
+        {more}
         Network.HostGame(ServerType.SERVER_TYPE_LAN)""")
 
 
 def join():
     """b joins the LAN game a is hosting."""
     need(wait(lambda: A.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "a: hosting")
-    name = A.ask("StagingRoom", "GameConfiguration.GetValue('GAME_NAME')")
+    find_and_join(A.ask("StagingRoom", "GameConfiguration.GetValue('GAME_NAME')"))
+    need(wait(lambda: B.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 40), "b: joining")
+    print("\n".join(A.lua("StagingRoom", """
+        for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
+            local c = PlayerConfigurations[i]
+            if c:GetSlotStatus() ~= SlotStatus.SS_CLOSED then
+                print(i, c:GetPlayerName(), Network.IsPlayerConnected(i) and 'connected' or 'AI')
+            end
+        end""")))
+
+
+def find_and_join(name):
     B.lua("Lobby", f"""
         if TB_update then Events.MultiplayerGameListUpdated.Remove(TB_update) end
         TB_joined = false
@@ -358,14 +379,6 @@ def join():
         Events.MultiplayerGameListUpdated.Add(TB_update)
         Matchmaking.InitLobby(LobbyTypes.LOBBY_LAN)
         Matchmaking.RefreshGameList()""")
-    need(wait(lambda: B.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 40), "b: joining")
-    print("\n".join(A.lua("StagingRoom", """
-        for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
-            local c = PlayerConfigurations[i]
-            if c:GetSlotStatus() ~= SlotStatus.SS_CLOSED then
-                print(i, c:GetPlayerName(), Network.IsPlayerConnected(i) and 'connected' or 'AI')
-            end
-        end""")))
 
 
 def launch(players=None):
@@ -428,6 +441,32 @@ def resume(name, restart="none", dylibs=BASELINE):
     launch()
     print("turn", need_turn())
     time.sleep(3)  # The end of the load drops the connection of the tuner once more.
+
+
+def rejoin(restart="none", away=0, dylibs=BASELINE):
+    """b leaves the match a is playing, over the main menu or by a restart of its game, and joins it again.
+    Meanwhile a plays `away` turns alone, with an AI in b's place."""
+    name = A.ask("InGame", "GameConfiguration.GetValue('GAME_NAME')")
+    if restart == "b":
+        B.stop()
+    else:
+        B.lua("InGame", "Events.ExitToMainMenu()")
+    start(dylibs, [B])
+    need(wait(lambda: A.ask("InGame", "Network.IsPlayerConnected(1)") == "false", 60), "a: b has left")
+    for _ in range(int(away)):
+        turn = A.turn()
+        A.lua("InGame", (HERE / "bot.lua").read_text(), 30)
+        time.sleep(1)
+        A.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)")
+        need(wait(lambda: (A.turn() or 0) > turn, 90), "a: next turn, alone")
+    find_and_join(name)
+    def on_the_map():
+        if B.ask("StagingRoom", "not ContextPtr:IsHidden() and not PlayerConfigurations[Network.GetLocalPlayerID()]:GetReady()") == "true":
+            B.lua("StagingRoom", "SetLocalReady(true)")
+        return B.turn()
+    need(wait(on_the_map, 150, 1), "b: back on the map")
+    print("rejoined, turn", need_turn(), flush=True)
+    time.sleep(3)
 
 
 def marked(lines):
@@ -555,7 +594,7 @@ def play(turns=10, seed=1):
         result = f"CRASH, {result}"
     (run / "result").write_text(result + "\n")
     print("result:", result)
-    archive(run, ALL, began, A.dylibs())
+    archive(run, ALL, began, ":".join(dict.fromkeys(p.dylibs() for p in ALL)))
     return result
 
 
@@ -705,6 +744,52 @@ def reload_test(name, restart="b", turns=5, runs=3, dylibs=BASELINE):
         print("\n".join(results))
 
 
+def new_save(name, turns=2, settings="", dylibs=BASELINE):
+    """A new match, played `turns` turns and kept as `saves/<name>.Civ6Save`."""
+    quiet(ALL)
+    try:
+        start(dylibs)
+        lobby(settings)
+        launch()
+        time.sleep(3)
+        print("speed:", A.ask("InGame", "GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType"))
+        if play(turns) == "ok":
+            save(name)
+    finally:
+        for p in ALL:
+            p.stop()
+        restore_preference()
+
+
+def rejoin_test(name, restart="none", before=1, away=0, after=4, runs=3, dylibs=BASELINE):
+    """Plays a saved match `before` turns, lets b leave and join again after `away` turns, and plays `after` more.
+    Both games start afresh. A desync is followed by a reload of everyone, without restarts: does that heal it?"""
+    quiet(ALL)
+    results = []
+    try:
+        for i in range(int(runs)):
+            for p in ALL:  # Restarted by resume; stopped first so that no number of an earlier run is left.
+                p.stop()
+            resume(name, "ab", dylibs)
+            result = play(before, i + 1)
+            if result == "ok":
+                rejoin(restart, away, dylibs)
+                result = play(after, i + 1)
+                if result.startswith("DESYNC"):
+                    save("rejoin_test")
+                    resume("rejoin_test", "none", dylibs)
+                    result += f"; everybody reloaded: {play(after, i + 1)}"
+            else:
+                result = f"before the rejoin: {result}"
+            results.append(f"rejoined, restarted {restart}, away {away} turns: {result}")
+            print(results[-1], flush=True)
+    finally:
+        for p in ALL:
+            p.stop()
+        restore_preference()
+        print("\n".join(results))
+
+
 def status():
     for p in EVERY:
         print(f"{p.name}: {p.status()}")
@@ -727,7 +812,7 @@ def main(argv):
             list(pool.map(Player.stop, [Player(n) for n in args] or EVERY))
         restore_preference()
         status()
-    elif command in ("start", "lobby", "launch", "play", "grow", "save", "resume", "reload_test", "load", "bench", "status"):
+    elif command in ("start", "lobby", "launch", "play", "grow", "save", "resume", "reload_test", "rejoin", "rejoin_test", "new_save", "load", "bench", "status"):
         began = time.monotonic()
         globals()[command](*args)
         if command != "status":
