@@ -23,11 +23,17 @@
 //! Chaque correction ne s'applique qu'à un objet en service (nombre non nul avant la lecture) : le
 //! chargement d'une partie reste celui du jeu d'origine. Les quatre fonctions sont vérifiées par
 //! leur empreinte avant d'en détourner une seule.
+//!
+//! Except the analyzers, a POL fix of its own (`analyseurs_charges`, sources.rs): the game empties
+//! the last four fields also while it loads a save, so the player who comes back has 0, -1, 0, 0
+//! where the host still has the values it wrote. They are kept while loading too, on every machine.
+//! `resume` says once per loaded game what was read, also with the fix off.
 
 use super::journal::log;
-use super::patch;
+use super::{patch, pol, sources};
 use std::ffi::{c_char, c_void};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU8, AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 const EST_X86: bool = cfg!(target_arch = "x86_64");
 
@@ -72,11 +78,19 @@ const OPS_TAILLE: usize = 0x28;
 const OPS_CONTROLE: usize = 0x10;
 const BOOSTS_NOMBRE: usize = 0x18;
 const ANALYSEURS_NOMBRE: usize = 0x10;
+const ANALYSEUR_TAILLE: usize = 0x20;
+const ANALYSEUR_CHAMPS: usize = 0x10;
+/// The last four fields as the game leaves them after reading.
+const VIDES: [i32; 4] = [0, -1, 0, 0];
 
 static TRAMPOLINES: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 /// Non nul pendant la relecture d'un vecteur d'analyseurs en service : le relais saute la remise.
 static GARDER: AtomicU8 = AtomicU8::new(0);
 static RELACHE_FAIBLE: AtomicUsize = AtomicUsize::new(0);
+/// Bits of sources.rs whose hooks are in place.
+static SOURCES: AtomicU32 = AtomicU32::new(0);
+/// While a game loads: lists, analyzers, those with values, and the first of them (kind, fields).
+static CHARGES: Mutex<(u32, u32, u32, Option<(i32, [i32; 4])>)> = Mutex::new((0, 0, 0, None));
 static ACTIF: AtomicBool = AtomicBool::new(false);
 static LIGNES: AtomicU32 = AtomicU32::new(0);
 const MAX_LIGNES: u32 = 200;
@@ -158,13 +172,57 @@ unsafe extern "C-unwind" fn sur_boosts(flux: usize, gestionnaire: usize) -> usiz
 unsafe extern "C-unwind" fn sur_analyseurs(flux: usize, vecteur: usize) -> usize {
     let n: u32 = if vecteur != 0 { rd(vecteur + ANALYSEURS_NOMBRE) } else { 0 };
     let garder = ACTIF.load(Ordering::Relaxed) && n != 0;
-    GARDER.store(garder as u8, Ordering::Relaxed);
+    // An empty list: a game that loads. Read it whole, then keep or empty it here.
+    let charge = vecteur != 0 && n == 0;
+    GARDER.store((garder || charge) as u8, Ordering::Relaxed);
     let r = trampoline(2)(flux, vecteur);
     GARDER.store(0, Ordering::Relaxed);
     if garder {
         dire(format!("re-read: {} resolution analyzer(s) kept the values they read", rd::<u32>(vecteur + ANALYSEURS_NOMBRE)));
     }
+    if charge {
+        apres_chargement(rd(vecteur), rd::<u32>(vecteur + ANALYSEURS_NOMBRE) as usize, fidele_au_chargement());
+    }
     r
+}
+
+fn fidele_au_chargement() -> bool {
+    SOURCES.load(Ordering::Relaxed) & sources::ANALYSEURS.1 != 0 && pol::actifs()
+}
+
+/// `n` analyzers just read: counts them, and without the fix empties them as the game does.
+unsafe fn apres_chargement(donnees: usize, n: usize, garder: bool) {
+    let mut c = CHARGES.lock().unwrap_or_else(|e| e.into_inner());
+    c.0 += 1;
+    c.1 += n as u32;
+    for i in 0..n {
+        let at = donnees + i * ANALYSEUR_TAILLE;
+        let champs = (at + ANALYSEUR_CHAMPS) as *mut [i32; 4];
+        let lus = std::ptr::read_unaligned(champs);
+        if lus != VIDES {
+            c.2 += 1;
+            c.3.get_or_insert((rd(at), lus));
+        }
+        if !garder {
+            std::ptr::write_unaligned(champs, VIDES);
+        }
+    }
+}
+
+/// End of the load (partie_chargee_mac.rs): what `m_resolutionAnalyzers` held in the save.
+pub fn resume() {
+    let (listes, n, pleins, premier) = std::mem::take(&mut *CHARGES.lock().unwrap_or_else(|e| e.into_inner()));
+    if listes == 0 {
+        return;
+    }
+    let premier = premier.map(|(genre, v)| format!(" (first: {genre:#x} with {v:?}, the game empties to {VIDES:?})")).unwrap_or_default();
+    let sort = if fidele_au_chargement() { "kept" } else { "emptied as the game does" };
+    log(&format!("loaded game: m_resolutionAnalyzers of {listes} player(s), {n} analyzer(s), {pleins} with values{premier}: {sort}"));
+}
+
+/// The bits of sources.rs in service.
+pub fn sources() -> u32 {
+    SOURCES.load(Ordering::Relaxed)
 }
 
 /// Relais de la remise à zéro, posé à sa place par un saut : `GARDER` non nul -> reprise après
@@ -201,7 +259,8 @@ fn relais_remise(garder: usize, reprise: usize, constante: &[u8; 16]) -> Vec<u8>
 }
 
 pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
-    if !demande(cfg) {
+    let charges = sources::demandes(cfg) & sources::ANALYSEURS.1;
+    if !demande(cfg) && charges == 0 {
         return Ok("relecture_fidele=off, aucun détour".into());
     }
     let j = &JEU;
@@ -241,7 +300,7 @@ pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
     } else {
         patch::branche(remise, page).ok_or("relais hors de portée, aucun détour")?.to_vec()
     };
-    ACTIF.store(true, Ordering::Relaxed);
+    ACTIF.store(demande(cfg), Ordering::Relaxed);
     let methode = patch::write_code(remise, &saut)?;
     let crochets = [sur_operations as *const () as usize, sur_boosts as *const () as usize, sur_analyseurs as *const () as usize];
     for (i, ((a, _, _, prologue), crochet)) in [j.operations, j.boosts, j.analyseurs].into_iter().zip(crochets).enumerate() {
@@ -251,8 +310,9 @@ pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
             return Err(format!("détour de {a:#x} : {e} ; relecture d'origine"));
         }
     }
+    SOURCES.store(charges, Ordering::Relaxed);
     log("re-read: 4 hooks installed");
-    Ok(format!("posé ({methode})"))
+    Ok(format!("posé ({methode}){}", if charges != 0 { ", analyzers of a loaded game kept" } else { ", analyseurs_charges=off" }))
 }
 
 #[cfg(test)]
@@ -327,6 +387,19 @@ mod tests {
             assert_eq!(u64::from_le_bytes(r[0x28..0x30].try_into().unwrap()), 0x2222);
             assert_eq!(&r[0x0c..0x18], ARM.remise_octets);
         }
+    }
+
+    #[test]
+    fn analyseurs_d_une_partie_chargee() {
+        let plein = [7i32, 0, 0, 0, 5, 2, 1, 9];
+        for garder in [true, false] {
+            let mut v = [plein, [8, 0, 0, 0, 0, -1, 0, 0]];
+            unsafe { apres_chargement(v.as_mut_ptr() as usize, 2, garder) };
+            assert_eq!(v[0][4..], if garder { [5, 2, 1, 9] } else { VIDES });
+            assert_eq!(v[1][4..], VIDES);
+            assert_eq!(v[0][0], 7);
+        }
+        assert_eq!(std::mem::take(&mut *CHARGES.lock().unwrap()), (2, 4, 2, Some((7, [5, 2, 1, 9]))));
     }
 
     #[test]

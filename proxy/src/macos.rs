@@ -103,6 +103,8 @@ mod avancement;
 mod executions;
 #[path = "relecture_mac.rs"]
 mod relecture;
+#[path = "sources.rs"]
+mod sources;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 #[cfg(test)]
@@ -143,6 +145,12 @@ static MARQUE_VERSION: [u8; LONGUEUR_MARQUE] = {
     }
     out
 };
+
+/// Bits of sources.rs in service, read by the loader for the version it announces (macos_salon.rs).
+#[no_mangle]
+pub extern "C" fn BgdSources() -> u32 {
+    relecture::sources()
+}
 
 /// Lu par le chargeur pour les écrans du congrès : bit 0, détours des spectateurs posés ; bit 1,
 /// retour au vote posé ; bit 2, spectateurs actifs (`Civ6RolloverProxy_Pol`) ; bit 3, retour au vote

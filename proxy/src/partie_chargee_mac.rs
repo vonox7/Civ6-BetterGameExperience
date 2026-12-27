@@ -318,6 +318,7 @@ unsafe extern "C" fn post_load_hook(events: usize) -> u64 {
         ));
     }
     lock(&PLAYER_MARKS).clear();
+    super::relecture::resume();
     r
 }
 

@@ -27,6 +27,7 @@ use super::options::{argument_n, lire, publier, rendre, LuaCFn};
 use super::salon_texte::{
     actif_off, corriger_criteres, new_token, patch_in_game_lua, patch_setup_parameters_lua, patch_staging_lua, version_marquee, version_valide,
 };
+use super::sources;
 use super::version::VERSION;
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -51,14 +52,28 @@ extern "C" {
 
 /// La version que cette machine annonce, d'après le fichier de réglages (`version_pour`).
 pub fn annonce() -> String {
-    version_pour(&lire().unwrap_or_default())
+    let cfg = lire().unwrap_or_default();
+    version_pour(&cfg, sources_en_service().unwrap_or_else(|| sources::demandes(&cfg)))
+}
+
+/// The fixes of sources.rs that the loaded GameCore proxy has in service; None before it is loaded.
+fn sources_en_service() -> Option<u32> {
+    let h = PROXY.load(Ordering::Relaxed) as *mut c_void;
+    if h.is_null() {
+        return None;
+    }
+    unsafe {
+        let p = dlsym(h, c"BgdSources".as_ptr());
+        Some(if p.is_null() { 0 } else { std::mem::transmute::<*mut c_void, extern "C" fn() -> u32>(p)() })
+    }
 }
 
 /// La version annoncée avec ce fichier de réglages : `VERSION`, suivie de `-macos-partiel` si
-/// `macos_pol=off`, puis du suffixe du débit.
-fn version_pour(cfg: &str) -> String {
+/// `macos_pol=off`, des correctifs de sources.rs (pas sous Windows : la partie entre PC et Mac garde
+/// alors les correctifs POL coupés), puis du suffixe du débit.
+fn version_pour(cfg: &str, bits: u32) -> String {
     let partiel = if pol_mac(cfg) { "" } else { PARTIEL };
-    format!("{VERSION}{partiel}{}", super::debit::announced_suffix())
+    format!("{VERSION}{partiel}{}{}", sources::suffixe(bits), super::debit::announced_suffix())
 }
 
 /// `macos_pol` : on par défaut ; seul `macos_pol=off` le coupe.
@@ -291,11 +306,15 @@ mod tests {
 
     #[test]
     fn version_annoncee() {
-        let complete = version_pour("");
-        let partielle = version_pour("macos_pol=off\n");
+        let complete = version_pour("", 0);
+        let partielle = version_pour("macos_pol=off\n", 0);
         assert!(complete.starts_with(VERSION) && !complete.contains(PARTIEL), "{complete}");
         assert!(partielle.starts_with(&format!("{VERSION}{PARTIEL}")), "{partielle}");
-        for v in [complete, partielle, annonce()] {
+        // With a fix that Windows does not have, never equal to what a PC announces.
+        let sources = version_pour("macos_pol=off\n", 7);
+        assert!(sources.starts_with(&format!("{VERSION}{PARTIEL}+s7")), "{sources}");
+        assert_ne!(version_pour("", 1), complete);
+        for v in [complete, partielle, sources, annonce()] {
             assert_eq!(version_valide(v.as_bytes()).as_deref(), Some(v.as_str()), "lisible par le BGE Check");
             assert!(!v.contains(['@', '#', ':', ',']), "{v}");
         }
