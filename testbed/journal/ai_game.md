@@ -53,7 +53,7 @@ Leaders: Qin, Dido, Jayavarman, Hojo, Kublai Khan (Mongolia), Kupe, Tamar, Lauri
 ## Findings
 
 - 12:29: **The seat on autoplay hardly played when autoplay ran one turn at a time** (`1227-120236-grow-ai10` and its continuation). On turn 49 seat 0 had 1 civic, 7 techs, 1 city, score 42;
-  most others 3 cities; for comparison seat 1 had 6 civics, 9 techs and seat 4 had 11 and 10. Civics stood at 1 from turn 9 on. Guess: at the return to a human the AI loses its turn for such choices.
+  the others 6 to 11 civics, 9 to 12 techs, mostly 3 cities. Its civics stood at 1 from turn 9 on. Guess: at the return to a human the AI loses its turn for such choices.
   Now autoplay runs on without a break and the game saves itself at `TurnBegin`.
 - Cost of a save with one-turn blocks: about 1.4 to 2.7 s a turn to play, 1.8 to 2.4 s on top for the save (written and copied, turns 2 to 49).
 - `play` with one player compares nothing: it only shows that the save loads and turns end.

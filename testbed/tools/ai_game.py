@@ -155,7 +155,7 @@ def begin(p, name, settings):
 
 
 # Saves and counts at every start of a turn, inside the game, while autoplay goes on. It used to run one turn at a time: then the AI of the seat on
-# autoplay never chose a civic and hardly any research (one city and one civic on turn 49, all others 5 to 11).
+# autoplay chose no civic after the first (1 on turn 49, all others 6 to 11).
 EVERY_TURN = """
     TB_stats = {}
     if not TB_every then
