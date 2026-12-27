@@ -15,7 +15,7 @@ import time
 
 import civ
 
-STILL, HELD, SLOW, PUSH = 900, 900, 20, re.compile(r"had ended, on again|: slow|FAILED|GAVE UP|GAP")
+STILL, HELD, SLOW, PUSH = 480, 900, 20, re.compile(r"had ended, on again|: slow|FAILED|GAVE UP|GAP")
 RUNS, GROW, LOCK = civ.BED / "runs/RUNS.md", civ.BED / "ai_game/grow.log", civ.BED / "measuring.lock"
 
 
@@ -24,14 +24,25 @@ def drivers():
     return [l.strip()[:170] for l in out.splitlines() if "/zsh" not in l and re.search(r"Python -u testbed/|Python testbed/civ\.py|Python -u .*testbed/tools/", l)]
 
 
+def elapsed(line):
+    """Seconds since the start of a line of drivers(): `pid [[dd-]hh:]mm:ss command`."""
+    days, _, clock = line.split()[1].rpartition("-")
+    seconds = 0
+    for part in clock.split(":"):
+        seconds = seconds * 60 + int(part)
+    return int(days or 0) * 86400 + seconds
+
+
 def age(path):
     return time.time() - path.stat().st_mtime if path.exists() else 1e9
 
 
 def problems(began, grow_at):
     found, active = [], drivers()
-    if active and min(age(RUNS), age(GROW)) > STILL:
-        found.append(f"nothing finished for {min(age(RUNS), age(GROW)) / 60:.0f} min, though {len(active)} runs are on")
+    # A break before the first run is no standstill: count from the start of the oldest run at the earliest.
+    still = min([age(RUNS), age(GROW), max(map(elapsed, active), default=0)])
+    if still > STILL:
+        found.append(f"nothing finished for {still / 60:.0f} min, though {len(active)} runs are on")
     owner = LOCK.read_text().split(maxsplit=1) if LOCK.exists() else []
     if owner and any(l.split()[0] == owner[0] for l in active) and age(LOCK) > HELD:
         found.append(f"lock held for {age(LOCK) / 60:.0f} min: {' '.join(owner)}")
