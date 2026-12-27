@@ -1,7 +1,8 @@
 """Rollover as a player sees it: the human ends the turn (forced, no orders), time until the turn is theirs again.
 
-    python3 testbed/tools/human_turns.py late_t136 6 <event_speed> <build>      STARTS GAME C
+    python3 testbed/tools/human_turns.py late_t136 6 event_speed=8,quick_updates=off <build> [name]      STARTS GAME C
 
+CIV_THINK=<seconds> plays that long before each end of turn (default 1.5), as a player would; it is not part of the times.
 CIV_PROFILE=1 records it for turnprofile.py, which then counts only the waits, not the pauses between them.
 """
 import os, sys, time, hashlib, signal
@@ -10,20 +11,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import civ
 from civ import C, BED, wait
 signal.signal(signal.SIGTERM, lambda *a: sys.exit("terminated"))
-save, turns, speed = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+save, turns, options = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+think = float(os.environ.get("CIV_THINK") or 1.5)
+name = sys.argv[5] if len(sys.argv) > 5 else "human"
 build = BED / "builds" / sys.argv[4]; cfg = C.bge / "rollover_proxy.cfg"; old = cfg.read_bytes() if cfg.exists() else None
-civ.quiet([C]); began = time.time(); C.stop(); run = civ.new_run(f"human{speed}-{save}"); times, windows, result = [], [], "ok"
+civ.quiet([C]); began = time.time(); C.stop(); run = civ.new_run(f"{name}-{save}"); times, windows, result = [], [], "ok"
 try:
-    cfg.write_text(f"maj_auto=off\njob_queue=on\nevent_speed={speed}\n")
+    cfg.write_text(f"maj_auto=off\njob_queue=on\n" + options.replace(",", "\n") + "\n")
     civ.build_shim(), civ.steam(), civ.keep_preference()
     C.start(build); civ.menu(C, build); civ.load(save, "c"); time.sleep(3)
     civ.no_screens(C); C.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
     mine = "Players[Game.GetLocalPlayer()]:IsTurnActive()"
     print("local player", C.ask("InGame", "Game.GetLocalPlayer()"), "turn", C.turn(), "active", C.ask("InGame", mine), flush=True)
+    # How long an answer of the game takes: a part of every time below that no player has.
+    asked = []
+    for _ in range(9): t = time.monotonic(); C.ask("InGame", "1"); asked.append(time.monotonic() - t)
+    print("an answer takes", " ".join(f"{t * 1000:.0f}" for t in sorted(asked)), "ms", flush=True)
     if os.environ.get("CIV_PROFILE"): os.kill(C.pid(), signal.SIGUSR2)
     for _ in range(turns):
-        turn = C.turn(); time.sleep(1.5); state = f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine})"
+        turn = C.turn(); time.sleep(think); state = f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine})"
         # Shift+Enter, again each second while the turn has not ended; the time counts from the one that worked.
+        first = time.monotonic()
         for _ in range(8):
             t0 = time.monotonic()
             C.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN, {REASON = 'UserForced'})")
@@ -34,7 +42,7 @@ try:
             result = f"BLOCKED at turn {turn}"; civ.look(run); break
         if not wait(lambda: not C.pid() or C.ask("InGame", f"Game.GetCurrentGameTurn() > {turn} and {mine}") == "true", 45, 0.05) or not C.pid():
             result = f"STUCK at turn {turn}" if C.pid() else "LOST"; civ.look(run); break
-        windows.append((turn, t0, time.monotonic())); times.append(windows[-1][2] - t0); print(f"turn {turn}: {times[-1]:.2f} s", flush=True)
+        windows.append((turn, t0, time.monotonic())); times.append(windows[-1][2] - t0); print(f"turn {turn}: {times[-1]:.2f} s, from the first press {windows[-1][2] - first:.2f} s", flush=True)
     if os.environ.get("CIV_PROFILE") and windows and C.pid():
         civ.save_profile(run, [f"{turn} {a:.4f}" for turn, a, _ in windows] + [f"{windows[-1][0] + 1} {windows[-1][2]:.4f}"])
         (run / "windows.txt").write_text("".join(f"{a:.4f} {b:.4f}\n" for _, a, b in windows))
@@ -48,4 +56,4 @@ finally:
     if old is None: cfg.unlink(missing_ok=True)
     else: cfg.write_bytes(old)
     civ.restore_preference()
-    print(f"speed {speed}: {result}, mean {sum(times)/max(len(times),1):.2f} s", [r.name for r in civ.reports_since(began)], flush=True)
+    print(f"{name} {options}: {result}, mean {sum(times)/max(len(times),1):.2f} s", [r.name for r in civ.reports_since(began)], flush=True)

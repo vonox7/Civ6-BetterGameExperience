@@ -91,6 +91,8 @@ mod delaunay;
 mod tours;
 #[path = "coalesce_mac.rs"]
 mod coalesce;
+#[path = "early_ai_mac.rs"]
+mod early_ai;
 #[path = "rendements_empire_mac.rs"]
 mod rendements_empire;
 #[path = "wmd_mac.rs"]
@@ -321,6 +323,12 @@ unsafe fn poser_correctifs() {
         }
     } else if ui_rendements {
         log("rendements d'empire : passe non détournée, aucun détour");
+    }
+    // Testbed: AIs during the human's turn (early_ai) and the log of the turns (turn_log), both off by default. After
+    // coalesce, which checks the whole function that is patched here.
+    match early_ai::install(base, &cfg) {
+        Ok(m) => log(&format!("early_ai: {m}")),
+        Err(e) => log(&format!("early_ai: {e}")),
     }
     // Affichage : visualisation d'une frappe WMD accélérée (wmd_accel), exe et GameCore.
     match wmd::installer(base, &cfg) {
