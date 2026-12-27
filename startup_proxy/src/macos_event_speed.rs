@@ -43,8 +43,9 @@ const MOVE: (usize, usize, u64) = (0x1_0147_1394, 0x3f4, 0xa688_4169_515b_d4e3);
 /// The step of all fights and projectiles (view, heap).
 const FIGHTS: (usize, usize, u64) = (0x1_0145_32e0, 0x140, 0xe5e8_5c65_98f2_d011);
 /// Once Game Core is idle and all its events are played: renews the interface's copy, or asks for the next player
-/// (state in the game, seconds).
-const NEXT: (usize, usize, u64) = (0x1_0138_f850, 0x610, 0x3bfb_92d5_73e4_0e42);
+/// (state in the game, seconds). Checked without its first 16 bytes: `quick_updates` checks the whole and detours those before.
+const NEXT: usize = 0x1_0138_f850;
+const NEXT_REST: (usize, usize, u64) = (NEXT + 16, 0x600, 0x38ab_08e9_537e_df24);
 /// In the state: the copy is still to be renewed.
 const COPY_IS_OLD: usize = 0x11f9;
 /// Game Core's manager, and in it: asked already, Game Core has just finished.
@@ -275,7 +276,7 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     MOVES.store(moves, Relaxed);
     FIGHTS_SPEED.store(fights, Relaxed);
     DIAG.store(diag_on(&cfg), Relaxed);
-    for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT] {
+    for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT_REST] {
         if fnv(std::slice::from_raw_parts(image(address) as *const u8, size)) != print {
             return Err("not installed, unknown version of the game".into());
         }
@@ -285,7 +286,7 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     patch::hook_with_trampoline_publie(image(FIGHTS.0), 16, step_of_fights as *const () as usize, &ORIGINAL_FIGHTS)?;
     patch::hook_with_trampoline_publie(image(FRAME.0), 16, frame as *const () as usize, &ORIGINAL)?;
     if overlap {
-        patch::hook_with_trampoline_publie(image(NEXT.0), 16, next_player as *const () as usize, &ORIGINAL_NEXT)?;
+        patch::hook_with_trampoline_publie(image(NEXT), 16, next_player as *const () as usize, &ORIGINAL_NEXT)?;
         log("the next player computes while units still move");
     }
     log(&format!("between the player's turns: moves {moves} times faster, fights {fights} times"));
@@ -459,7 +460,7 @@ mod tests {
     fn installed_exe() {
         let Some(exe) = cibles::binaire("Civ6_Exe_Child") else { return };
         let t = slice(&exe);
-        for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT] {
+        for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT_REST] {
             assert_eq!(fnv(&at(t, address)[..size]), print, "{address:#x}");
         }
         let address = FRAME.0;
