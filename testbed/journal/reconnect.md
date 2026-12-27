@@ -47,3 +47,70 @@ A moves, B stays. "Arrives": the packet gets there; "taken": the game accepts it
 **Turn 59 of the player's own match** (sync.md) was a LAN match over ENet (`ServerType: 1`, "Forced ENet connection closed"). The host warned about unanswered packets while the client's orders still arrived. That is exactly the
 second row, with the host's Mac on cable and Wi-Fi in the same network. A guess: it fits, no log of that hour proves the change of adapter. "Rejoin helps" is seen there: link closed 14:36:00, new one 14:36:10.
 
+## Proposal (not built)
+
+### Where: at the socket, not inside ENet
+
+A translation of addresses between the game and its socket. ENet goes on seeing the old address; BGE sends to the new one and shows arriving packets under the old one. The test switch works the same way.
+
+- macOS: the exe's imports `_sendto` and `_recvfrom`, with `macho::hook_import`, as `_dlopen` today. Windows: `WSASendTo` and `WSARecvFrom` in the import table. In the exe 1.0.3.31 each has one caller, ENet.
+- So no address in the exe, no layout of a structure, nothing per version or per CPU. The rule is one shared file without system calls, tested offline.
+- Rejected: changing the comparison at `100ccb738` (one instruction). It would be enough for "A moves, B stays", but the session ID is the only check left, needs a site per version, and does nothing for one Mac or the slow repeats.
+
+### The rule (`reseau_regle.rs`)
+
+1. **Links.** Learned from the packets of ENet: session ID (first 4 bytes), address, last receipt, last sending.
+2. **Token.** When a link is new and healthy, both sides send 32 random bytes from the system to the known address, in a datagram of BGE. Key of the link = SHA-256 of both and the session ID. Accepted once per link and only from
+   its known address. A player without BGE ignores such a datagram: its peer number (0x7ffe) does not exist, `100ccb704` drops it.
+3. **After 3 s of silence** (ENet sends something every 0.5 s, also while the game loads, as it has its own thread): once a second "I am the link X", with a counter and an HMAC under the key, to the known address; to 127.0.0.1 if the
+   known address was one of this machine; and as a broadcast in the local network, for two players who moved at once.
+4. **Taking over.** Whoever gets a valid one from another address answers with 16 random bytes; only the right HMAC of these, from that same address, moves the link. So an old message sent again by somebody else moves nothing.
+   Both sides do this on their own, so both directions heal.
+5. **Then at once**: the datagrams sent during the silence are sent again (kept: the last 256 KB per link), with the time in their header moved on. ENet sorts out doubles by their number. Without this step the match would go on
+   only at ENet's next repeat, after up to as long as the interruption was.
+6. A link the game closes or opens anew forgets everything.
+
+**Safety.** The key protects the place, 256 bits, never the session ID. Without the key nothing moves, also not in a mixed match. A stranger on the internet cannot guess it. Not protected: somebody who reads the
+local network at the moment the match is joined (the key travels unencrypted once). That person can already read and forge every packet of the game today, so it is no worse. An exchange of public keys would close it, for more code.
+
+### What players see
+
+- Healed: one line in the chat, "The network address of X changed, the match goes on."
+- 20 s without any packet: "Nothing has arrived from X for 20 s. If X's network has changed: X leaves to the main menu and joins the match again." If the host is the silent one, the clients are told to do that. One line per interruption.
+  This needs only this player's own BGE. The name comes from the connection's player, in the table that `relink` already reads.
+
+### Who needs BGE
+
+| | moved player has BGE | not |
+|---|---|---|
+| the other has BGE | heals | as today, with the message |
+| not | as today, with the message on the moved side | as today |
+
+No effect on the simulation, so no POL rule: each pair decides alone. A match of three heals pair by pair; a player without BGE stays unreachable, and the match still waits for that one.
+
+### Not covered
+
+- Steam and Epic: the game drops the player after 20 s; rejoining is the way. Whether Steam's own route change takes less than 20 s is not known (guess: often, over its relays).
+- The host's public address changes and the client is behind a router that lets in only known addresses: nothing arrives, so only the message. ENet over the open internet is rare (needs a VPN or an opened port).
+- A player who joins **after** a move is told the old address of the moved player by the host (`NetPeerInfo`), so that link probably fails and goes through the host (`NetRelay`). To test with 3 games; a fix would be a second step.
+
+### Windows
+
+- No game exe of 1.0.12.x here. An old one is: 1.0.3.31, in the Mac game's own `Assets/Base/Binaries/Win64Steam`, not encrypted. Everything about Windows above was read there: same peer, same comparison (`140c0f1e8`, bytes unique in
+  the DX11 and DX12 exe), same missing drop.
+- **Missing:** that 1.0.12.54, .58 and .74 (DX11, DX12) still import `WSARecvFrom` and `WSASendTo`, each with ENet as only caller. A test over the import table, as the other modules have, answers it on a Windows machine with the exes.
+- A trap on Windows: if a datagram reaches a closed port, the next receive fails with `WSAECONNRESET`, and the game then searches all its known addresses, with waits of 0.25 s, up to 20 times (`140c0ca8a`). BGE has to swallow that error for its
+  own datagrams and pass on all others.
+
+### Size and risk
+
+About 350 lines of rule with SHA-256, 200 of tests, 80 for each system, 50 of Lua and texts: 750 in all, one pull request. Switch `reseau_change=off`. Risk: every packet of a LAN match passes the hook. While nothing is silent it only looks up
+the link; an error in it could cut a healthy match, so any doubt passes the packet on unchanged. Matches over Steam never get there. A step before it could be the message alone (about 200 lines).
+
+### Tests
+
+`tools/net_move.py host`, `client`, `both`, `one`, `host_keep`, each with a fix: the turn has to end within about 5 s. Then: a player without BGE (another build in b), a forged datagram (offline test), a move while a save is being sent, three games, 20 turns
+with the option on and no move, equal times. The switch does not know broadcasts yet, and "both" needs them.
+
+## Runs, newest first
+
