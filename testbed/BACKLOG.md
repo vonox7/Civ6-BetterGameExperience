@@ -34,8 +34,9 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    - Congress: the synchronized random numbers part 4 to 9 turns before the congress in 4 of 4 matches without #690 (first on turns 92, 93, 93, 97), in 0 of 3 with it. The congress is only a late symptom. Nothing to add
      to #690. From now on every multiplayer run compares the random numbers each turn (`testbed-congress`, being built).
    - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
-     A1 (reproduced in 2 turns, 1227-191022): loading a match forgets whom the AI opinion "razed one of my cities" (`STANDARD_DIPLOMATIC_RAZED_MY_CITY`, base game) is about. Nothing to do with the congress. A player who
-     returns alone then differs; an AI could act differently after a second razing (not seen). Load step and fix being worked out (`testbed-congress`).
+     A1, **paused, cause found**: once a city is razed, the requirement "city razed" is always met, so the game drops it and the save lacks it; loading makes it new as "not met", and the AI opinion loses whom it is about. By the
+     code 5 effects can be lost (razed: seen; culture bombed, 3 for liberated cities: not seen). A fix as a test hook: 0 effects differ after a rejoin (1227-210313), the control had the fault. No desync from it seen. Missing:
+     product code on top of `testbed-sync-relays`, the other effects, Windows sites. Next command: `journal/congress.md` on `testbed-congress`, "21:15 A1".
    - **Fixes in test builds** (`testbed-sync-relays`, details `journal/sync.md` on `testbed-sync`), only active when every machine announces them. Windows: they compile, none was run, only the culture AI fix has its Windows sites.
      - Culture AI and remembered roads after a load: one game restarted on turn 90, first check 25 archives before (1227-185653), 0 now (1227-192158, 1227-203735). 3 seats with a rejoin: 0 after it (1227-192825).
      - The AI's rating of the Pyramids: parallel jobs read a number that another job renews at that moment; no reload needed. Fixed: 0 of 20 checks differ (1227-204702), before in 3 of 3 runs of that save. One run so far. Changes
