@@ -680,6 +680,8 @@ def play(turns=10, seed=1):
                     print("\n".join(different[:20]))
                     result = f"DESYNC at turn {turn}, {len(different)} lines differ"
                     break
+                # The number of the turn comes before the turn of the player: orders given then reach no unit (seen in late matches).
+                wait(lambda: all(both(lambda p: p.ask("InGame", "Players[Game.GetLocalPlayer()]:IsTurnActive()") == "true")), 15)
                 orders = both(lambda p: marked(p.lua("InGame", bot, 30)))
                 time.sleep(1)  # Orders travel and are carried out before the turn ends.
                 t0 = time.monotonic()
