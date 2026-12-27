@@ -1,13 +1,11 @@
 # Journal: a match that AIs play alone, and its saves as scenarios
 
-## Now (2026-12-27, 13:20)
+## Now (2026-12-27, 14:00)
 
-- **An AI's seat can be taken by a player, also by both.** No second human seat is needed in the save. Shown on `ai_t49` (6 civilizations, made by `civ.py grow`).
-- **The match `ai10` runs, third start, since 13:17:36.** Autoplay goes on without a break, the game saves itself at the start of every turn. Pace: about 2.2 s a turn up to turn 34, a save for
-  every turn so far. Seat 0 plays: 6 civics on turn 34, the others 3 to 6.
-- Next: turn 12 booted with two players (queued), check at turn 50, play until a victory, choose and boot about 6 scenarios.
-
-**Not verified:** that saves written during autoplay load. No save from the middle or the end of a match with 10 civilizations has been booted.
+- **The match is over: seat 7 (Laurier, Canada, an AI) won on turn 225 by a diplomatic victory.** Run `1227-131542-grow-ai10`. 225 of 225 saves, no gap, 1.5 to 3.8 MB each, 605 MB together, all at
+  Online speed, all mods installed; `ai10_end` is the state right after the victory.
+- **An AI's seat can be taken by a player, also by both.** No second human seat is needed in the save.
+- Next: the six scenarios (`ai_game.py scenarios`), each with 1 and with 2 players, 4 turns. Running.
 
 ## Commands
 
@@ -26,7 +24,7 @@ Stop with `kill -TERM` on the Python process. `grow` uses game e and lets other 
 ## How a seat is taken
 
 In the lobby of the loaded save each player asks for the seat (`Network.RequestPlayerIDChange`, the swap button of the lobby). a does so first; b then joins, lands in the free seat 0 and
-moves on. The seats left go to the AI by themselves.
+moves on. The seats left go to the AI by themselves, or `boot` gives them back.
 
 ## Settings, read back in the running game (12:03, first version; the new one uses the same command)
 
@@ -39,7 +37,9 @@ Leaders: Qin, Dido, Jayavarman, Hojo, Kublai Khan (Mongolia), Kupe, Tamar, Lauri
 | run | save | players, seats | result |
 |---|---|---|---|
 | none (11:33) | `ai_t49` | 2, seats 2 and 4 | on the map; then an error of the script (no `LoadScreen` in the game any more), fixed |
-| none (11:37 to 11:39) | `ai_t49` | 2, seats 2 and 4 | **the lobby never started** although both had asked to be ready; cause unknown, not seen again |
+| none (11:37 to 11:39) | `ai_t49` | 2, seats 2 and 4 | **the lobby never started** although both had asked to be ready; see "The lobby that did not start" |
+| none (13:27 to 13:29) | `ai10_t12` | 2, seats 0 and 5 | the same again |
+| `1227-134025-play` | `ai10_t12`, saved during autoplay | 2, seats 0 and 5 | ok, 4 turns, no difference |
 | `1227-120044-play` | `ai_t49` | 1, seat 3 | **STUCK at turn 52** after 2 turns |
 | `1227-120457-play` | `ai_t49` | 2, seats 2 and 4 | ok, 4 turns, no difference; each has its own civilization and its orders are carried out |
 | `1227-121930-play` | `ai_t49` | 1, seat 3 | ok, 5 turns; turns 52 to 54 ended by force |
@@ -47,7 +47,20 @@ Leaders: Qin, Dido, Jayavarman, Hojo, Kublai Khan (Mongolia), Kupe, Tamar, Lauri
 - **Why 1227-120044 got stuck:** the test, not the game. The end of the turn was held by `ENDTURN_BLOCKING_UNITS` (units that want orders), seen when the same turn was played again in
   1227-121930; `play` pressed "end turn" once and waited. It now names what holds the turn after 5 s, chooses a dedication if that is it, and ends the turn by force (Shift+Enter).
   Such turns count 5 s too long: do not use them as times.
-- **The lobby that did not start:** `launch` now asks it to look again after 12 s and prints what it says. Whether that cures it is not known.
+- **The lobby that did not start (2 of 4 tries):** b lands in some seat before it moves to its own. The host sometimes goes on showing the seat b left as taken by a human, who never gets ready.
+  Seen in both failures. `boot` now gives such seats back to the AI; it was needed and worked in 1227-134025. A person who swaps seats in the game's own lobby may meet the same.
+
+## Pace of the match (seconds a turn, all played by AIs, waiting for the lock not counted)
+
+| turns | mean | slowest |
+|---|---|---|
+| 1 to 50 | 2.9 | 6.6 |
+| 51 to 100 | 3.8 | 8.7 |
+| 101 to 150 | 4.8 | 8.3 |
+| 151 to 200 | 4.6 | 7.3 |
+| 201 to 225 | 6.1 | 9.9 |
+
+Read once a second or so, and other games ran beside it at times: rough numbers, no benchmark. The cost of the save alone was not measured in this way of running.
 
 ## Findings
 
