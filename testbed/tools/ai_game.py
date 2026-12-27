@@ -22,8 +22,8 @@ YIELD = 300  # seconds of play between two offers of the lock
 TRIES = 3  # starts of the game without one new turn before giving up
 # name: save, seat of a, seat of b (large empires, alive), what
 SCENARIOS = {
-    "early": ("ai10_t30", 9, 8, "first settlers"),
-    "mid": ("ai10_t75", 9, 5, "Renaissance"),
+    "early": ("ai10_t30", 9, 8, "Ancient Era, 2 cities each"),
+    "mid": ("ai10_t75", 9, 5, "Middle Ages, 6 and 5 cities, many units"),
     "congress": ("ai10_t100", 2, 9, "the World Congress meets on turn 101; the two are at war"),
     "war": ("ai10_t210", 2, 4, "the two are at war, 12 and 13 cities"),
 }
