@@ -35,7 +35,7 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    - **Fixes in test builds** (`testbed-sync-relays`, details `journal/sync.md` on `testbed-sync`), only active when every machine announces them. Windows: they compile, none was run, only the culture AI fix has its Windows sites.
      - Culture AI and remembered roads after a load: one game restarted on turn 90, first check 25 archives before (1227-185653), 0 now (1227-192158, 1227-203735). 3 seats with a rejoin: 0 after it (1227-192825).
      - The AI's rating of the Pyramids: parallel jobs read a number that another job renews at that moment; no reload needed. Fixed: 0 of 20 checks differ (1227-204702), before in 3 of 3 runs of that save. One run so far. Changes
-       the AI's choice slightly, so only in matches with several humans.
+       the AI's choice slightly; active in single player too, for simplicity (user, 2026-12-27).
      - World Congress bans clearing woods: the game leaves yield and amount unwritten, so chance memory is compared (turn 101 of 1227-192158). Fix built, not yet seen working.
      - `AI::Targets` (an open trade window teaches the AI on one machine only): fix built, not run. Barbarians' behaviour tree: diagnostic build queued.
    - **Trap:** `reparation_synchro=off` works only in builds with the feature `diag`. All runs up to 1227-204702 had the repair on: a 0 is valid and so is the first check after a restart, later counts above 0 are with repair. The final
