@@ -2,31 +2,39 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-26, 19:07, one series at a time)
+## Now (2026-12-27, 11:00)
 
-**One owner for all games.** Check `pgrep -fl queue/run`, active `civ.py` processes and
-`BetterGameExperience/testbed/queue/progress.log`. While the queue owns them, **no other games and no global stop**.
-Read the individual results in `queue/*.log` and RUNS.md. A zero exit can include desyncs.
+Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They want few repeats, and one topic at a time to save tokens.
 
-1. A through D finished. The harness stopped the queue after D1 and verified all games closed at 18:52.
-   **Hold the terrain PR.** All three same-turn rejoins and all three one-turn absences desynced at turn 6 with the BGE reset.
-   All six passed five turns after everyone reloaded. All three same-turn controls without the reset passed.
-2. The shifted rejoin tests finished. No game running. With the user's approval, the tests section of BBG #690
-   now includes both rejoin series. The user asked to conserve tokens and limit parallel work. Keep one topic active at a time.
-3. Outstanding queue steps can be resumed with `bash "$HOME/Library/Application Support/BetterGameExperience/testbed/queue/run3.sh" E F`.
-   E compares three speed options on `multi_t76` alone. Check `perf/ab2.txt` and game c's config before and after.
-   F grows the AI match from turn 49. Skip finished steps. Before E, have harness integrate the tested A/B cleanup
-   from `testbed-perf` (`435f66a`) and check the report tool on that branch.
+**Being worked on** (session of the orchestrator, runs from `.worktrees/early-ai`, branch `testbed-early-ai`, build `early-ai-1`)
 
-- **Harness**: a larger rework is unfinished in `testbed/wip/`. Its only bench was stuck, and its `play` never ran.
-- **Desync after a resume**: reproduced (5 of 5), cured by the BGE fix (0 of 4) and by BBG #690 (0 of 3).
-- **Desync after a rejoin** occurred in 6 of 6 controls and 0 of 6 runs with BBG #690. Only the second set of three
-  exercised a missed camp draw in both builds. See [the sync journal](journal/sync.md) for the controls and reload results.
-- **Crash at turn 109**: came from the save `multi_t107` without its mods, not from BGE. With `tools/optypes.c` 8 runs of 8 clean. **Closed; the save is not used any more.**
-- **Speed**: no gain proven. More than half of a turn is waiting; removing all of it gives about 2 times. For more: the plan
-  below ("Speed"), after the user's answers of 18:10. Baseline still to be measured on a save whose mods are all here.
-- **AI-only game**: latest save `ai_t49`, nothing late yet.
-- **Baseline build**: baseline-1, the source of the installed BGE, no fixes added.
+1. **Two players with `event_speed` on one side only.** Clean so far: a match of 40 turns, and a second one without natural wonders and disasters (`mp_calm`), 60 turns, replayed
+   from turn 51 to 96. Turn 97 raised an alarm: only the checksum of the tiles differs, right after a seat was eliminated; the sync check of the game and all random numbers agree. Probably
+   false, being checked. Then, from turn 76, then `event_speed` on both sides against none (`perf/mp4*.log`).
+2. **The wait over a whole game, split up** (wish of the user): computing of each AI, city-state and the barbarians, animations and pauses, end of the round. Data: `turn_log=on` in
+   the match above, then 18 short single player runs from turn 2 to 136 (`perf/curve_*.log`). Then a plot.
+
+**Started, not finished**
+
+3. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`. First candidate for a pull request to `fork`; what is missing is listed below.
+4. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
+   written, an independent review, a branch of its own on `main`.
+5. **Notification panel crash** (`77612a3`, branch `notification-panel-fix`, local): tested offline, **not in the game**. See "Crash" 4.
+6. **Relays for three sync fixes on Apple Silicon** (`8704156`, on `testbed-sync` only, **not** in the installed BGE nor in the builds `early-ai-1` and `perf-v5`): queue flush, sync hash cache,
+   sync notes with sync repair. Missing: long matches, review. Not related to the Martyr draw of BBG.
+7. **Terrain random numbers** (`c0d8e19`): on hold, 6 of 6 rejoins desynced with it.
+8. **Congress differs between players** (in work, branch `testbed-congress`, notes in `journal/congress.md` there). Decided by the user on 2026-12-27: **do not watch the clips**
+   (costs too much context), reproduce it with longer matches of 2 to 3 seats and 2 to 4 AIs, always Online speed. The leads in [journal/streams.md](journal/streams.md) stay as hints only.
+9. **Harness**: the `Harness:` commits of `testbed-perf` and `testbed-early-ai` are not in `testbed`; `wip/` is unfinished, take pieces only.
+
+**Dropped or on hold** (do not start again without a new reason)
+
+- **AIs during the player's turn** (`early_ai`): stuck at the first talk of an AI in 2 of 2 runs. On hold, [journal/early_ai.md](journal/early_ai.md).
+- `quick_updates` (0.1 s or less) and `parallel_saves` (no gain, `background_saves` replaces it for autosaves): recommended to drop, the user has not objected.
+- `multi_t107` and its crash at turn 109: closed, the save lacked its mods.
+
+**Where the speed goal stands:** 5.62 s without options, 3.62 s with `event_speed=8`, `background_saves` and `quick_updates` (measured from outside; the game's own log says
+3.30 s for the latter, no such number for the former). About 1.85 s of it is computing, spread thin. 10 times faster is not in reach without less computing or AIs that play during the player's turn.
 
 ## Pull requests already open
 
@@ -37,7 +45,7 @@ The user's own, opened on 2026-12-26. Both fixes are in the default configuratio
 | [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
-Both were open at 18:35. Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
+Both open on 2026-12-27, 11:00, mergeable, no review yet; the CI of #44 waits for approval by the maintainer. Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
 See the [script and manifest checks](journal/sync.md). No condemnation was played.
 
 ## On the way to a pull request
@@ -45,10 +53,22 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | improvement | commit | repository | what is missing |
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
+| Notification panel emptied completely, "clear all" button rebuilt | `77612a3`, branch `notification-panel-fix`, worktree `.worktrees/pr-notifications`, on `fed7526` | BGE | runs in the game against a control (see "Crash" 4), how the button looks |
 | Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
-| `parallel_saves` | `94128b5` | BGE | proven gain, loading such a save, review |
-| `quick_updates` | `a7149dd` (WIP, to be split) | BGE | proven gain, a run of the split build, review |
-| `event_speed` | `a7149dd` (WIP, to be split) | BGE | any measurement, how it looks, review |
+| `background_saves` (off by default, Apple silicon) | `4f22592`, branch `testbed-save-bg` | BGE | loading such a save, quitting and loading meanwhile, review, a branch on `main` |
+| `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
+| `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
+| `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | the game tests below |
+
+### event_speed, before the pull request
+
+Review of 2026-12-26: no sign of a desync and the turn timer uses the system clock, both by reading only. In the game:
+
+1. (In work.) A pair on a second late game: time and final state. `late_t136` was measured again at 4.06 s with the option, same final state; without it only once.
+2. A turn played by hand: own moves and fights at normal speed, those of others faster after ending the turn. Watch camera, sound, interface.
+3. A nuclear strike by bomber and by missile with `wmd_accel` on: normal speed afterwards.
+4. (In work.) Two players, simultaneous turns, the option on one machine only: no desync in 40 and 60 turns. A turn timer is not tested.
+5. Back to the menu, load another game, quit. Quitting is clean in all runs so far.
 
 ## Open work
 
@@ -94,25 +114,37 @@ Speed the same way: a result counts once it holds on at least two different late
 1. Test Civilized separately. The turn 6 absence already covers a missed camp shuffle followed by another on turn 7.
 2. Decide whether the BGE reset still helps once BBG #690 is installed. Check mixed builds.
 3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
-4. Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
-5. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
+4. (First ones done with 60 turns, see `Now` 1.) Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
+5. **World congress differs between players** (seen by the user in real matches). Leads 1 to 3 in journal/streams.md. Not reproduced, cause unknown.
+6. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
 
 **Crash**
 1. (Closed: the crash at turn 109.)
 2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports): BGE #44, see above. Probable, not proven.
 3. New crashes on the saves of `grow`.
+4. **Notification panel of the game: hang or crash, cause confirmed in the source and offline (2026-12-26), fix not tried in the game.** `ClearNotifications()` in the game's
+   `NotificationPanel.lua` calls `ReleaseNotificationEntry` while it walks the same list with `ipairs`, so stacked notifications keep an entry. The panel
+   then destroys its controls, and the next callback on a dead one loops for ever or writes into freed memory
+   ("memory corruption of free block", noticed anywhere, often in libcrypto).
+   - Seen: `multi_t76` at the end of autoplay, 7 of 7 runs that finished their turns (the perf journal's 8 of 8 counts one that stuck earlier), also with `builds/baseline`. So not from BGE's speed options.
+   - In the testbed only: `bench` clears until nothing is left (`CLEAR_NOTIFICATIONS` in `civ.py`, commit `18eff00` on `testbed-perf`). 16 of 16 clean since.
+   - Fix `77612a3`: BGE wraps `ClearNotifications` and releases what the game left. It also repairs BGE's own "clear all" button, which was used
+     again after the same destruction. Offline test: passes with the fix, fails without either part. The orchestrator read the diff and repeated the tests.
+   - Reach, by reading only: a change of the local player (autoplay, hotseat with about 4 or more stacked notifications). No trigger found in
+     normal turns of single player or network matches. Loading and rejoining are open. No crash report of a real match is linked to it.
+   - To prove it: build the branch and plain `fed7526`; put a switch on `C.lua("NotificationPanel", CLEAR_NOTIFICATIONS)` in `timed_turns`
+     (`civ.py`, `testbed-perf`), else the workaround hides the result; with it off, alternate 3 runs of each of `bench multi_t76 5`. The
+     control should hang or crash at the end, the fix should not. BGE's log must say `piles de notifications vidées en entier`, and
+     `Lua.log` must not say `BGE notifications : echec`. Details of the crash: [journal/perf.md](journal/perf.md) on `testbed-perf`.
 
 **Speed**, in this order
-1. Judge the A/B of the single options (queue), then hide moves and fights of others completely, with an option to show them.
+1. Hide moves and fights of others completely, with an option to show them.
 2. **Measure a network turn, by part**: AIs, waits, sync check. BGE's analysis of a real match with 11 humans
    (`analyses/passage_de_tour_reseau/README.md`): turns 50 to 54 took 14 to 17 s, of which **11 to 12 s were the sync check**; after a player came back 59 to
    97 s. Our bench plays alone and does not see this part. Its proposals: the host's hash cache, larger pieces, a new Steam layer.
 3. Read `rollover/README.md` before profiling again: Windows measurements of the same question, with fixes that BGE already has. It found a
    cascade of war declarations (2.7 s of one 9 s turn) that computes the yields of every city again and again (`rollover/cascade_guerre.md`).
-4. Explore playing during the turns of AIs and city-states. Known: they play one after the other before the human gets control. The game's
-   turn phases (`TurnPhases.xml`: simultaneous, dynamic, two-phase) are about humans, as far as read; two-phase is in the data but not
-   offered in the menu. To find out: can the human's turn be activated first, with their orders handled between two AIs? In
-   multiplayer the order has to be the same on every machine. Show a rough trial in single player first.
+4. (On hold.) AIs during the human's turn: one hook starts them, but the first talk of an AI stops everything. [journal/early_ai.md](journal/early_ai.md)
 5. AIs that think less often (option, all players with BGE): which decisions cost most, and how much weaker do they get?
 6. Benchmarks that match real games: single player with the defaults (small map, 6 players, 9 city-states, Prince); multiplayer with several humans,
    BBG and simultaneous turns. What is popular there exactly still has to be checked (community lobbies), not guessed.
@@ -120,7 +152,7 @@ Speed the same way: a result counts once it holds on at least two different late
 **Harness**
 1. Finish `wip/`: runs overlap and only speed runs are alone (the queue is the bottleneck), dialogs are closed and retried, every run ends with a
    reason.
-2. `grow`: switch the victories off, save every 5 turns, reach the late game. Then check whether b can take over an AI's seat.
+2. `grow`: switch the victories off, save every 5 turns. Late single player saves exist (`late_*`, to turn 136), a late multiplayer one is in work (`mp_calm_*`).
 3. The reference game: AIs only, turn 1 to the end, a save every 5 turns, once the baseline has enough fixes. The user or a review decides when.
 4. Boot takes 21 s: about 8 s load every graphics library (`ArtDefManager`, exe `0x1017886e4`, one worker does most of it), the rest is
    not explained. Easy wins only.
