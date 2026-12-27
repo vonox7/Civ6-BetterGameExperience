@@ -1,5 +1,7 @@
 # Handover: rules for everyone
 
+**Plan of the day, if there is one: [PLAN.md](PLAN.md).**
+
 For every agent (or person) who works here, with none of the earlier conversations. You lead the work? Go on with
 [ORCHESTRATOR.md](ORCHESTRATOR.md) after this file.
 

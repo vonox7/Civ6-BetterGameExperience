@@ -4,7 +4,9 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-27, 21:05)
 
-**First on 2026-12-28 (user): test the Mac parts of OzrielTheLost's sync pull requests.** Order: 34 (in-place creation; holds the tester switch), then 36 (built on 34), then 40 (Pyramids race). 31, 32, 35 and 37 have no Mac port of their own to switch on; check only that a Mac game still runs with them.
+**2026-12-28 follows [PLAN.md](PLAN.md)** (10 hours without the user: host crash, Mac tests, gaps on the Mac, testbed improvements).
+
+**Block 2 of the plan: test the Mac parts of OzrielTheLost's sync pull requests.** Order: 34 (in-place creation; holds the tester switch), then 36 (built on 34), then 40 (Pyramids race). 31, 32, 35 and 37 have no Mac port of their own to switch on; check only that a Mac game still runs with them.
 Per pull request: read the diff first, own worktree `.worktrees/ozriel-<number>`, build, `macos_essai=on` in both games' `rollover_proxy.cfg`, follow `analyses/macos/TESTS.md` section 4 bis of that branch, run its Mac-only unit tests (they need the installed game), then a two-player game with BBG #690. Control: the same with the switch off.
 For 40 use our Pyramids case (1227-204702) and compare with our own fix. Report results to the user first; comments on their pull requests need the user's OK. Not covered here: Intel Macs, a Mac and a PC in one game.
 
