@@ -42,6 +42,15 @@ const FRAME: (usize, usize, u64) = (0x1_011e_3db4, 0x2a0, 0x79d5_f7b8_d004_107a)
 const MOVE: (usize, usize, u64) = (0x1_0147_1394, 0x3f4, 0xa688_4169_515b_d4e3);
 /// The step of all fights and projectiles (view, heap).
 const FIGHTS: (usize, usize, u64) = (0x1_0145_32e0, 0x140, 0xe5e8_5c65_98f2_d011);
+/// Once Game Core is idle and all its events are played: renews the interface's copy, or asks for the next player
+/// (state in the game, seconds).
+const NEXT: (usize, usize, u64) = (0x1_0138_f850, 0x610, 0x3bfb_92d5_73e4_0e42);
+/// In the state: the copy is still to be renewed.
+const COPY_IS_OLD: usize = 0x11f9;
+/// Game Core's manager, and in it: asked already, Game Core has just finished.
+const MANAGER: usize = 0x1_0e42_9150;
+const ASKED: usize = 0x6;
+const FINISHED: usize = 0xa;
 /// In the view: its clock (f64) and the seconds since the last frame (f32).
 const VIEW_CLOCK: usize = 0x10;
 const VIEW_SECONDS: usize = 0x18;
@@ -70,6 +79,7 @@ static SLIDE: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL_MOVE: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL_FIGHTS: AtomicUsize = AtomicUsize::new(0);
+static ORIGINAL_NEXT: AtomicUsize = AtomicUsize::new(0);
 /// The settings.
 static MOVES: AtomicU32 = AtomicU32::new(1);
 static FIGHTS_SPEED: AtomicU32 = AtomicU32::new(1);
@@ -98,10 +108,14 @@ unsafe fn core_idle() -> bool {
 
 /// Some events are held: they stay in the main thread's half of the queue.
 unsafe fn event_held() -> bool {
+    read::<u32>(half(true) + 0x10) != 0
+}
+
+/// A half of the queue: the main thread's (events in play), or Game Core's (not begun yet). Data +0, bytes +0x10.
+unsafe fn half(ours: bool) -> usize {
     let queue = image(EVENTS);
     let queue = queue + 0x20 + 0x90 * read::<u32>(queue + 4) as usize;
-    let ours = (!read::<u32>(queue + 0x30) & 1) as usize;
-    read::<u32>(queue + 0x18 * ours + 0x10) != 0
+    queue + 0x18 * ((read::<u32>(queue + 0x30) & 1) ^ ours as u32) as usize
 }
 
 unsafe fn entry(object: usize, at: usize) -> usize {
@@ -166,7 +180,8 @@ unsafe fn frame_with_diag(this: usize, times: usize, original: unsafe extern "C-
     let (idle, held) = (core_idle(), event_held());
     let own = (idle && held).then(|| own_turn());
     let fast = own == Some(false) && read::<f32>(this + TIME_FACTOR) == 1.0;
-    let queue = if own.is_some() { diag::queue() } else { diag::Queue::default() };
+    let queue = diag::queue(half(true));
+    diag::lives(&queue.held);
     diag::record(diag::Frame { wait: diag::wait(idle, held), own, queue, sped: fast });
     NOW.store(fast, Relaxed);
     let since = std::time::Instant::now();
@@ -183,13 +198,17 @@ fn factor(setting: &AtomicU32) -> f32 {
 unsafe extern "C-unwind" fn step_of_move(path: usize, figure: u32, place: usize, facing: usize, unused: usize, turn: usize, seconds: f32) -> u32 {
     let original: unsafe extern "C-unwind" fn(usize, u32, usize, usize, usize, usize, f32) -> u32 = std::mem::transmute(ORIGINAL_MOVE.load(Relaxed));
     let faster = seconds * factor(&MOVES);
-    diag::moved(faster);
+    if DIAG.load(Relaxed) {
+        diag::moved(faster);
+    }
     original(path, figure, place, facing, unused, turn, faster)
 }
 
 unsafe extern "C-unwind" fn step_of_fights(view: usize, heap: usize) {
     let original: unsafe extern "C-unwind" fn(usize, usize) = std::mem::transmute(ORIGINAL_FIGHTS.load(Relaxed));
-    diag::view_clock(read(view + VIEW_CLOCK));
+    if DIAG.load(Relaxed) {
+        diag::view_clock(read(view + VIEW_CLOCK));
+    }
     let factor = factor(&FIGHTS_SPEED);
     if factor == 1.0 {
         return original(view, heap);
@@ -199,6 +218,33 @@ unsafe extern "C-unwind" fn step_of_fights(view: usize, heap: usize) {
     seconds.write_volatile(normal * factor);
     original(view, heap);
     seconds.write_volatile(normal);
+}
+
+/// Asks for the next player while animations still run (`event_overlap=on`). To the game's function, the main thread's half
+/// of the queue looks empty and the copy renewed: it then decides itself whether to ask. Afterwards both are as before, so
+/// the copy is renewed as always: once all events are played.
+unsafe extern "C-unwind" fn next_player(state: usize, seconds: f32) {
+    let original: unsafe extern "C-unwind" fn(usize, f32) = std::mem::transmute(ORIGINAL_NEXT.load(Relaxed));
+    let manager: usize = read(image(MANAGER));
+    let ready = manager != 0 && read::<u8>(manager + ASKED) == 0 && read::<u8>(manager + FINISHED) == 0;
+    if !ready || !only_visuals_awaited(|| core_idle(), || event_held(), || own_turn()) {
+        return original(state, seconds);
+    }
+    let (bytes, old) = ((half(true) + 0x10) as *mut u32, (state + COPY_IS_OLD) as *mut u8);
+    let before = (bytes.read_volatile(), old.read_volatile());
+    let seen = DIAG.load(Relaxed).then(|| (diag::queue(half(true)), diag::queue(half(false))));
+    bytes.write_volatile(0);
+    old.write_volatile(0);
+    original(state, seconds);
+    bytes.write_volatile(before.0);
+    old.write_volatile(before.1);
+    if let Some((ours, waiting)) = seen {
+        diag::asked(read::<u8>(manager + ASKED) != 0, &ours, &waiting);
+    }
+}
+
+fn overlap_on(cfg: &str) -> bool {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("event_overlap=")).last().map(str::trim) == Some("on")
 }
 
 fn diag_on(cfg: &str) -> bool {
@@ -218,7 +264,8 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
         return Err("not installed (actif=off)".into());
     }
     let (moves, fights) = speeds(&cfg);
-    if (moves, fights) == (1, 1) && !diag_on(&cfg) {
+    let overlap = overlap_on(&cfg);
+    if (moves, fights) == (1, 1) && !overlap && !diag_on(&cfg) {
         return Ok(());
     }
     if !cfg!(target_arch = "aarch64") {
@@ -228,7 +275,7 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     MOVES.store(moves, Relaxed);
     FIGHTS_SPEED.store(fights, Relaxed);
     DIAG.store(diag_on(&cfg), Relaxed);
-    for (address, size, print) in [FRAME, MOVE, FIGHTS] {
+    for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT] {
         if fnv(std::slice::from_raw_parts(image(address) as *const u8, size)) != print {
             return Err("not installed, unknown version of the game".into());
         }
@@ -237,6 +284,10 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     patch::hook_with_trampoline_publie(image(MOVE.0), 16, step_of_move as *const () as usize, &ORIGINAL_MOVE)?;
     patch::hook_with_trampoline_publie(image(FIGHTS.0), 16, step_of_fights as *const () as usize, &ORIGINAL_FIGHTS)?;
     patch::hook_with_trampoline_publie(image(FRAME.0), 16, frame as *const () as usize, &ORIGINAL)?;
+    if overlap {
+        patch::hook_with_trampoline_publie(image(NEXT.0), 16, next_player as *const () as usize, &ORIGINAL_NEXT)?;
+        log("the next player computes while units still move");
+    }
     log(&format!("between the player's turns: moves {moves} times faster, fights {fights} times"));
     Ok(())
 }
@@ -408,7 +459,7 @@ mod tests {
     fn installed_exe() {
         let Some(exe) = cibles::binaire("Civ6_Exe_Child") else { return };
         let t = slice(&exe);
-        for (address, size, print) in [FRAME, MOVE, FIGHTS] {
+        for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT] {
             assert_eq!(fnv(&at(t, address)[..size]), print, "{address:#x}");
         }
         let address = FRAME.0;

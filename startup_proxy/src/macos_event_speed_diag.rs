@@ -10,7 +10,7 @@
 //! `own_turn()` reads. The game renews the copy only while the queue of events is empty (`0x10138f850`).
 
 use super::super::journal::log;
-use super::{image, read, EVENTS, GAME};
+use super::{image, read, GAME};
 use std::fmt::Write;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::Mutex;
@@ -92,11 +92,8 @@ pub fn parse(words: &[u32]) -> Queue {
     q
 }
 
-/// The main thread's half of the queue: only this thread changes it.
-pub unsafe fn queue() -> Queue {
-    let q = image(EVENTS);
-    let q = q + 0x20 + 0x90 * read::<u32>(q + 4) as usize;
-    let half = q + 0x18 * ((!read::<u32>(q + 0x30) & 1) as usize);
+/// A half of the queue. The main thread's changes only in this thread, Game Core's not while it is idle.
+pub unsafe fn queue(half: usize) -> Queue {
     let (data, bytes) = (read::<usize>(half), read::<u32>(half + 0x10) as usize);
     if data == 0 || data % 4 != 0 || bytes % 4 != 0 {
         return Queue { bytes, broken: bytes != 0, ..Default::default() };
@@ -371,6 +368,56 @@ pub fn worked(since: Instant) {
     WORK.store(since.elapsed().as_micros() as u64, Relaxed);
 }
 
+/// After a try to ask for the next player while events are in play: whether it went out, what is in play and what waits.
+/// One line for each request, and for each change of a wait.
+pub fn asked(out: bool, ours: &Queue, waiting: &Queue) {
+    static LAST: Mutex<String> = Mutex::new(String::new());
+    let Ok(mut last) = LAST.try_lock() else { return };
+    let brief = |e: &Event| {
+        let units: Vec<String> = e.objects.iter().filter(|o| o.owner != 0xffff).map(|o| format!("{}:{}:{:x}", o.owner, o.kind, o.number)).collect();
+        format!("{:#x}/{:#x}/{}", e.kind, e.flags, units.join("+"))
+    };
+    let held: Vec<String> = ours.held.iter().map(brief).collect();
+    let l = format!("evdiag asked={} held={} waiting={}:{}", out as u8, held.join(","), waiting.events, waiting.held.first().or(waiting.first.as_ref()).map_or("-".into(), brief));
+    if out || *last != l {
+        log(&l);
+    }
+    *last = l;
+}
+
+/// Events in play: since when. One line for each at its end, with its whole length.
+#[derive(Default)]
+struct Lives(Vec<(Event, Instant)>);
+
+impl Lives {
+    fn step(&mut self, now: Instant, held: &[Event]) -> Vec<String> {
+        let mut lines = Vec::new();
+        self.0.retain(|(e, since)| {
+            let on = held.iter().any(|h| (h.kind, h.number) == (e.kind, e.number));
+            if !on {
+                let objects: Vec<String> = e.objects.iter().filter(|o| o.owner != 0xffff).map(|o| format!("{}:{}:{:x}", o.owner, o.kind, o.number)).collect();
+                lines.push(format!("evdiag life ms={:.1} type={:#x} flags={:#x} objects={}", now.duration_since(*since).as_secs_f64() * 1e3, e.kind, e.flags, objects.join(",")));
+            }
+            on
+        });
+        for h in held {
+            if !self.0.iter().any(|(e, _)| (h.kind, h.number) == (e.kind, e.number)) {
+                self.0.push((h.clone(), now));
+            }
+        }
+        lines
+    }
+}
+
+static LIVES: Mutex<Lives> = Mutex::new(Lives(Vec::new()));
+
+/// Called in every frame, before the game's own function.
+pub fn lives(held: &[Event]) {
+    if let Ok(mut l) = LIVES.try_lock() {
+        l.step(Instant::now(), held).iter().for_each(|l| log(l));
+    }
+}
+
 static DIAG: Mutex<Option<Diag>> = Mutex::new(None);
 
 /// Called by the hook in every frame, before the game's own function.
@@ -419,6 +466,16 @@ pub mod tests {
             assert!(q.broken && q.held.is_empty(), "{size:#x}");
         }
         assert_eq!(parse(&[]).events, 0);
+    }
+
+    #[test]
+    fn the_whole_length_of_an_event() {
+        let (mut l, t) = (Lives::default(), Instant::now());
+        let held = |numbers: &[u32]| parse(&numbers.iter().flat_map(|n| event(0x18, *n, 1, 4, 0x70)).collect::<Vec<_>>()).held;
+        assert!(l.step(t, &held(&[1, 2])).is_empty());
+        assert!(l.step(t + Duration::from_millis(100), &held(&[2, 1, 3])).is_empty());
+        assert_eq!(l.step(t + Duration::from_millis(250), &held(&[3])), ["evdiag life ms=250.0 type=0x18 flags=0x0 objects=4:1:47001e"; 2]);
+        assert_eq!(l.step(t + Duration::from_millis(300), &[]), ["evdiag life ms=200.0 type=0x18 flags=0x0 objects=4:1:47001e"]);
     }
 
     #[test]
