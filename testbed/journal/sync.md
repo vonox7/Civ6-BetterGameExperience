@@ -1,11 +1,23 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-27, 18:49)
+## Now (2026-12-27, 18:57)
 
 - Order: remove the causes of the differences, not repair them. Every run with BBG #690. The causes are below, class by class. **No product code yet:** the proposals wait for the coordinator.
-- Cache: one run in `verify` with 3 seats is clean (84,000 hashes compared, 0 wrong). `on` against `off`, one more reload and the provoked differences are queued (scratchpad `series2.sh`).
+- **Most important cause: the rating of the Pyramids.** It is the only one here that was seen to reach decisions of an AI (18:56).
+- Cache: clean in `verify` and with `on` (3 seats, 20 turns each). It saves 30 ms a turn there. `off`, one more reload and the provoked differences are queued (scratchpad `series3.sh`).
 - **Not verified:** whether links or table lengths of the barbarians' BehaviorTree differ; that `m_resolutionAnalyzers` is the variable in AI::CultureAi; every Windows address.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
+
+## 2026-12-27, 18:56 Hash cache on, 3 seats, turns 121 to 141; the Pyramids reach a decision
+
+`congress.py 142 save=cong3_t121 seats=3 build=sync-relays-1 go=1 seed=32 cfg=cache_synchro=on,sync_notes=debug`, run 1227-185002-congress, BBG #690.
+
+- Result ok, no desync, no reload of everyone. 101,918 of 101,952 hashes reused for the second client.
+- Host per check: 43 ms for the first client (median, 50 at most), 13 ms for the second (20 at most). So the cache saves 30 ms a turn with 3 seats: works, but nobody notices it.
+- Estimate, not measured: the saving is 30 ms at 5,000 archives for each client after the first. 6 to 10 players: 0.12 to 0.24 s a turn, late in a match with 28,000 archives 0.7 to 1.3 s.
+- **The Pyramids are not harmless.** At the check of turn 126 their rating in a city of AI 4 differed (5326 on b and d, 5248 on the host), and the same two numbers were the price of its order (`Control::Contract.m_extraPresentValue`,
+  `BehaviorTree.m_presentValue`), one check later a tile reservation (`m_reservations`). The game repaired it and the match stayed equal, but another price can choose another order.
+- `causes.md` C2 says "only cities of humans" and names the interface. Both do not hold: AI 5 in the player's match, AI 4 here, always the Pyramids.
 
 ## 2026-12-27, 18:47 Causes of the differences
 
