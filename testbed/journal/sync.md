@@ -30,6 +30,25 @@
 - Missing for Windows: listed per fix at the top of `proxy/src/sources.rs`.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
 
+## 2026-12-27, 21:50 Reproducers for BBG #690 and BGE #44, the bug without BGE
+
+Sections "How to reproduce", save and zip are in `BetterGameExperience/testbed/upload/` (`pr690.md`, `pr44.md`, `bbg690_barbarian_camps_t3.*`, `civilized.lua`). Nothing uploaded.
+
+- Save: `sync_camps_t3` with the Steam ID (14 times) and the player's Steam name (8 times, found by the scan) replaced by placeholders of the same length. The packed part is unchanged and holds neither, also not in UTF-16 or as a number.
+- **A save with foreign IDs keeps the seat of its host: the match does not start until the host removes that player** (X in the lobby, `Network.KickPlayer(0)`). Host and client then sit in slots 1 and 2.
+- `builds/no-bge`: two empty libraries, so the game runs without BGE. b leaves on turn 4, a plays it alone, b rejoins on 5 without a restart, then on to 11.
+
+| BBG | run (1227-) | result |
+|---|---|---|
+| installed (`CIV_BBG=none`, a control) | 213502 | desync at turn 8; RandCalls.csv differs from turn 8, right after `AddBarbCamps`; b loaded the whole match again on 8 and 10 (16 s a turn) |
+| #690 | 214212 | ok; shuffles on 6 to 10 equal (64, 62, 55, 44, 65), only the rows of turn 5 are missing at b; no reload |
+
+- So **BGE is not needed for the bug** (1 of 1). Without BGE GameCore was at another address after the rejoin, so it had been unloaded.
+- Two starts without a result: 1227-212602 (the harness asked for slot 1, b was in 2), and one where a was gone during the load, no crash report, its log was lost.
+- `RandCalls.csv` needs no option: GameCore creates and enables that log itself, on Windows too (`1805d7c60`); seen with `EnableGameCoreEventLog 0`.
+- Test `race` of #44 at f1b38d7: 78 early waits in 390,783 rounds, 0 in 399,339 through the queue. Beside three games only 4,876 rounds and 0 early waits: no evidence, run it on an idle Mac.
+- `Check_Barbarians()` with "Civilized" outside the game, one player rejoining: about 1,590 of 2,000 games differ, 0 with #690. Not tried in the game.
+
 ## 2026-12-27, 21:25 The pull request branch for the culture AI
 
 Branch `culture-ai-after-load` (first a452a19, now 522a1ff, on origin/main fed7526), not pushed. The fix is a fourth part of `partie_chargee`, always on with POL, no setting, no announcement per machine. Windows: `cargo check` only, not run.
