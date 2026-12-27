@@ -29,6 +29,7 @@
         kill_a    a loses all units and cities at the start of that turn, by the same cheat in every game. kill_b: b
         conquer   the first AI takes the city of a city-state, by the same cheat in every game: something to call a special session about
         rng       b alone draws one random number of the game too many: what a desync of another cause does to the congress (use go=1)
+        trade     b puts a deal together with every AI it knows, a city for gold, as the trade screen does, and drops it: only b's game rates it
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
         plots     writes every tile as the interface and as the rules of each game know it
@@ -172,6 +173,37 @@ CONQUER = """
 HURT = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
         if not Players[id]:IsHuman() then for _, u in Players[id]:GetUnits():Members() do u:ChangeDamage(15) print('@hurt unit ' .. u:GetID() .. ' of ' .. id) return end end
     end"""
+TRADE = """
+    local me = Game.GetLocalPlayer()
+    local function deal(way, id)
+        local d, t = DealManager.GetWorkingDeal(way, me, id), {}
+        if d then for i in d:Items() do t[#t + 1] = i:GetFromPlayerID() .. ':' .. tostring(i:GetType()) .. ' x' .. tostring(i:GetAmount()) end end
+        return '[' .. table.concat(t, ', ') .. ']'
+    end
+    for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+        if not Players[id]:IsHuman() and Players[me]:GetDiplomacy():HasMet(id) and not Players[me]:GetDiplomacy():IsAtWarWith(id) then
+            local ok, why = pcall(function()
+                DealManager.ClearWorkingDeal(DealDirection.OUTGOING, me, id)
+                local d = DealManager.GetWorkingDeal(DealDirection.OUTGOING, me, id)
+                for _, c in Players[me]:GetCities():Members() do
+                    if not c:IsCapital() then
+                        local i = d:AddItemOfType(DealItemTypes.CITIES, me)
+                        if i then i:SetValueType(c:GetID()) if not i:IsValid(d) then d:RemoveItemByID(i:GetID()) end end
+                        break
+                    end
+                end
+                local g = d:AddItemOfType(DealItemTypes.GOLD, me)
+                if g then g:SetDuration(0) g:SetAmount(1) end
+                for _, a in ipairs({'INSPECT', 'EQUALIZE', 'INSPECT'}) do
+                    DealManager.SendWorkingDeal(DealProposalAction[a], me, id)
+                    print('@' .. me .. ' with ' .. id .. ' ' .. a .. ': ' .. deal(DealDirection.OUTGOING, id) .. ' answer ' .. deal(DealDirection.INCOMING, id))
+                end
+                DealManager.ClearWorkingDeal(DealDirection.OUTGOING, me, id) DealManager.ClearWorkingDeal(DealDirection.INCOMING, me, id)
+            end)
+            if not ok then print('@' .. me .. ' with ' .. id .. ' failed: ' .. tostring(why)) end
+        end
+    end
+"""
 # Asks for a special session about everything the player could propose, as the tab "available proposals" of the popup does.
 PROPOSE = """
     local me = Game.GetLocalPlayer()
@@ -319,6 +351,7 @@ try:
         before = left and int(left[0])
         for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)"), ("hurt", HURT)):
             if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
+        if trick("trade", turn): say(f"turn {turn}: b trades:", " / ".join(marked(B.lua("InGame", TRADE))))
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
         for i, p in enumerate((A, B)):
