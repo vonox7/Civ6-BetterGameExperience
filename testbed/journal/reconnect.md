@@ -112,9 +112,21 @@ the link; an error in it could cut a healthy match, so any doubt passes the pack
 `tools/net_move.py host`, `client`, `both`, `one`, `host_keep`, each with a fix: the turn has to end within about 5 s. Then: a player without BGE (another build in b), a forged datagram (offline test), a move while a save is being sent, three games, 20 turns
 with the option on and no move, equal times. The switch does not know broadcasts yet, and "both" needs them.
 
+## Built, and what the runs changed in the rule
+
+Branch `testbed-reconnect-fix`, files `startup_proxy/src/reseau*.rs`, `macos_reseau.rs`, section in `startup_proxy/README.md`. Differences from the proposal, each with an offline test that fails without it:
+
+1. **Several challenges at once.** The greeting goes to the known address and to 127.0.0.1, so two arrive together. With one place for a challenge, the second replaced the first, and its own way back was dead. Now up to 4.
+2. **Same address, nothing moved.** After a cable is put back ENet still waits up to as long as the interruption was (23 s seen). Now both sides send again after every interruption, not only after a move.
+3. **The address a player listens at is not always the one it speaks from.** After an earlier move a greeting over a side way counted as "heard", while the game's packets came from elsewhere and were dropped: worse than
+   today. Now packets are taken from every address proven with the key, and only a greeting on the way of the game's packets counts as heard.
+
+SHA-256 and HMAC: crate `hmac-sha256` (ISC, no dependencies). The messages are shown on this machine only: the chat of the others may not arrive. ISC and MIT ask for their notice next to the binaries; BGE has no such file for `miniz_oxide` either.
+
 ## Runs, newest first
 
 | run | what | result |
 |---|---|---|
+| 1227-202908 | build reconnect-1, `client+host+one+host_keep` | **`one` goes on after 4 s.** client, host, host_keep hang, by faults of the rule (below); host_keep even after the old address was back (96 s) |
 | 1227-201429 | baseline, 2 games, `net_move host+client+host_keep` | **every case hangs**: no turn in 46 s; with the old address back it takes another 25 to 27 s, as ENet repeats that late |
 | 1227-191950 | baseline, `host+host_keep` | no result, the harness's fault: turn 81 of `cong_calm_t81` ends with a World Congress that waits for votes, and net_move did not vote. The switch was not on yet. Fixed |
