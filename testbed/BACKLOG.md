@@ -143,6 +143,9 @@ Speed the same way: a result counts once it holds on at least two different late
    a. others' animations over at once (`event_speed` far above 8, or hidden), with an option to show them; b. several players in one go when nothing visible happened between them (now about
    18 to 45 ms of frames for each of 17 players even without animation); c. computing the next player while the last one's animations still play. c is the real parallel one and the riskiest: the
    map lags behind the state, and the refresh of the interface's copy (`0x10138fe60`) waits for held events. First a and b.
+   **Match between humans with city-states only** (assessed 2026-12-27): first no reloads, then the sync check, then the city-states. The player's match with 2 humans, turns 60 to 74 (network log, whole
+   seconds): 9 normal turns about 3 to 6 s, sync 0 to 2 s, others 2 to 5 s; 6 turns with a reload of everyone about 18 to 22 s. With 11 humans the check alone was 11 to 12 s (below); its cure, the hash cache,
+   is on for Windows hosts since BGE 0.15.0 but never installed on Apple Silicon hosts: `8704156` matters there. Two-player test: 9 city-states 0.55 s of 1.63 s, 0.21 s of it computing.
 2. **Measure a network turn, by part**: AIs, waits, sync check. BGE's analysis of a real match with 11 humans
    (`analyses/passage_de_tour_reseau/README.md`): turns 50 to 54 took 14 to 17 s, of which **11 to 12 s were the sync check**; after a player came back 59 to
    97 s. Our bench plays alone and does not see this part. Its proposals: the host's hash cache, larger pieces, a new Steam layer.
