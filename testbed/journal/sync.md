@@ -309,3 +309,10 @@ Both processes start fresh on `main-fed7526`, play from turn 3 to 4, then b retu
 - Way out for the culture save: host takes seat 1 of the list (swap), client seat 2, then remove "Human", now on a seat of the AI. 1 of 1 with
   BGE, 1 of 1 without (camps save). Tried with the normal countdown only.
 - Fix idea, not written: `Check` in `partie.lua` does nothing until `LoadScreenClose`. The Windows module has the same shared Lua.
+
+## 22:30 Culture AI pull request: its steps checked with the published save and the changed seats
+
+- Host seat 0, client seat 1, "Human" removed from seat 2 (an AI's in the save), normal countdown, BBG #690, client restarted on turn 82.
+- main fed7526 (1227-221635): 16 `AI::CultureAi` at the check at the end of turn 82. 6addd33 (1227-221958): none. In both 5 `Visibility::Instance`.
+- The next check (end of turn 83) had no differences in both, as the game's sync had repaired them.
+- `NetMessageLogs 1` is the default: the game writes that line itself when it is missing.
