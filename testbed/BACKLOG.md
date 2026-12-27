@@ -66,6 +66,7 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
 
 - **AIs during the player's turn** (`early_ai`): stuck at the first talk of an AI in 2 of 2 runs. On hold, [journal/early_ai.md](journal/early_ai.md).
 - `quick_updates` (0.1 s or less) and `parallel_saves` (no gain, `background_saves` replaces it for autosaves): recommended to drop, the user has not objected.
+- **The fix of BBG #690 inside BGE**: only if BGE already patched BBG (user, 2026-12-27). It does not: BGE adapts to BBG's interface, but changes none of its gameplay scripts. Not started; #690 stays the way.
 - `multi_t107` and its crash at turn 109: closed, the save lacked its mods.
 
 **Where the speed goal stands:** `late_t136` 5.2 s without options, 4.1 s with `event_limit=350`, 3.6 s with units 8 times faster (all with `background_saves` and `quick_updates`). Of the 4.1 s, about 2.1 s are
