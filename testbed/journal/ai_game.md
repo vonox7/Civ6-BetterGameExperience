@@ -1,11 +1,35 @@
 # Journal: a match that AIs play alone, and its saves as scenarios
 
-## Now (2026-12-27, 14:00)
+## Now (2026-12-27, 15:30)
 
 - **The match is over: seat 7 (Laurier, Canada, an AI) won on turn 225 by a diplomatic victory.** Run `1227-131542-grow-ai10`. 225 of 225 saves, no gap, 1.5 to 3.8 MB each, 605 MB together, all at
   Online speed, all mods installed; `ai10_end` is the state right after the victory.
 - **An AI's seat can be taken by a player, also by both.** No second human seat is needed in the save.
-- Next: the six scenarios (`ai_game.py scenarios`), each with 1 and with 2 players, 4 turns. Running.
+- **Three alarms with two players (turns 76, 102, 211) look false**: one game was behind, see "The three alarms". The matches stopped there, so those scenarios are not done.
+- **No Civ launches until the coordinator says so** (the Steam login is taken since 15:04:12). Then:
+
+```bash
+for s in mid congress war; do python3 testbed/tools/ai_game.py boot $s 2 4; done
+for s in late end; do for n in 1 2; do python3 testbed/tools/ai_game.py boot $s $n 4; done; done
+```
+
+**Not verified:** `late` and `end` have never been loaded; what `end` shows when somebody wins on the way; more than 4 turns from any scenario; the new comparison (`compare`, taken from
+`testbed-congress`) in a game on this branch; whether one-player matches go right beyond "it loads and turns end".
+
+## Scenarios
+
+Every boot plays 4 turns. In seat a / seat b: era, cities, units (tanks) at the start of the turn, from `ai10.jsonl`.
+
+| name | save | seat a | seat b | wars (pairs of civilizations) | 1 player | 2 players |
+|---|---|---|---|---|---|---|
+| early | `ai10_t30` | 9 Gitarja: Ancient, 2, 13 | 8 Chandragupta: Classical, 2, 10 | none | ok, 1227-135743 | ok, 4 turns, no difference, 1227-141704 |
+| mid | `ai10_t75` | 9 Gitarja: Medieval, 6, 28 | 5 Kupe: Medieval, 5, 21 | none | ok, 1227-143150 | 1 turn, then false alarm, 1227-144334: **again** |
+| congress | `ai10_t100` | 2 Jayavarman: Renaissance, 8, 13 | 9 Gitarja: Renaissance, 7, 25 | 2, a and b among them | ok, votes on 101, 1227-145001 | 2 turns with the congress of 101, then false alarm, 1227-150123: **again** |
+| war | `ai10_t210` | 2 Jayavarman: Future, 12, 36 (3) | 4 Kublai Khan: Future, 13, 28 (4) | 7, a and b among them | ok, 1227-150249 | 1 turn, then probably false alarm, 1227-150454: **again** |
+| late | `ai10_t217` | 1 Dido: Future, 11, 35 (6) | 5 Kupe: Atomic, 7, 42 (6) | 7 | **not run** (no Steam) | **not run** (no Steam) |
+| end | `ai10_t222` | 7 Laurier, the later winner: Future, 8, 28 | 2 Jayavarman: Future, 13, 47 (1) | 7, a and b among them | **not run** (no Steam) | **not run** (no Steam) |
+
+Not checked: whether a and b of `war` are neighbours. From turn 76 on most turns with one player were ended by force after 5 s (research or civic not chosen by the bot): no times to use.
 
 ## Commands
 
@@ -61,6 +85,23 @@ Leaders: Qin, Dido, Jayavarman, Hojo, Kublai Khan (Mongolia), Kupe, Tamar, Lauri
 | 201 to 225 | 6.1 | 9.9 |
 
 Read once a second or so, and other games ran beside it at times: rough numbers, no benchmark. The cost of the save alone was not measured in this way of running.
+
+## The three alarms with two players (checked from the logs, 15:25)
+
+The comparison asked twice, 3 s apart. It now asks for up to 20 s (`compare`, from `testbed-congress`). In all three the logs of the simulation (RandCalls, UnitOperations, CombatLog, City_BuildQueue,
+Player_Stats, 15 AI logs) hold the same lines in the same order up to where one ends.
+
+| run | who was behind | logs | what differs in the state |
+|---|---|---|---|
+| 1227-144334, turn 76 | a | equal to the end, 374 RandCalls | barbarians have not moved on a, the two human seats have no moves back yet |
+| 1227-150123, turn 102 | a | a ends earlier: 484 RandCalls, b 489 with the same 484 first | a was at city-state 21, b at 22 |
+| 1227-150454, turn 211 | b | equal to the end, 331 RandCalls | only seat 9 and those after it: b was still at seat 9, a at the barbarians |
+
+- The first two are false. **The third very probably too, one thing is open**: `AStar_GC.log` of b holds 8 path searches more (units of AIs); in the other two runs that log has the same lines on both.
+- The game's own check reported 0 differences, but it runs once at the change of turn, before the moment of the alarm: it does not cover these states by itself.
+- No match was seen to be equal again after its alarm: they ended there. The repeats are the proof.
+- Steam lost its login at 15:04:12 ("Logged In Elsewhere"). Of these runs only 1227-150454 was open then; it had started at 15:03:36 and ended at 15:05:10. No effect seen, not excluded.
+  `late` and `end`, 1 and 2 players (15:05 to 15:09), ended before a game started: "Steam is not logged on". Each of these four asked macOS to open Steam, as `civ.steam()` always does.
 
 ## Findings
 
