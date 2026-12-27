@@ -1,9 +1,16 @@
 # Journal: players see different World Congresses
 
-## Now (2026-12-27, 11:20)
+## Now (2026-12-27, 12:35)
 
-- Tool: `tools/congress.py` (its head lists every option), which uses `congress.lua` (everything the congress answers, for every player id) and `vote.lua` (real votes).
-- Not reproduced so far. Runs below.
+- **A difference between the congresses of two machines is not reproduced.** 10 congresses compared (table below): resolutions, targets, votes, results equal for every player id.
+- Tool: `tools/congress.py` (its head lists every option), with `congress.lua` (everything the congress answers, for every player id) and `vote.lua` (real votes).
+  Saves just before a congress: `cong_calm_t81`, `_t101`, `cong_weak_t101` (2 seats), `cong3_t61`, `_t81`, `_t101`, `_t121` (3 seats: `seats=3`).
+- The alarm of 122113 (turn 101) is settled from its logs, see 12:35; the repeat and the control without restart come next:
+  `python3 -u testbed/tools/congress.py 103 save=cong_calm_t81 seed=12 do=restart@81+leave@101`, then the same with `do=leave@101`.
+- Then, in this order, all with `go=1`: `save=cong_calm_t100 do=rng@101` (b alone draws a random number too many: does another desync change the congress, does the
+  game repair it?), `do=rng@100`, `save=cong_calm_t81 cfg_later=macos_pol=off do=restart@81+back_a@101` (b comes back without the fixes of BGE that need all players),
+  `do=favor@101`, `save=cong3_t81 seats=3 do=conquer@83` (special session), `do=terrain@100`, `blind=1`.
+- The measuring lock is shared with other series: each run waits 1 to 15 minutes for it.
 
 ## What a player sees anyway, without any bug
 
@@ -32,9 +39,19 @@
 | 112922-congress | turn 101, `slow_b`: a votes while b hangs and has not reached the congress | equal; false alarm on 103 |
 | 114135-congress | new match, **3 seats (a, b, d) on Settler, 3 AI on Prince**, Small map, turn 1 to 124: congresses on 61 (b votes 15 s late), 81 (`back`), 101 (`race_a`), 121 (`slow_a`) | equal in all three games every turn |
 | 120633-congress | `cong3_t81` (saved just before a congress) resumed, 3 seats, 150 favor for each, 1 to 4 votes: `rejoin@81` (b back just before the vote), `during@101` (b leaves in the open vote and joins again), `edge@121` (b asks to end its turn at every event, 27 times) | equal; each vote reached the target that was chosen |
+| 122113-congress | `cong_calm_t81`, seed 12: b votes only after its game was restarted on turn 81 | congress equal; alarm on turn 101, a was behind, see 12:35 |
 
 - A third client joins without trouble; about 4 s a turn, comparisons included. The first congress was on turn 61, then every 20 turns.
 - While the host hangs, the vote and the end of the turn of b do not take effect in b's own game either (`slow_a`, turn 121: b still active): the host decides.
+
+## 12:35 The alarm of 1227-122113 (turn 101, 22 lines): one game was behind, no desync
+
+- From b's restart on turn 81 up to turn 101 the logs of both games hold the same lines: 1953 of RandCalls, CombatLog 249, AI_Tactical 2146, UnitOperations (146 on turn 101), City_BuildQueue
+  481, scores, Player_Stats, AI_Planning. In three AI logs a **ends earlier** (AI_Behavior_Trees 61625 lines, b 61712 on top of the same ones): b was a city-state further.
+- The 22 lines fit: the units of player 3 still have all their moves on a and have moved on b. Turn 100 was equal.
+- A game e (`grow` of another series) was open beside it. The comparison asked twice, 3 s apart. It now asks for up to 20 s and says so when a game was behind.
+- The game's own check found something once, just after b was back (12:23:20): two archives `AI::CultureAi` with another hash, "No desynced AutoVariables found". All later
+  checks found 0. Not looked into; nobody has checked whether it also happens without BGE.
 
 ## 11:30 The alarm of turn 97 (1227-105122) is false
 

@@ -24,6 +24,8 @@
         race_a    b takes its turn back just when a, the last one, ends its own: a hangs meanwhile and gets both at once. race_b: b hangs
         kill_a    a loses all units and cities at the start of that turn, by the same cheat in every game. kill_b: b
         conquer   the first AI takes the city of a city-state, by the same cheat in every game: something to call a special session about
+        rng       b alone draws one random number of the game too many: what a desync of another cause does to the congress (use go=1)
+        terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
         plots     writes every tile as the interface and as the rules of each game know it
         weak_a    a loses all its units (weak_a@all: every turn), for its neighbours to take its cities. weak_b: b
 
@@ -97,7 +99,9 @@ def congresses(turn, when):
     ask = lambda: both(lambda p: marked(p.lua("InGame", congress, 30)))
     core = lambda lines: [l for l in lines if l.startswith("core ")]
     answers = ask()
-    if any(core(x) != core(answers[0]) for x in answers): time.sleep(2); answers = ask()
+    for _ in range(4):
+        if all(core(x) == core(answers[0]) for x in answers): break
+        time.sleep(2); answers = ask()
     different = sorted({l for x in answers for l in set(core(x)) ^ set(core(answers[0]))})
     if different or when != "turn":
         for p, x in zip(ALL, answers): (run / f"{turn}-{when}.{p.name}").write_text("\n".join(x))
@@ -282,6 +286,8 @@ try:
         left = re.search(r"\d+", A.ask("InGame", "Game.GetWorldCongress():GetMeetingStatus().TurnsLeft") or "")
         soon = left and int(left[0]) == 0 and (turn == first or before == 1)  # 0 on every turn while no congress is held yet.
         before = left and int(left[0])
+        for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)")):
+            if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         for i, p in enumerate((A, B)):
             if trick("weak_" + p.name, turn): both(lambda q: q.lua("GameCore_Tuner", KILL % (i, "false")))

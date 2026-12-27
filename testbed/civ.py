@@ -597,9 +597,11 @@ def compare(run, state):
     ask = lambda code, where="InGame": both(lambda p: marked(p.lua(where, code, 30)))
     differ = lambda answers: sorted({line for x in answers for line in set(x) ^ set(answers[0])})
     different = differ(states := ask(state))
-    if different:  # Once more: one game may still have been handling the start of the turn.
+    late = time.monotonic()  # One game may still be playing the turn of an AI: seen 3 s behind while other games used the cores (run 1227-122113).
+    while different and time.monotonic() - late < 20 and not all(line.startswith("plots ") for line in different):
         time.sleep(3)
         different = differ(states := ask(state))
+        if not different: print(f"the games agree only after {time.monotonic() - late:.0f} s: one was behind", flush=True)
     if not different: return []
     began, shown = time.monotonic(), None
     while all(line.startswith("plots ") for line in different):
