@@ -59,6 +59,8 @@ The user decided these on 2026-12-26.
   happened here, the exact versions of the game, BGE and BBG, and every mod that was on (name, version, Workshop ID; which of them matter). What was not tried on Windows is said so. A save helps: attach it to the pull request
   in the browser (Claude in Chrome), as `gh` cannot upload files. **Every save holds the host's Steam ID in its header** (14 times in ours): replace it, check that the save still loads, scan again, only then upload.
 - Pull requests for BGE go to `fork` first. Before the first one to a repository of others (`origin`, BBG) the user is asked.
+- **GitHub runs the project's tests on the fork** (`ci`, switched on 2026-12-27 by the user's wish): unit tests of all three crates on real Windows, macOS and Linux, on every push and pull request. Without the game: tests that need its
+  files are skipped. Say in the pull request "unit tests pass on Windows", never "tested on Windows". Never push a `v*` tag, it starts the release workflow.
 - `testbed*` branches are pushed to `fork` by the orchestrator, never to `origin`, never with force. The fork is public: no Steam IDs, names of
   players, tokens, saves or raw logs in commits.
 - `shim.m` keeps FireTuner open in network games, which would help cheaters: that patch never goes into BGE or a pull request.
