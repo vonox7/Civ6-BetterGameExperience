@@ -7,7 +7,7 @@
     python3 testbed/tools/ai_game.py scenarios                             the list
     python3 testbed/tools/ai_game.py show <name> [every]                   the match so far, from saves/<name>.jsonl
 
-Online speed, no natural wonders, disasters 0, victories on. `grow` lets other runs go first after every 5 turns, frozen meanwhile. Stop it with
+Online speed, no natural wonders, disasters 0, victories on. `grow` lets other runs go first after every 100 s of play, frozen meanwhile. Stop it with
 kill -TERM; the same command goes on later. CIV_STAY=1 leaves the games of `boot` open for a person, who then closes them.
 """
 import json, os, re, shutil, signal, sys, time
@@ -18,7 +18,7 @@ from civ import A, B, BED, marked, need, wait
 from tuner import TunerError
 
 SAVES = BED / "saves"
-YIELD = 5  # turns between two offers of the lock
+YIELD = 100  # seconds of play between two offers of the lock
 TRIES = 3  # starts of the game without one new turn before giving up
 SCENARIOS = {}
 
@@ -205,6 +205,7 @@ def session(p, name, until, settings, times):
     turn = need(wait(p.turn, 60), "e: an answer")
     if newest(name) is None: keep(p, name, turn)
     say(f"in the match, turn {turn}")
+    since = time.monotonic()
     while turn < until:
         t0 = time.monotonic()
         turns_of(p, 1)
@@ -223,10 +224,11 @@ def session(p, name, until, settings, times):
         say(f"turn {now}: {t1 - t0:.1f} s, save {t2 - t1:.1f} s, cities/units " + " ".join(f"{s['id']}:{s['cities']}/{s['units']}" for s in stats))
         if won: return f"WON at turn {now}: {won[0]}"
         turn = now
-        if turn % YIELD == 0:  # Others first, with this game frozen: it has no other player who would notice.
+        if time.monotonic() - since > YIELD:  # Others first, with this game frozen: it has no other player who would notice.
             os.kill(p.pid(), signal.SIGSTOP)
             try: civ.loud(); civ.quiet([p])
             finally: os.kill(p.pid(), signal.SIGCONT)
+            since = time.monotonic()
     return f"no victory up to turn {turn}"
 
 
