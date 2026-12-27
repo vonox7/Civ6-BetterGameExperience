@@ -58,6 +58,7 @@ CIV = "Sid Meier's Civilization VI"
 EXE = SUPPORT / "Steam/steamapps/common" / CIV / "Civ6.app/Contents/MacOS/Civ6_Exe_Child"
 BGE = SUPPORT / "BetterGameExperience"
 BED = BGE / "testbed"
+SHIM = os.environ.get("CIV_SHIM", "shim")  # Another name keeps a changed shim.m out of the runs of others.
 # The build every command uses when none is given. The orchestrator decides what goes in: see README.md.
 BASELINE = BED / "builds/baseline" if (BED / "builds/baseline/VERSION").exists() else BGE / "dylib"
 REPORTS = HOME / "Library/Logs/DiagnosticReports"
@@ -162,7 +163,7 @@ class Player:
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_IDLE_QUIT=str(IDLE_QUIT), CIV_TUNER_OFFSET=str(self.offset),
                    CIV_WINDOW={"a": "left", "b": "right"}.get(self.name, "middle"),
                    DYLD_INSERT_LIBRARIES=":".join(filter(None, [
-                       str(self.bge / "dylib/libBGE_Chargeur.dylib"), str(BED / "shim.dylib"), os.environ.get("CIV_INSERT"),
+                       str(self.bge / "dylib/libBGE_Chargeur.dylib"), str(BED / f"{SHIM}.dylib"), os.environ.get("CIV_INSERT"),
                        os.environ.get("CIV_PROFILE") and str(build("sampler", "sampler.c"))])))
         if own_bbg():
             env["CIV_BBG"] = str(own_bbg())
@@ -357,7 +358,7 @@ def build(name, source):
 
 
 def build_shim():
-    build("shim", "shim.m")
+    build(SHIM, "shim.m")
 
 
 def steam():
