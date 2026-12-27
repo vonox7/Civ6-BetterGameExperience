@@ -4,7 +4,7 @@
 
     save=<name>       goes on with that match, else a new one: map=MAPSIZE_TINY (4 majors) or MAPSIZE_SMALL (6)
     seats=2|3         humans; the third is game d
-    build=baseline    a folder of builds/. cfg=<lines,...> goes into the settings of BGE in all games, cfg_b instead of it into b
+    build=baseline    a folder of builds/. cfg=<lines,...> goes into the settings of BGE in all games, cfg_b instead of it into b, cfg_later into b when restart restarts it
     keep=<name>       keeps saves/<name>_t<turn> before each congress and every 25 turns
     seed=1            of the bots and their votes
     poor=1            the bots only have the favor they earn, else each gets 150 before a congress, by the same cheat in every game
@@ -20,9 +20,10 @@
         during    b leaves while the vote is open and joins again; a votes when b is back
         restart   as during, with b's game restarted
         slow_a    a hangs (SIGSTOP) from 1 s after the end of the turn for 8 s: b is in the congress and votes before a gets there. slow_b: b hangs
-        back      b votes, ends, takes its turn back ("Back to the vote" of BGE) and votes differently
+        back      b votes, ends, takes its turn back ("Back to the vote" of BGE) and votes differently. back_a: a does
         race_a    b takes its turn back just when a, the last one, ends its own: a hangs meanwhile and gets both at once. race_b: b hangs
         kill_a    a loses all units and cities at the start of that turn, by the same cheat in every game. kill_b: b
+        conquer   the first AI takes the city of a city-state, by the same cheat in every game: something to call a special session about
         plots     writes every tile as the interface and as the rules of each game know it
         weak_a    a loses all its units (weak_a@all: every turn), for its neighbours to take its cities. weak_b: b
 
@@ -126,6 +127,20 @@ KILL = """
     for _, c in ipairs(cities) do CityManager.DestroyCity(c) end
     print('@killed ' .. #units .. ' units and ' .. #cities .. ' cities')
 """
+CONQUER = """
+    local who
+    for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do if not who and not Players[id]:IsHuman() then who = id end end
+    for i = 0, 5 do local p = Players[i] if p and p:IsMajor() and p:IsAlive() then p:GetDiplomacy():ChangeFavor(100) end end
+    for _, p in ipairs(PlayerManager.GetAliveMinors()) do
+        for _, c in p:GetCities():Members() do
+            local owner = p:GetID()
+            Players[who]:GetDiplomacy():DeclareWarOn(owner, WarTypes.SURPRISE_WAR, true)
+            local ok, e = pcall(CityManager.TransferCity, c, who, CityTransferTypes.BY_COMBAT)
+            print('@conquer ' .. who .. ' takes the city of ' .. owner .. ' ' .. tostring(ok) .. ' ' .. tostring(e))
+            return
+        end
+    end
+"""
 # Asks for a special session about everything the player could propose, as the tab "available proposals" of the popup does.
 PROPOSE = """
     local me = Game.GetLocalPlayer()
@@ -161,6 +176,7 @@ def session(turn, stage):
     say(f"turn {turn}: congress, stage {stage}")
     congresses(turn, f"stage{stage}-before")
     if trick("during", turn) or trick("restart", turn):
+        if trick("restart", turn) and "cfg_later" in opt: (B.bge / "rollover_proxy.cfg").write_text("\n".join(["maj_auto=off", "job_queue=on"] + opt["cfg_later"].split(",")) + "\n")
         civ.rejoin("b" if trick("restart", turn) else "none", 0, build); prepare([B])
         say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL]); congresses(turn, f"stage{stage}-rejoined")
     others = [p for p in ALL if p is not B]
@@ -169,10 +185,11 @@ def session(turn, stage):
         time.sleep(15); congresses(turn, f"stage{stage}-b-not-yet"); votes(turn, [B]); B.lua("InGame", SUBMIT + END); return
     if trick("race_a", turn) or trick("race_b", turn):
         votes(turn, ALL); time.sleep(0.5); race(turn, stage, A if trick("race_a", turn) else B); return
-    if trick("back", turn):
-        votes(turn, ALL); B.lua("InGame", SUBMIT + END); time.sleep(1.5); B.lua("InGame", UNREADY); time.sleep(1.5)
+    if trick("back", turn) or trick("back_a", turn):
+        who = A if trick("back_a", turn) else B
+        votes(turn, ALL); who.lua("InGame", SUBMIT + END); time.sleep(1.5); who.lua("InGame", UNREADY); time.sleep(1.5)
         say("   taken back:", *[f"{p.name} {seg(p)}" for p in ALL]); congresses(turn, f"stage{stage}-taken-back")
-        B.lua("InGame", "TB_vote = TB_vote + 1"); votes(turn, [B]); time.sleep(1); congresses(turn, f"stage{stage}-second-vote")
+        who.lua("InGame", "TB_vote = TB_vote + 1"); votes(turn, [who]); time.sleep(1); congresses(turn, f"stage{stage}-second-vote")
         both(lambda p: p.lua("InGame", SUBMIT + END)); return
     votes(turn, [p for p in ALL if (seg(p) or (0, 0, 0))[2]], [B] if trick("empty", turn) else [])  # After slow_ one has voted already.
     time.sleep(1.5); congresses(turn, f"stage{stage}-voted")
@@ -265,6 +282,7 @@ try:
         left = re.search(r"\d+", A.ask("InGame", "Game.GetWorldCongress():GetMeetingStatus().TurnsLeft") or "")
         soon = left and int(left[0]) == 0 and (turn == first or before == 1)  # 0 on every turn while no congress is held yet.
         before = left and int(left[0])
+        if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         for i, p in enumerate((A, B)):
             if trick("weak_" + p.name, turn): both(lambda q: q.lua("GameCore_Tuner", KILL % (i, "false")))
             if trick("kill_" + p.name, turn):

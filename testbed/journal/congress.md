@@ -31,6 +31,7 @@
 | 112323-congress | turn 101, `race_b`: b hangs while a ends the vote, b's wish to take back comes too late | equal, the game goes on; false alarm on 103 |
 | 112922-congress | turn 101, `slow_b`: a votes while b hangs and has not reached the congress | equal; false alarm on 103 |
 | 114135-congress | new match, **3 seats (a, b, d) on Settler, 3 AI on Prince**, Small map, turn 1 to 124: congresses on 61 (b votes 15 s late), 81 (`back`), 101 (`race_a`), 121 (`slow_a`) | equal in all three games every turn |
+| 120633-congress | `cong3_t81` (saved just before a congress) resumed, 3 seats, 150 favor for each, 1 to 4 votes: `rejoin@81` (b back just before the vote), `during@101` (b leaves in the open vote and joins again), `edge@121` (b asks to end its turn at every event, 27 times) | equal; each vote reached the target that was chosen |
 
 - A third client joins without trouble; about 4 s a turn, comparisons included. The first congress was on turn 61, then every 20 turns.
 - While the host hangs, the vote and the end of the turn of b do not take effect in b's own game either (`slow_a`, turn 121: b still active): the host decides.
@@ -40,6 +41,7 @@
 - An eliminated player's game shows a harvested resource in its **interface** (`InGame`) for one turn longer. Its rules (`GameCore_Tuner`) are right.
 - `mp_calm_t76` replayed with the same options did not raise it (1227-110821): a survived there. So a was made to die: `weak_a@all` takes its units, neighbours took its city on
   turn 102. Then 4 of 4 runs raised it on turn 103, always tile 58,24: a builder of player 3 harvested cattle there. Interface of a: cattle; interface of b, rules of a and b: none.
+- Not only for eliminated players: 120633 showed the same on turn 101 for tile 28,15, all seats alive, after b had rejoined.
 - Not BGE's options: 112922 is baseline-1 without `event_speed`. Turn 104: equal again everywhere (112613, 112922). RandCalls, CombatLog, scores, build queues equal, no delta archives.
 - In 112323 the rules of a still said cattle when asked. Not explained; that run ended there. `civ.compare` now asks the rules when only tiles differ, for up to 12 s,
   and reports a desync if they still differ.
