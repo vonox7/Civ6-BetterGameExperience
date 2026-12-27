@@ -52,6 +52,17 @@
 - A third client joins without trouble; about 4 s a turn, comparisons included. The first congress was on turn 61, then every 20 turns.
 - While the host hangs, the vote and the end of the turn of b do not take effect in b's own game either (`slow_a`, turn 121: b still active): the host decides.
 
+## 13:55 A real cause: the camp bug of BBG (installed 7.5.1, without #690)
+
+1227-134559, `CIV_BBG=none`, `congress.py 104 save=cong_calm_t81 seed=18 go=1 do=camps@82+camps@83+camps@84+reboot@90+camps@100`: camps are cleared (by cheat, as players do by hand), BBG adds
+new ones, b's game is restarted on turn 90 as after a crash. Nothing is drawn or changed on one machine only.
+
+- `TerrainBuilder.GetRandomNumber`, which shuffles the tiles for a new camp, is not synchronized: b's restarted game puts the camp elsewhere. Desyncs of the state on 7 of 13 turns.
+- `tools/rand_turns.py <run> 90`: on 4 of these 13 turns (93, 95, 97, 103) the synchronized numbers differed too, because the barbarians act differently. A congress on
+  such a turn draws from different numbers, as in 131027. On turn 101 itself they were still the same, and **the congress was equal in this run**. So the chain is shown link by link, not yet in one piece.
+- 133517, the first try: equal. Both games had just been started, so their unsynchronized numbers stood at the same place.
+- Next: `rN3`, the same with #690 (should be clean), then `rN4`/`rN5` with camps cleared on 96 to 100, for the numbers to differ on 101.
+
 ## 13:13 One random number too many, and the players see different congresses
 
 `python3 -u testbed/tools/congress.py 104 save=cong_calm_t100 seed=18 go=1 do=rng@101` (1227-131027, 2 seats, 4 AI, baseline-1, BBG 7.5.1 with #690). At the start of turn 101 b alone calls
@@ -66,9 +77,7 @@
 - So the resolutions are drawn from the game's synchronized random numbers when the congress opens, and the game compares the machines too late, after the vote.
 - **The window is that one turn.** The same number too many on turn 100 (132237) changes nothing: the check at the change to turn 101 repairs it (27 archives in 131027, on turn 102,
   among them `WorldCongress`, `Player::Congress`, `City`, `DynamicModifier`).
-- Searched in BBG: with the installed 7.5.1 a machine that was restarted or missed a camp shuffle puts barbarian camps elsewhere (`TerrainBuilder` is not synchronized; BBG #690 fixes
-  it). Barbarians elsewhere draw other random numbers. If that happens in the turn of a congress, it gives this symptom. **Reasoned**, next runs:
-  `CIV_BBG=none python3 -u testbed/tools/congress.py 104 save=cong_calm_t100 seed=18 go=1 do=reboot@100+camps@100`, control the same without `CIV_BBG=none`.
+- RandCalls.csv names the draws: `World Congress Resolutions` and `Random congress resolution target` are the last ones of the turn.
 - No desync of the state was reported on turns 102 to 104: afterwards nothing shows it but the screens the players saw.
 
 ## 12:35 The alarm of 1227-122113 (turn 101, 22 lines): one game was behind, no desync
