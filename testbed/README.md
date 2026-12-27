@@ -4,7 +4,7 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-27, 11:00. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
+As of 2026-12-27, 12:30. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
@@ -12,12 +12,12 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
 | 1a. No desync after resuming a saved match | yes | ~80 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested; also 3 of 3 clean with BBG #690 alone |
 | 1b. No desync when a player rejoins a running match | yes | ~70 % | BBG #690 passed 6 of 6 on one save, including 3 missed camp shuffles. Unpatched BBG desynced in all 6 controls. BGE reset alone regressed same-turn returns |
-| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~15 % | 40 and 60 turns with two bots without a desync, a third match goes on. Bots use little of the game: no governors, policies, religion or trade |
+| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~15 % | 40 and 60 turns with two bots and 124 turns with three seats without a desync; an open one on turn 101 after a restart of one game, see BACKLOG.md. Bots use little of the game: no governors, policies, religion or trade |
 | 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
 | 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
 | 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save (8 of 8 runs clean without its cause). The only crash known from real matches is probably fixed by BGE #44, not proven |
 | 1g. No desync with any leader, map, setting or rare event | in part | ~5 % | Camp tests cover one Small Pangaea save. The suspected Martyr handler appears inactive |
-| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open** | **~10 %** | about 36 % less waiting in the tank era with `event_speed=8`, `background_saves` and `quick_updates` (5.62 → 3.62 s, 1 and 2 runs, single player); in multiplayer no gain up to turn 40, late game in work |
+| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open** | **~10 %** | about 36 % less waiting in the tank era with `event_speed=8`, `background_saves` and `quick_updates` (5.62 → 3.62 s, 1 and 2 runs, single player); in multiplayer no gain on turns 77 to 83 |
 | 2a. Know where the time goes | yes | ~40 % | Single player spent more than half the time waiting on one save. Multiplayer timing ends before the human can play. The sync check with many humans remains unmeasured here |
 | 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~40 % | `event_speed=8`: 28 % less waiting on one late save, one run each; `quick_updates` 3 %; hiding them completely not tried |
 | 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on this Mac it never ran before `8704156` |
@@ -28,7 +28,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
-| 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 76 so far (`mp_calm_*`) |
+| 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a game of 10 AIs is on turn 40 (`ai10_*`) |
 | **4. One pull request for each distinct fix** (very closely related ones together) | yes | **2 open** | BBG #690 and BGE #44 await review. The macOS terrain reset regressed same-turn rejoins |
 
 ## Running games

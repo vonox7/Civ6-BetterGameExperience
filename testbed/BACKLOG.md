@@ -2,30 +2,41 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-27, 11:00)
+## Now (2026-12-27, 12:30)
 
-Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They want few repeats, and one topic at a time to save tokens.
+Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They want few repeats, and one topic at a time to save tokens. The games of all agents wait for one another
+(lock in `civ.quiet`), so everything below goes on slowly at the same time.
 
-**Being worked on** (session of the orchestrator, runs from `.worktrees/early-ai`, branch `testbed-early-ai`, build `early-ai-1`)
+**Being worked on**
 
-1. **Two players with `event_speed` on one side only.** Clean so far: a match of 40 turns, and a second one without natural wonders and disasters (`mp_calm`), 60 turns, replayed
-   from turn 51 to 96. Turn 97 raised an alarm: only the checksum of the tiles differs, right after a seat was eliminated; the sync check of the game and all random numbers agree. Probably
-   false, being checked. Then, from turn 76, then `event_speed` on both sides against none (`perf/mp4*.log`).
-2. **The wait over a whole game, split up** (wish of the user): computing of each AI, city-state and the barbarians, animations and pauses, end of the round. Data: `turn_log=on` in
-   the match above, then 18 short single player runs from turn 2 to 136 (`perf/curve_*.log`). Then a plot.
+1. **New desync on turn 101** (run 1227-122113-congress, branch `testbed-congress`): BBG with #690, baseline-1, b had restarted its game on turn 81 and joined again. 22 lines differ: units and a
+   city of AI 3. Real (then #690 does not cover it), or the two games were compared one AI apart: **not settled, comes first.**
+2. **Congress differs between players** (`testbed-congress`, `journal/congress.md` there): not reproduced in 8 matches with 2 or 3 seats, real votes, late votes, rejoins, races at the turn change.
+   Three clients on this Mac work. By design each seat may choose only civilizations it has met, so the lists of targets differ. Decided by the user: **do not watch the clips**, play longer
+   matches with 2 to 3 seats and 2 to 4 AIs, always Online speed. The alarm of turn 97 (1227-105122) was most likely false: the interface shows a harvested resource one turn longer.
+3. **City-states in one batch** (`batch_city_states`, chosen by the user; branch `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): the game's own message has a field `Passes`. `ai_t49`,
+   one run each: 0.86 to 0.68 s a turn. Only the host sends the message, so the host alone needs the option. Missing: equal end state, a late save, two players.
+4. **A game of 10 AIs until one wins, a save each turn** (wish of the user; `testbed-ai-game`, `tools/ai_game.py`, saves `ai10_t*`): turn 40 at 12:28. The seats of AIs can be taken when a save is
+   hosted: `ai_t49` with 2 players ok (4 turns), with 1 player stuck once, then ok (5 turns). Then about 6 scenarios for 1 or 2 players.
+5. **Chart of the wait over a game** (wish of the user; `testbed-early-ai`): `python3 testbed/tools/wait_curve.py` there prints the table from the runs `*-curve-*`. Missing: `late_t101` with the options,
+   `_t111`, `_t121`, `_t136`, a repeat of `multi_t76`. Leave out `late_t90`: player 0 is played by the computer in it. Then the plot.
+
+**Next**
+
+- The player's own match (2 humans, turns 60 to 74): 6 of 15 turns ended with a reload of everyone, about 18 to 22 s instead of 3 to 6 s. Find the cause of each and whether #690 covers it. Logs are here.
+- Sync hash cache on an Apple Silicon host, 3 seats, `cache_synchro=verify`, no difference allowed. See 9.
+- Others' animations over at once, see "Speed" 1a. Offered to the user together with the batch; they chose the batch first.
 
 **Started, not finished**
 
-3. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`. First candidate for a pull request to `fork`; what is missing is listed below.
-4. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
+6. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`. **No gain with two players** (`mp_calm_t76`, 1.65 and 1.67 s against 1.67 s): a single player option for now. First candidate for a pull request to `fork`; what is missing is listed below.
+7. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
    written, an independent review, a branch of its own on `main`.
-5. **Notification panel crash** (`77612a3`, branch `notification-panel-fix`, local): tested offline, **not in the game**. See "Crash" 4.
-6. **Relays for three sync fixes on Apple Silicon** (`8704156`, on `testbed-sync` only, **not** in the installed BGE nor in the builds `early-ai-1` and `perf-v5`): queue flush, sync hash cache,
+8. **Notification panel crash** (`77612a3`, branch `notification-panel-fix`, local): tested offline, **not in the game**. See "Crash" 4.
+9. **Relays for three sync fixes on Apple Silicon** (`8704156`, on `testbed-sync` only, **not** in the installed BGE nor in the builds `early-ai-1` and `perf-v5`): queue flush, sync hash cache,
    sync notes with sync repair. Missing: long matches, review. Not related to the Martyr draw of BBG.
-7. **Terrain random numbers** (`c0d8e19`): on hold, 6 of 6 rejoins desynced with it.
-8. **Congress differs between players** (in work, branch `testbed-congress`, notes in `journal/congress.md` there). Decided by the user on 2026-12-27: **do not watch the clips**
-   (costs too much context), reproduce it with longer matches of 2 to 3 seats and 2 to 4 AIs, always Online speed. The leads in [journal/streams.md](journal/streams.md) stay as hints only.
-9. **Harness**: the `Harness:` commits of `testbed-perf` and `testbed-early-ai` are not in `testbed`; `wip/` is unfinished, take pieces only.
+10. **Terrain random numbers** (`c0d8e19`): on hold, 6 of 6 rejoins desynced with it.
+11. **Harness**: the `Harness:` commits of `testbed-perf`, `-early-ai`, `-congress`, `-ai-game` and `-bundle` are not in `testbed`; `wip/` is unfinished, take pieces only.
 
 **Dropped or on hold** (do not start again without a new reason)
 
