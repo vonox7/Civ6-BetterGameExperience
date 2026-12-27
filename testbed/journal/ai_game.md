@@ -1,14 +1,13 @@
 # Journal: a match that AIs play alone, and its saves as scenarios
 
-## Now (2026-12-27, 12:35)
+## Now (2026-12-27, 13:20)
 
-- **An AI's seat can be taken by a player, also by both.** No second human seat is needed in the save. Shown on `ai_t49` (6 civilizations, made by `civ.py grow`), not yet on a
-  save of the new match.
-- **The match `ai10` starts again from turn 1.** Its first version (turns 1 to 49) was thrown away: see "The seat on autoplay hardly played" below.
-- Next: check around turn 10, 30 and 50 that seat 0 chooses civics and techs like the others; play until a victory; choose and boot about 6 scenarios.
+- **An AI's seat can be taken by a player, also by both.** No second human seat is needed in the save. Shown on `ai_t49` (6 civilizations, made by `civ.py grow`).
+- **The match `ai10` runs, third start, since 13:17:36.** Autoplay goes on without a break, the game saves itself at the start of every turn. Pace: about 2.2 s a turn up to turn 34, a save for
+  every turn so far. Seat 0 plays: 6 civics on turn 34, the others 3 to 6.
+- Next: turn 12 booted with two players (queued), check at turn 50, play until a victory, choose and boot about 6 scenarios.
 
-**Not verified:** everything about the new way of saving (during autoplay, at the start of every turn): that it writes every turn, that such saves load, that seat 0 plays. No save
-from the middle or the end of a match with 10 civilizations has been booted.
+**Not verified:** that saves written during autoplay load. No save from the middle or the end of a match with 10 civilizations has been booted.
 
 ## Commands
 
@@ -21,7 +20,7 @@ python3 testbed/tools/ai_game.py boot ai_t49 2 4 2 4           # 2 players, 4 tu
 python3 testbed/tools/ai_game.py boot ai_t49 1 5 3             # 1 player, 5 turns, in seat 3
 ```
 
-Stop with `kill -TERM` on the Python process. `grow` uses game e and lets other runs go first after every 100 s of play, frozen meanwhile. Saves: `saves/ai10_t<turn>`, settings
+Stop with `kill -TERM` on the Python process. `grow` uses game e and lets other runs go first after every 300 s of play, frozen meanwhile. Saves: `saves/ai10_t<turn>`, settings
 `saves/ai10.txt`, one line a turn with the numbers of every civilization `saves/ai10.jsonl`. Its output: `BetterGameExperience/testbed/ai_game/grow.log`.
 
 ## How a seat is taken
@@ -55,5 +54,8 @@ Leaders: Qin, Dido, Jayavarman, Hojo, Kublai Khan (Mongolia), Kupe, Tamar, Lauri
 - 12:29: **The seat on autoplay hardly played when autoplay ran one turn at a time** (`1227-120236-grow-ai10` and its continuation). On turn 49 seat 0 had 1 civic, 7 techs, 1 city, score 42;
   the others 6 to 11 civics, 9 to 12 techs, mostly 3 cities. Its civics stood at 1 from turn 9 on. Guess: at the return to a human the AI loses its turn for such choices.
   Now autoplay runs on without a break and the game saves itself at `TurnBegin`.
+- 12:45 to 13:11: **`AutoplayManager.SetTurns(0)` does not mean "without an end"**: autoplay ended after one turn, and the script set it on again only after 60 s. 8 turns took 25 minutes, unnoticed until
+  the coordinator looked: the wait was for turn 10 only, without a look in between. Now it gets the number of turns left, is set on again within about 1 s, and `grow` ends by itself above 20 s a turn
+  over 5 turns (45 s from turn 100 on; waiting for the lock not counted).
 - Cost of a save with one-turn blocks: about 1.4 to 2.7 s a turn to play, 1.8 to 2.4 s on top for the save (written and copied, turns 2 to 49).
 - `play` with one player compares nothing: it only shows that the save loads and turns end.
