@@ -1,7 +1,24 @@
 # Journal: turn times
 
-## Now (2026-12-26, 22:40)
+## Now (2026-12-27)
 
+- **00:25, 2026-12-27: autosave in the background and `quick_updates` on `late_t136`, all with `event_speed=8`.** Build `perf-v5` (554744f, branch `testbed-perf-v3`), 6 turns
+  ended by the human, `parallel_saves=off`, final state 5d001b4e7ea4 in every run.
+
+  | run | background_saves | quick_updates | s a turn |
+  |---|---|---|---|
+  | verify2 | verify (the game still waits for its own save) | off | 4.13 |
+  | A2 | off | off | 4.06 |
+  | B1 | on | off | 3.70 |
+  | C1 | off | on | 3.99 |
+  | D1, D2 | on | on | 3.59, 3.65 |
+
+  Both together 0.47 s less (4.09 to 3.62 s, 12 %), nearly all from the save; `quick_updates` 0.1 s or less, near the noise. The autosave holds the game for 0.11 s
+  instead of 0.53 s. Against the 5.62 s without any option (one run, build evdiag): about 36 % less.
+- **`background_saves=verify`: 7 of 7 autosaves byte-identical to the game's in the game.** In the first try (build `perf-v4`) 7 of 7 differed: the check mode recorded input twice
+  when the output buffer was full. Only the check was wrong; test added, fixed in `testbed-save-bg`.
+- **The tuner is slow:** an answer takes 0.33 s, and each time above ends with one. So every time is too long by an unknown part of about 0.3 s, perhaps more at the start.
+  The differences are not affected. To know the real wait: take start and end from the log of the game.
 - **23:50: where 4.15 s of a turn go with `event_speed=8`** (run 1226-234345, `late_t136`, 4 turns ended by the human, `CIV_PROFILE=1`; hardly slower than
   the 4.06 s without the profiler, so the times can be used here). One run.
 
@@ -9,17 +26,17 @@
   |---|---|---|
   | Game Core computes the players, one after the other | 1.85 | `9f6578` holds 1.54 of it: `AI::Control::Manager::DoTurnActivate` (3db308) 0.83, a5a1d8 0.38, 3dbcb8 0.32 (both unnamed). Spread thin: no function has more than 0.1 s of its own |
   | autosave, on the Game Core thread | 0.52 | 0.43 of it is zlib: `parallel_saves` (measured only on `multi_t76`: no gain) |
-  | moves of own units after the end of the turn, at normal speed | about 0.45 | the copy of the turn-active flag is still on (`own=1>1`); the live flag is not |
-  | other held animations, sped up 8 times | about 0.6 | hide them |
-  | rest: handshake between main thread and Game Core, start and end of the turn | about 0.7 | `quick_updates` for a part; the first gap (0.27) and the last (0.13) are not explained |
+  | animations of others, sped up 8 times | 0.59 | hide them |
+  | Game Core idle without a held event | 1.19 | 0.27 of it before anything is computed and 0.13 at the end, nearly the same in every turn; the rest between the players: `quick_updates` for a part |
 
-  The three easy ones together are at most about 1 s. Even without any waiting 1.85 s of computing stay: 10 times faster needs the AI's computing to shrink.
+  Corrected 2026-12-27: the first version of this table had 0.45 s of own moves in it. They are played **before** the timed window: the first Shift+Enter ends the turn, own
+  units move, one has movement left, the turn comes back, and the script counts from its next press. The live turn flag is on as well meanwhile, not only the copy.
+  Even without any waiting 1.85 s of computing stay: 10 times faster needs the AI's computing to shrink, or to run during the player's turn.
 - **23:42: a gain for a real player. The human ends the turn (Shift+Enter), time until the turn is theirs again: 5.62 → 4.06 s with `event_speed=8`
   (28 % less), final state identical (5d001b4e7ea4).** One run each, 6 turns (136 to 141), `late_t136`, build `evdiag` (0c3667e and logging),
   `tools/human_turns.py`. Every turn was faster (4.0 to 4.2 s against 4.6 to 6.7 s).
 - Why `es-fixed1` showed nothing: during autoplay there is no local player (-1), and then the option does nothing. **Autoplay cannot measure it.**
-- Without the option about 2.6 s a turn are held by animations, nearly all moves; with it 1.0 s, of which 0.35 s right after the end of the turn, for own units, where
-  the copy of the turn-active flag is still on. The remaining 3 s or so are not animations.
+- Without the option about 2.6 s a turn are held by animations, nearly all moves; with it about 0.6 s (own units not counted, see the correction above). The remaining 3 s or so are not animations.
 - **Correction, 23:25: the corrected `event_speed` gains nothing on `multi_t76`.** The version measured in `ab3` tested for World Builder, not for a
   human's turn (entry `+0x1b0`), so it also sped up player 0's own moves, and it clashed with `wmd_accel`. Corrected: `0c3667e`, branch `event-speed`.
   Series `es-fixed1`, build `event-speed-0c3667e`, 5 turns, alternating: off 6.10, 6.09 s; 8 times 6.15, 6.09 s; all four end in 7fa12311269d. The log
