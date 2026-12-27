@@ -5,7 +5,9 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 ## Now (2026-12-27, 21:05)
 
 **Fewer things at once** (user, 21:00). Only one topic is active: **a pull request with the culture AI fix** (`analyseurs_charges`, branch `culture-ai-after-load`, worktree `.worktrees/pr-culture-ai`): build it alone on
-`origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. Everything else below is **paused**, also where it says "being worked on" or "next". Take up one topic at a time.
+`origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. State 22:00: commit a452a19, 5 files, +85/-29, in review. Repair really off, client restarted on turn 90: `origin/main` 16 culture AI archives on 90 and 1 on every turn to 100 (1227-211253), with the fix none (1227-210809);
+only `Visibility` differs on the turn of the return, with and without it. Also: in a congress held on the turn a save is loaded, no AI chose an option (72 of 378 lines on turn 81), now all do. PR text drafted, with reproducer.
+**Also under way:** reproducers for BBG #690 and BGE #44 (user), files in `testbed/upload/` of the data folder. Everything else below is **paused**, also where it says "being worked on" or "next". Take up one topic at a time.
 Order after the pull request (suggestion): remembered roads and Pyramids, changed network address, the user plays `event_limit=350`, lost AI opinion (A1), 10-AI saves with 2 players, city-state batches.
 
 Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also while they play in GeForce NOW. They want few repeats. The games of all agents wait for one another
@@ -43,6 +45,7 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
        the AI's choice slightly; active in single player too, for simplicity (user, 2026-12-27).
      - World Congress bans clearing woods: the game leaves yield and amount unwritten, so chance memory is compared (turn 101 of 1227-192158). Fix built, not yet seen working.
      - `AI::Targets` (an open trade window teaches the AI on one machine only): fix built, not run. Barbarians' behaviour tree: diagnostic build queued.
+   - State of every fix with the next command: `journal/sync.md` on `testbed-sync`, "Now". Not run yet: the acceptance test with all fixes and the repair really off.
    - **Trap:** `reparation_synchro=off` works only in builds with the feature `diag`. All runs up to 1227-204702 had the repair on: a 0 is valid and so is the first check after a restart, later counts above 0 are with repair. The final
      proof needs a `diag` build.
      Rare: B1 BBG hooks counted per living player.
