@@ -26,9 +26,13 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    All animations of all players at once is not possible: the game starts none while Game Core computes.
 2. **`slow_log=350`** (same branch and build) writes every wait over the limit with its cause, `tools/slow_sum.py` adds up the runs. No "unknown" so far. Longest: fights between two apostles (0.85 s), an
    apostle's walk (0.61 s), missionary (0.58 s). With the limit only the computing of one AI is above it (up to 0.48 s). Use it in all runs from now on; not tried with two players.
-3. **Congress differs between players** (`testbed-congress`, `journal/congress.md` there): **reproduced** with BBG as installed, without a provoked random number, in 1 of 4 runs (1227-140451, turn 101).
-   The random numbers had differed since earlier turns (17 of 48). With #690 one run was clean (1227-135942). **Running since 18:13:** the setup of 1227-140451 with #690, seeds 19 and 20, commands in `Now` there.
-   If clean, ask the user before it is added to #690. Do not watch the clips (user).
+3. **Root causes of differences between players** (rule in HANDOVER: causes, not repairs; every run with BBG #690).
+   - Congress: the synchronized random numbers part 4 to 9 turns before the congress in 4 of 4 matches without #690 (first on turns 92, 93, 93, 97), in 0 of 3 with it. The congress is only a late symptom. Nothing to add
+     to #690. From now on every multiplayer run compares the random numbers each turn (`testbed-congress`, being built).
+   - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
+     A1 an effect of the whole game without its subject after a rejoin during the congress (1 of 2, stays for 22 turns; `testbed-congress`), A2 culture AI of one AI and A3 the barbarians' behaviour tree, which never
+     become equal again, C1 remembered roads and old improvements (`testbed-sync`). Rare: B1 BBG hooks counted per living player. Without a reload 0 archives differ, except 26 lines in 1227-114135 and `AI::Targets` in the player's match.
+   - Do not watch the clips (user).
 4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): about 0.2 s a turn in single player, end states equal 8 of 8 per save. **Next, after the 10-AI saves:**
    `mp_calm_t76`, option on the host only, 24 turns. Keep it if there is no desync and at least 0.2 s of 1.67 s are saved, else drop it.
 5. **Game of 10 AIs** (`testbed-ai-game`, `journal/ai_game.md` there, saves `ai10_t*`, one a turn): finished, Canada won on turn 225 by diplomacy. Its scenarios load with 1 player (30, 75, 100, 210, 217,
