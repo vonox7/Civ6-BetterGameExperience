@@ -32,9 +32,11 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
      A1 (reproduced in 2 turns, 1227-191022): loading a match forgets whom the AI opinion "razed one of my cities" (`STANDARD_DIPLOMATIC_RAZED_MY_CITY`, base game) is about. Nothing to do with the congress. A player who
      returns alone then differs; an AI could act differently after a second razing (not seen). Load step and fix being worked out (`testbed-congress`).
-   - Causes found (`testbed-sync`, `journal/sync.md` there), fixes at the source being built on `testbed-sync-relays`, none tested yet: **the AI's rating of the Pyramids** depends on when a machine computes it; it reached the
-     price of an AI's order once (1227-185002), so it is not harmless. Culture AI: its reader resets four fields after reading (repair cannot fix it). Remembered roads and removed improvements are written at other
-     moments on a loaded game. `AI::Targets`: an open trade window teaches the AI on that player's machine only (fits all 24 differences in the player's match). Barbarians' behaviour tree: narrowed down.
+   - **Fixed in test builds** (`testbed-sync-relays`, build `sync-src-3`, details `journal/sync.md` on `testbed-sync`): culture AI and remembered roads after a load. One game restarted on turn 90: before 25 archives differed at once
+     and 1 on every later turn (1227-185653), now 0 (1227-192158; six `Player` archives on turn 101 are unexplained). 3 seats with a rejoin: 0 after it (1227-192825). Only fixes that every machine announces are active.
+     Windows: compiles, not run; only the culture AI fix has its Windows sites.
+   - Open: **the AI's rating of the Pyramids** depends on when a machine computes it, also without a reload, and reached the price of an AI's order once (1227-185002). `AI::Targets`: an open trade window teaches the AI on that
+     player's machine only. Barbarians' behaviour tree: narrowed down.
      Rare: B1 BBG hooks counted per living player.
    - Do not watch the clips (user).
 4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): about 0.2 s a turn in single player, end states equal 8 of 8 per save. **Next, after the 10-AI saves:**
@@ -161,8 +163,8 @@ Speed the same way: a result counts once it holds on at least two different late
 4. (First ones done with 60 turns, see `Now` 1.) Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
 5. **World congress differs between players** (seen by the user in real matches). Leads 1 to 3 in journal/streams.md. Not reproduced, cause unknown.
 6. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing. See 7, possibly the same cause: same ENet warning. macOS no longer has the network log of that hour.
-7. **A match hangs for good when a player's network address changes** (shown, 1227-190156, 2026-12-27 19:03: the user unplugged the wired adapter, the Mac went on over Wi-Fi with another address). Every game sends to the
-   old address, nobody is dropped, no error. To fix in BGE: the match goes on over the new address. Being studied (`testbed-reconnect`).
+7. **A match hangs for good when a player's network address changes** (1227-190156, the user unplugged the wired adapter). LAN matches only: ENet drops packets from a new address without a word and never gives a player up; Steam matches
+   drop the player after 20 s. Turn 59 of the user's match was a LAN match and fits too (guess). Fix approved: BGE takes over the new address with a key for each link, and says so after 20 s of silence. Being built, `testbed-reconnect`.
 
 **Crash**
 1. (Closed: the crash at turn 109.)
