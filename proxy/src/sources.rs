@@ -16,8 +16,20 @@
 /// (setting, bit): each on unless `<setting>=off`, the last line counts.
 pub const ANALYSEURS: (&str, u32) = ("analyseurs_charges", 1);
 pub const ROUTES: (&str, u32) = ("routes_memorisees", 2);
+pub const COUCHE_COMMUNE: (&str, u32) = ("couche_commune", 4);
 
-const TOUS: &[(&str, u32)] = &[ANALYSEURS, ROUTES];
+const TOUS: &[(&str, u32)] = &[ANALYSEURS, ROUTES, COUCHE_COMMUNE];
+
+/// No improvement, no route.
+#[allow(dead_code)]
+pub const RIEN: i32 = -1;
+
+/// The game writes an improvement or a route that is made into the shared layer, but not that one
+/// is gone; a loaded game builds the layer from the map, where it is gone. True: write `RIEN`.
+#[allow(dead_code)]
+pub fn a_effacer(avant: i32, apres: i32) -> bool {
+    avant != RIEN && apres == RIEN
+}
 
 /// The layer all players share in the visibility manager, next to one per player.
 #[allow(dead_code)]
@@ -68,6 +80,12 @@ pub fn suffixe(bits: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn couche_commune() {
+        assert!(a_effacer(3, RIEN));
+        assert!(!a_effacer(RIEN, RIEN) && !a_effacer(RIEN, 3) && !a_effacer(3, 4));
+    }
 
     #[test]
     fn memoire_des_joueurs() {
