@@ -5,7 +5,7 @@
 - Interrupted on purpose, first pass only. Automatic subtitles of 36 videos (153 h by their length), 2026-10-30 to 12-26, mostly @TryndaCiv livestreams (the
   user wrote "TryndraCiv"), 6 from @WideWang. Searched by keyword; **only the windows below were read**. Live chat: a few files, not read. Twitch: not looked at.
 - **Nothing here is reproduced or compared with BBG/BGE fixes yet.** Automatic subtitles mishear, so watch the clip before building on a quote.
-- Next: watch leads 1 to 3 (screens of the players, BGE's message, turn, versions), then read the congress code for differences between machines.
+- **The user decided on 2026-12-27 not to watch the clips** (too much context); the congress is reproduced with own matches instead. Earlier plan: watch leads 1 to 3 (screens of the players, BGE's message, turn, versions), then read the congress code for differences between machines.
   Then search `reload` and `crash` in the streams with many hits: Nxh6AUbRMM0 (12-12), Hbytgobejpo (11-27), zmQkxlIZjZo (12-04), BoYk2ouA00g (12-23).
   Also `ends`: streams are sometimes cut when the game crashes.
 

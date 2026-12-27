@@ -9,7 +9,8 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They wan
 **Being worked on** (session of the orchestrator, runs from `.worktrees/early-ai`, branch `testbed-early-ai`, build `early-ai-1`)
 
 1. **Two players with `event_speed` on one side only.** Clean so far: a match of 40 turns, and a second one without natural wonders and disasters (`mp_calm`), 60 turns, replayed
-   from turn 51. It goes on to about turn 126, then `event_speed` on both sides against none (`perf/mp4*.log`).
+   from turn 51 to 96. Turn 97 raised an alarm: only the checksum of the tiles differs, right after a seat was eliminated; the sync check of the game and all random numbers agree. Probably
+   false, being checked. Then, from turn 76, then `event_speed` on both sides against none (`perf/mp4*.log`).
 2. **The wait over a whole game, split up** (wish of the user): computing of each AI, city-state and the barbarians, animations and pauses, end of the round. Data: `turn_log=on` in
    the match above, then 18 short single player runs from turn 2 to 136 (`perf/curve_*.log`). Then a plot.
 
@@ -19,9 +20,11 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They wan
 4. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
    written, an independent review, a branch of its own on `main`.
 5. **Notification panel crash** (`77612a3`, branch `notification-panel-fix`, local): tested offline, **not in the game**. See "Crash" 4.
-6. **Relays for three sync fixes on Apple Silicon** (`8704156`): never installed on this Mac before. Missing: long matches, review.
+6. **Relays for three sync fixes on Apple Silicon** (`8704156`, on `testbed-sync` only, **not** in the installed BGE nor in the builds `early-ai-1` and `perf-v5`): queue flush, sync hash cache,
+   sync notes with sync repair. Missing: long matches, review. Not related to the Martyr draw of BBG.
 7. **Terrain random numbers** (`c0d8e19`): on hold, 6 of 6 rejoins desynced with it.
-8. **Congress differs between players, leads from streams**: [journal/streams.md](journal/streams.md), first pass only; the clips are not watched.
+8. **Congress differs between players** (in work, branch `testbed-congress`, notes in `journal/congress.md` there). Decided by the user on 2026-12-27: **do not watch the clips**
+   (costs too much context), reproduce it with longer matches of 2 to 3 seats and 2 to 4 AIs, always Online speed. The leads in [journal/streams.md](journal/streams.md) stay as hints only.
 9. **Harness**: the `Harness:` commits of `testbed-perf` and `testbed-early-ai` are not in `testbed`; `wip/` is unfinished, take pieces only.
 
 **Dropped or on hold** (do not start again without a new reason)
