@@ -388,7 +388,9 @@ unsafe extern "system-unwind" fn player_read_hook(stream: usize, player: usize, 
         lock(&PLAYER_MARKS).push((id, marks.clone()));
     }
     *lock(&READ_MARKS) = Some(marks);
+    crate::relecture::begin_player();
     let r = orig(stream, player, r8, r9);
+    crate::relecture::end_player();
     *lock(&READ_MARKS) = None;
     r
 }

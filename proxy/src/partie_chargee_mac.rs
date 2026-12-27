@@ -397,7 +397,9 @@ unsafe extern "C" fn player_read_hook(stream: usize, player: usize, x2: usize, x
         lock(&PLAYER_MARKS).push((id, marks.clone()));
     }
     *lock(&READ_MARKS) = Some(marks);
+    super::relecture::debut_joueur();
     let r = orig(stream, player, x2, x3);
+    super::relecture::fin_joueur();
     *lock(&READ_MARKS) = None;
     r
 }
