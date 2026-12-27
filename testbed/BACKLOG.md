@@ -32,11 +32,14 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
      A1 (reproduced in 2 turns, 1227-191022): loading a match forgets whom the AI opinion "razed one of my cities" (`STANDARD_DIPLOMATIC_RAZED_MY_CITY`, base game) is about. Nothing to do with the congress. A player who
      returns alone then differs; an AI could act differently after a second razing (not seen). Load step and fix being worked out (`testbed-congress`).
-   - **Fixed in test builds** (`testbed-sync-relays`, build `sync-src-3`, details `journal/sync.md` on `testbed-sync`): culture AI and remembered roads after a load. One game restarted on turn 90: before 25 archives differed at once
-     and 1 on every later turn (1227-185653), now 0 (1227-192158; six `Player` archives on turn 101 are unexplained). 3 seats with a rejoin: 0 after it (1227-192825). Only fixes that every machine announces are active.
-     Windows: compiles, not run; only the culture AI fix has its Windows sites.
-   - Open: **the AI's rating of the Pyramids** depends on when a machine computes it, also without a reload, and reached the price of an AI's order once (1227-185002). `AI::Targets`: an open trade window teaches the AI on that
-     player's machine only. Barbarians' behaviour tree: narrowed down.
+   - **Fixes in test builds** (`testbed-sync-relays`, details `journal/sync.md` on `testbed-sync`), only active when every machine announces them. Windows: they compile, none was run, only the culture AI fix has its Windows sites.
+     - Culture AI and remembered roads after a load: one game restarted on turn 90, first check 25 archives before (1227-185653), 0 now (1227-192158, 1227-203735). 3 seats with a rejoin: 0 after it (1227-192825).
+     - The AI's rating of the Pyramids: parallel jobs read a number that another job renews at that moment; no reload needed. Fixed: 0 of 20 checks differ (1227-204702), before in 3 of 3 runs of that save. One run so far. Changes
+       the AI's choice slightly, so only in matches with several humans.
+     - World Congress bans clearing woods: the game leaves yield and amount unwritten, so chance memory is compared (turn 101 of 1227-192158). Fix built, not yet seen working.
+     - `AI::Targets` (an open trade window teaches the AI on one machine only): fix built, not run. Barbarians' behaviour tree: diagnostic build queued.
+   - **Trap:** `reparation_synchro=off` works only in builds with the feature `diag`. All runs up to 1227-204702 had the repair on: a 0 is valid and so is the first check after a restart, later counts above 0 are with repair. The final
+     proof needs a `diag` build.
      Rare: B1 BBG hooks counted per living player.
    - Do not watch the clips (user).
 4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): about 0.2 s a turn in single player, end states equal 8 of 8 per save. **Next, after the 10-AI saves:**
