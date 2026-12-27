@@ -567,6 +567,17 @@ def log_run(run, dylibs):
                 f"| {source} | {dylibs}{cfg} | {own_bbg().name if own_bbg() else 'BBG as installed'}; {os.environ.get('CIV_NOTE', '')} |\n")
 
 
+# The World Congress is a part of the turn of its own, which waits for the vote of every human. The bots submit an empty one, as the game's own
+# screen does when there is nothing to choose.
+VOTE = """
+    local now = Game.GetCurrentTurnSegment()
+    if now == DB.MakeHash('TURNSEG_WORLDCONGRESS_1') or now == DB.MakeHash('TURNSEG_WORLDCONGRESS_2') then
+        UI.RequestPlayerOperation(Game.GetLocalPlayer(), PlayerOperations.WORLD_CONGRESS_SUBMIT_TURN, {})
+        UI.RequestAction(ActionTypes.ACTION_ENDTURN)
+        print('@voted')
+    end"""
+
+
 def play(turns=10, seed=1):
     """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
     quiet(ALL)
@@ -596,7 +607,11 @@ def play(turns=10, seed=1):
                 time.sleep(1)  # Orders travel and are carried out before the turn ends.
                 t0 = time.monotonic()
                 both(lambda p: p.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"))
-                if not wait(lambda: all((p.turn() or 0) > turn for p in ALL) or not all(p.pid() for p in ALL), 90, 0.1) \
+                over = lambda: all((p.turn() or 0) > turn for p in ALL) or not all(p.pid() for p in ALL)
+                for _ in range(10):  # Asked only when a turn takes long, for a normal one to be timed undisturbed.
+                    if wait(over, 5, 0.1): break
+                    if any(both(lambda p: marked(p.lua("InGame", VOTE)))): print(f"turn {turn}: voted in the World Congress", flush=True)
+                if not wait(over, 40, 0.1) \
                         or not all(p.pid() for p in ALL):
                     result = f"STUCK at turn {turn}" if all(p.pid() for p in ALL) else f"LOST a game at turn {turn}"
                     time.sleep(5)  # The crash report is written after the process ends.
