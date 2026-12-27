@@ -11,6 +11,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import civ
 from civ import C, BED, wait
 signal.signal(signal.SIGTERM, lambda *a: sys.exit("terminated"))
+# A talk begun before no_screens() was there stays open and holds back the AIs (early_ai lets them play as soon as the map is loaded).
+CLOSE_TALKS = """
+    local me, closed = Game.GetLocalPlayer(), 0
+    for _, p in ipairs(PlayerManager.GetAliveMajors()) do
+        local id = p:GetID() ~= me and DiplomacyManager.FindOpenSessionID(me, p:GetID())
+        if id then DiplomacyManager.CloseSession(id) closed = closed + 1 print('@talk with ' .. p:GetID() .. ' closed') end
+    end"""
+def close_talks():
+    for line in civ.marked(C.lua("DiplomacyActionView", CLOSE_TALKS)): print(line, flush=True)
 save, turns, options = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 think = float(os.environ.get("CIV_THINK") or 1.5)
 name = sys.argv[5] if len(sys.argv) > 5 else "human"
@@ -20,7 +29,7 @@ try:
     cfg.write_text(f"maj_auto=off\njob_queue=on\n" + options.replace(",", "\n") + "\n")
     civ.build_shim(), civ.steam(), civ.keep_preference()
     C.start(build); civ.menu(C, build); civ.load(save, "c"); time.sleep(3)
-    civ.no_screens(C); C.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
+    civ.no_screens(C); close_talks(); C.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
     mine = "Players[Game.GetLocalPlayer()]:IsTurnActive()"
     print("local player", C.ask("InGame", "Game.GetLocalPlayer()"), "turn", C.turn(), "active", C.ask("InGame", mine), flush=True)
     # How long an answer of the game takes: a part of every time below that no player has.
@@ -29,7 +38,7 @@ try:
     print("an answer takes", " ".join(f"{t * 1000:.0f}" for t in sorted(asked)), "ms", flush=True)
     if os.environ.get("CIV_PROFILE"): os.kill(C.pid(), signal.SIGUSR2)
     for _ in range(turns):
-        turn = C.turn(); time.sleep(think); state = f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine})"
+        turn = C.turn(); time.sleep(think); close_talks(); state = f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine})"
         # Shift+Enter, again each second while the turn has not ended; the time counts from the one that worked.
         first = time.monotonic()
         for _ in range(8):
