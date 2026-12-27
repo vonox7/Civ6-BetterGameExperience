@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="ja_JP">
 			<Text>全員の再読み込み後も {1} は {2} 個のアーカイブ（{3} KB）の修復を受け取っています。ターン {4} まで自動再読み込みは行いません。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="ja_JP">
+			<Text>{1} から 20 秒間何も届いていません。{1} のネットワークが変わった場合は、{1} がメインメニューに戻り、ゲームに参加し直してください。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="ja_JP">
+			<Text>ホストの {1} から 20 秒間何も届いていません。ネットワークが変わった場合は、メインメニューに戻り、ゲームに参加し直してください。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="ja_JP">
+			<Text>{1} のネットワークアドレスが変わりました。ゲームは続行します。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="ja_JP">
 			<Text>{1} のゲームのバージョンは BGE に対応していません。この PC では BGE の修正が無効です。</Text>
 		</Row>

@@ -380,6 +380,20 @@ unsafe fn find_player(pm: usize, player: i32) -> usize {
     find(pm, player as u32)
 }
 
+/// The player directly linked by this connection (reseau.rs). On the game's main thread.
+pub(crate) fn player_of(conn: u64) -> Option<i32> {
+    if !INSTALLE.load(Ordering::Relaxed) {
+        return None;
+    }
+    unsafe {
+        let pm = object(session()?, SESSION_PLAYERS)?;
+        (0..64).find(|&p| {
+            let np = find_player(pm, p);
+            np != 0 && rd::<u64>(np + PLAYER_CONNECTION) == conn
+        })
+    }
+}
+
 /// L'entrée de `a` dans la table des relais, et ses partenaires (début, fin du vecteur).
 unsafe fn relay_entry(r: usize, a: i32) -> Option<(usize, usize, usize)> {
     let buckets: usize = rd(r + TABLE_BUCKETS);

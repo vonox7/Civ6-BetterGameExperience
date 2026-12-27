@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="ru_RU">
 			<Text>Игра {1} всё ещё получает {2} архивов ({3} КБ) исправлений после перезагрузки у всех: автоматической перезагрузки не будет до хода {4}.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="ru_RU">
+			<Text>От игрока {1} ничего не приходит уже 20 с. Если сеть игрока {1} изменилась: {1} выходит в главное меню и снова присоединяется к игре.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="ru_RU">
+			<Text>От хоста {1} ничего не приходит уже 20 с. Если сеть изменилась: выйдите в главное меню и снова присоединитесь к игре.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="ru_RU">
+			<Text>Сетевой адрес игрока {1} изменился, игра продолжается.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="ru_RU">
 			<Text>Версия игры у {1} не поддерживается BGE: исправления BGE на этом ПК неактивны.</Text>
 		</Row>

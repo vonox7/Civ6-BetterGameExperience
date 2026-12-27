@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="zh_Hans_CN">
 			<Text>所有人重新加载后，{1} 仍收到 {2} 个存档（{3} KB）的修复：第 {4} 回合之前不再自动重新加载。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="zh_Hans_CN">
+			<Text>已有 20 秒没有收到 {1} 的任何数据。如果 {1} 的网络已更改：请 {1} 退回主菜单并重新加入游戏。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="zh_Hans_CN">
+			<Text>已有 20 秒没有收到主机 {1} 的任何数据。如果网络已更改：请退回主菜单并重新加入游戏。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="zh_Hans_CN">
+			<Text>{1} 的网络地址已更改，游戏继续进行。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="zh_Hans_CN">
 			<Text>BGE 不支持 {1} 的游戏版本：BGE 的修复在其电脑上未启用。</Text>
 		</Row>

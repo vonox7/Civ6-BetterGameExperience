@@ -11,6 +11,8 @@ description = "Proxy de démarrage pour Civ6 : winmm.dll posée à côté de l'e
 # Compression des rapports de bug (rapport_texte.rs), en Rust pur, sous Windows et macOS.
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 miniz_oxide = "0.8"
+# SHA-256 et HMAC de reseau_regle.rs : sans dépendance, licence ISC.
+hmac-sha256 = "1.1"
 
 [lib]
 name = "winmm"

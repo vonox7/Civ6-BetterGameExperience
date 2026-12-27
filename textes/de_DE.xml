@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="de_DE">
 			<Text>{1} erhält nach dem Neuladen für alle weiterhin {2} Archive ({3} KB) an Reparaturen: kein automatisches Neuladen vor Runde {4}.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="de_DE">
+			<Text>Seit 20 s ist nichts von {1} angekommen. Falls sich das Netzwerk von {1} geändert hat: {1} geht ins Hauptmenü und tritt der Partie wieder bei.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="de_DE">
+			<Text>Seit 20 s ist nichts vom Host {1} angekommen. Falls sich ein Netzwerk geändert hat: Gehen Sie ins Hauptmenü und treten Sie der Partie wieder bei.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="de_DE">
+			<Text>Die Netzwerkadresse von {1} hat sich geändert, die Partie geht weiter.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="de_DE">
 			<Text>Die Spielversion von {1} wird von BGE nicht unterstützt: Die Korrekturen von BGE sind auf diesem PC inaktiv.</Text>
 		</Row>

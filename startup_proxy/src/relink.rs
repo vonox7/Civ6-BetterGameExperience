@@ -426,6 +426,19 @@ unsafe fn local(s: usize) -> Option<i32> {
     Some(read(object(s, SESSION_PLAYERS)? + PLAYERS_LOCAL))
 }
 
+/// The player directly linked by this connection (reseau.rs). On the game's main thread.
+pub(crate) fn player_of(conn: u32) -> Option<i32> {
+    unsafe {
+        let t = table()?;
+        let pm = object(session()?, SESSION_PLAYERS)?;
+        let find: unsafe extern "C-unwind" fn(usize, u32) -> usize = std::mem::transmute(image(t.player_find));
+        (0..64u32).find(|&p| {
+            let np = find(pm, p);
+            np != 0 && read::<u32>(np + PLAYER_CONNECTION) == conn
+        }).map(|p| p as i32)
+    }
+}
+
 unsafe fn relayed(s: usize, a: i32, b: i32) -> bool {
     let (Some(t), Some(r)) = (table(), object(s, SESSION_RELAYS)) else { return false };
     let f: unsafe extern "C-unwind" fn(usize, u32, i32) -> u8 = std::mem::transmute(image(t.relay_contains));

@@ -1240,6 +1240,45 @@ x86_64: same gap and same barrier in the code, same symbols; built, **not run**.
 - Log: `jobs: sent through libtbb's queue (1 import(s))`.
 - Race test, with the game installed: `cargo test --release --no-default-features race -- --ignored --nocapture`.
 
+## A LAN match survives a changed network address
+
+[reseau](src/reseau.rs) (Windows), [macos_reseau](src/macos_reseau.rs) (macOS), one rule for both:
+[reseau_regle](src/reseau_regle.rs).
+
+**The problem.** In a LAN match (also over a VPN) Civ6 speaks ENet. It drops, without a word, every
+packet of a known player that comes from another IP address than before, and it never gives such a
+player up. A cable pulled out while Wi-Fi goes on, a second adapter that takes over, a new address
+from the router: the match waits forever for the end of the turn, with nothing on the screen. Matches
+over Steam and Epic are not concerned, their transport knows players by their account.
+
+**What BGE does.** It translates addresses between ENet and its socket. ENet goes on seeing the old
+address, the packets travel to and from the new one:
+
+- while a link is new, both sides exchange 32 random bytes; the key of the link is their SHA-256;
+- after 3 s without a packet, "I am link X" once a second, with a counter and an HMAC, to the known
+  address, and to 127.0.0.1 if the known address was one of this machine (two games on one machine);
+- a valid one from another address is answered with a random challenge; only the right answer, from
+  that same address, proves it, and only while one of the two hears nothing. Packets are taken from
+  every proven address and sent to the last one, as a machine with several adapters may speak from
+  another address than the one it listens at;
+- after an interruption, with a new address or the same one (a cable put back), both sides send again
+  what they sent during it (at most 256 KB for each link): ENet's own repeats double their wait each
+  time, so the match would otherwise go on only after up to as long again.
+
+A stranger cannot take a player's place: ENet's session ID (15 bits) protects nothing, the key does.
+Not protected, as today: somebody who reads the local network while the match is joined.
+
+**Limits.** Both sides of a link need this version of BGE; otherwise the link behaves as without it.
+Two players who move at the same moment cannot find each other. After 20 s without a packet, the
+player reads in the chat (only on this machine) that the other one, or everyone but the host, has to
+join again; once the link has moved, that the match goes on.
+
+- **Setting**, in `rollover_proxy.cfg` only: `reseau_change=off` installs nothing.
+- **Log**, without addresses: `network change: link N: …`.
+- **SHA-256 and HMAC** come from the crate `hmac-sha256` (ISC licence, no dependencies).
+- **Not run on Windows yet.** The test `imports_in_the_exes` checks that the exes import
+  `WSASendTo` and `WSARecvFrom`; without them nothing is installed, with a line in the log.
+
 ## Compiler, tester, installer
 
 ```bash

@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="ko_KR">
 			<Text>모두 다시 불러온 뒤에도 {1} 님이 아카이브 {2}개({3} KB)의 복구를 계속 받고 있습니다. {4}턴 전에는 자동으로 다시 불러오지 않습니다.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="ko_KR">
+			<Text>{1} 님에게서 20초 동안 아무것도 오지 않았습니다. {1} 님의 네트워크가 바뀌었다면 {1} 님이 주 메뉴로 나갔다가 게임에 다시 참가하면 됩니다.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="ko_KR">
+			<Text>호스트 {1} 님에게서 20초 동안 아무것도 오지 않았습니다. 네트워크가 바뀌었다면 주 메뉴로 나갔다가 게임에 다시 참가하십시오.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="ko_KR">
+			<Text>{1} 님의 네트워크 주소가 바뀌었습니다. 게임은 계속됩니다.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="ko_KR">
 			<Text>{1}의 게임 버전은 BGE에서 지원하지 않습니다. 해당 PC에서는 BGE의 수정이 비활성화됩니다.</Text>
 		</Row>

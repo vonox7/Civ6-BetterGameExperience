@@ -48,6 +48,7 @@ mod remap;
 mod remap_texte;
 mod reload_all;
 mod resynchro_volume;
+mod reseau;
 mod motifs;
 mod assets;
 mod ramasse_miettes;
@@ -226,6 +227,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             #[cfg(feature = "diag")]
             zones::install();
             debit_steam::install();
+            reseau::install(exe_base);
         }
     }
     1

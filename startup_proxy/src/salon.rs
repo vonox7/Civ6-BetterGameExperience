@@ -474,6 +474,7 @@ const PARTIE_NATIVES: Natives = &[
     (crate::rejoin::lua_keep_check, b"Civ6Proxy_RejoinKeepCheck\0"),
     (crate::absent_turn::lua_end_turn, b"Civ6Proxy_EndTurnFor\0"),
     (crate::debit_steam::lua_set_peers, b"Civ6Proxy_MorceauxReseau\0"),
+    (crate::reseau::lua_reseau, b"Civ6Proxy_Reseau\0"),
 ];
 const OPTION_NATIVES: Natives = &[
     (lua_log, b"Civ6Proxy_Journal\0"),

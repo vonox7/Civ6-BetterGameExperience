@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="pl_PL">
 			<Text>Gra {1} nadal otrzymuje {2} archiwów ({3} KB) napraw po ponownym wczytaniu u wszystkich: brak automatycznego wczytania przed turą {4}.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="pl_PL">
+			<Text>Od 20 s nic nie dotarło od gracza {1}. Jeśli sieć gracza {1} się zmieniła: {1} wychodzi do menu głównego i ponownie dołącza do gry.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="pl_PL">
+			<Text>Od 20 s nic nie dotarło od hosta {1}. Jeśli sieć się zmieniła: wyjdź do menu głównego i ponownie dołącz do gry.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="pl_PL">
+			<Text>Adres sieciowy gracza {1} się zmienił, gra toczy się dalej.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="pl_PL">
 			<Text>BGE nie obsługuje wersji gry gracza {1}: poprawki BGE są nieaktywne na tym komputerze.</Text>
 		</Row>

@@ -538,6 +538,64 @@ if Civ6Proxy_SyncNotes ~= nil then
 	Events.GameCoreEventPublishComplete.Add(Safely(Volume));
 end
 
+-- LAN match, a player's network address changes (startup_proxy/src/reseau.rs): said to this player
+-- only, as the chat of the others may not arrive. After 20 s without a packet from a player: what
+-- helps when BGE cannot find the new address. The host cannot leave, so everyone else joins again.
+--   Civ6Proxy_Reseau() -> since the last call, "S|player" (nothing for 20 s), "G|player" (new address
+--                         of that player, the match goes on), "M|player" (that player takes our new
+--                         address), separated by ";"; player -1: not known
+if Civ6Proxy_Reseau ~= nil then
+	-- The player of a note; the only other human when the link's player is not known.
+	local function Who(id)
+		if id ~= nil and id >= 0 then
+			return id;
+		end
+		local other = nil;
+		for _, p in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
+			local pc = PlayerConfigurations[p];
+			if p ~= Network.GetLocalPlayerID() and pc ~= nil and pc:IsHuman() then
+				if other ~= nil then
+					return nil;
+				end
+				other = p;
+			end
+		end
+		return other;
+	end
+
+	local function Check()
+		local notes = Civ6Proxy_Reseau();
+		if notes == nil or notes == "" or not GameConfiguration.IsNetworkMultiplayer() then
+			return;
+		end
+		local moved = false;
+		for kind, id in string.gmatch(notes, "(%a)|(%-?%d+)") do
+			local color, key = "[COLOR_GREEN]", "LOC_BGD_CHAT_NET_MOVED";
+			local player = Who(tonumber(id));
+			if kind == "M" then
+				-- Every other player takes our address: said once.
+				player = not moved and Network.GetLocalPlayerID() or nil;
+				moved = true;
+			elseif kind == "S" then
+				color = "[COLOR_Civ6Yellow]";
+				key = player == Network.GetGameHostPlayerID() and "LOC_BGD_CHAT_NET_SILENT_HOST" or "LOC_BGD_CHAT_NET_SILENT";
+			end
+			local pc = player ~= nil and PlayerConfigurations[player] or nil;
+			if pc ~= nil then
+				LuaEvents.BGD_DepartTexte(color .. "BGE - " .. BGD_Txt(key, Locale.Lookup(pc:GetPlayerName())) .. "[ENDCOLOR]");
+				BGD_PartieJournal("message shown: " .. key .. " for player " .. tostring(player));
+			end
+		end
+	end
+	local function Safely()
+		local ok, err = pcall(Check);
+		if not ok then
+			BGD_PartieJournal("network change: error: " .. tostring(err));
+		end
+	end
+	Events.GameCoreEventPublishComplete.Add(Safely);
+end
+
 -- A player who drops keeps a human slot when every player has BGE (the GameCore proxy's drop_slot):
 -- the game's AI no longer plays for it, so nobody ends its turn. The host does, once every
 -- connected human has ended its own. Without that fix a dropped player's slot is a computer's and

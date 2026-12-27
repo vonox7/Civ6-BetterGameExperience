@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="es_ES">
 			<Text>{1} sigue recibiendo {2} archivos ({3} KB) de reparaciones tras la recarga de todos: no habrá recarga automática antes del turno {4}.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="es_ES">
+			<Text>No ha llegado nada de {1} desde hace 20 s. Si la red de {1} ha cambiado: {1} sale al menú principal y vuelve a unirse a la partida.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="es_ES">
+			<Text>No ha llegado nada del anfitrión {1} desde hace 20 s. Si una red ha cambiado: sal al menú principal y vuelve a unirte a la partida.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="es_ES">
+			<Text>La dirección de red de {1} ha cambiado, la partida continúa.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="es_ES">
 			<Text>BGE no es compatible con la versión del juego de {1}: las correcciones de BGE están inactivas en su PC.</Text>
 		</Row>

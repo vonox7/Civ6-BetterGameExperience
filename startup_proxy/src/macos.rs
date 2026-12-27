@@ -125,6 +125,8 @@ mod pings_texte;
 mod debit;
 #[path = "macos_relink.rs"]
 mod relink;
+#[path = "macos_reseau.rs"]
+mod reseau;
 #[path = "macos_logos.rs"]
 mod logos;
 #[path = "rapport_texte.rs"]
@@ -311,6 +313,9 @@ unsafe fn installer() {
     }
     if let Err(e) = relink::installer(mh, slide) {
         log(&format!("relink: {e}"));
+    }
+    if let Err(e) = reseau::install(mh, slide) {
+        log(&format!("network change: {e}"));
     }
     if let Err(e) = reload::installer_fin_de_chargement() {
         log(&format!("reload: {e}"));

@@ -866,6 +866,15 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="en_US">
 			<Text>{1} still receives {2} archives ({3} KB) of repairs after the reload of everyone: no automatic reload before turn {4}.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT" Language="en_US">
+			<Text>Nothing has arrived from {1} for 20 s. If {1}'s network has changed: {1} leaves to the main menu and joins the match again.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_SILENT_HOST" Language="en_US">
+			<Text>Nothing has arrived from the host {1} for 20 s. If a network has changed: leave to the main menu and join the match again.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CHAT_NET_MOVED" Language="en_US">
+			<Text>The network address of {1} changed, the match goes on.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_EXE" Language="en_US">
 			<Text>{1}'s game version is not supported by BGE: BGE's fixes are inactive on their PC.</Text>
 		</Row>

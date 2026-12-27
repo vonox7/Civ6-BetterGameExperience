@@ -119,5 +119,49 @@ do
 	Expect("World Congress: and only once", #game.sent <= 2);
 end
 
+-- A changed network address: each note of Civ6Proxy_Reseau shown on this machine, once.
+do
+	local notes, shown, handlers = "", {}, {};
+	local function Run(me, host, humans)
+		handlers = {};
+		local configs = {};
+		for _, id in ipairs(humans) do
+			configs[id] = { IsHuman = function() return true; end, GetPlayerName = function() return "P" .. id; end };
+		end
+		assert(load(SOURCE, "@partie.lua", "t", {
+			pcall = pcall, tostring = tostring, tonumber = tonumber, type = type, ipairs = ipairs, string = string, table = table, os = os,
+			Events = setmetatable({}, { __index = function() return { Add = function(f) table.insert(handlers, f); end }; end }),
+			LuaEvents = { BGD_DepartTexte = function(t) table.insert(shown, t); end },
+			BGD_Txt = function(key, name) return key .. ":" .. name; end,
+			Locale = { Lookup = function(t) return t; end },
+			GameConfiguration = {
+				IsNetworkMultiplayer = function() return true; end,
+				GetMultiplayerPlayerIDs = function() return humans; end,
+			},
+			Network = { GetLocalPlayerID = function() return me; end, GetGameHostPlayerID = function() return host; end },
+			PlayerConfigurations = configs,
+			Civ6Proxy_Reseau = function() local n = notes; notes = ""; return n; end,
+		}))();
+	end
+	local function Shows(what, note, ...)
+		notes, shown = note, {};
+		for _, f in ipairs(handlers) do f(); f(); end
+		local want, ok = { ... }, true;
+		for i = 1, math.max(#want, #shown) do
+			ok = ok and want[i] ~= nil and shown[i] ~= nil and string.find(shown[i], "BGE - " .. want[i] .. "[ENDCOLOR]", 1, true) ~= nil;
+		end
+		Expect(what, ok);
+	end
+	Run(0, 0, { 0, 1, 2 });
+	Shows("no note, no message", "");
+	Shows("host: a silent client", "S|2", "LOC_BGD_CHAT_NET_SILENT:P2");
+	Shows("host: a client with a new address", "G|1", "LOC_BGD_CHAT_NET_MOVED:P1");
+	Shows("host: its own new address, once for both clients", "M|1;M|2", "LOC_BGD_CHAT_NET_MOVED:P0");
+	Shows("an unknown player among several: nothing", "S|-1");
+	Run(1, 0, { 0, 1 });
+	Shows("client: a silent host", "S|0", "LOC_BGD_CHAT_NET_SILENT_HOST:P0");
+	Shows("an unknown player when there is only one other", "S|-1", "LOC_BGD_CHAT_NET_SILENT_HOST:P0");
+end
+
 print(failures == 0 and "all passed" or (failures .. " failure(s)"));
 os.exit(failures == 0 and 0 or 1);
