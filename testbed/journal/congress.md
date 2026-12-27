@@ -1,6 +1,8 @@
 # Journal: players see different World Congresses
 
-## Now (2026-12-27, 19:00)
+## Now (2026-12-27, 21:15)
+
+- **Paused by the user's wish (one thing at a time). Nothing of this topic runs or waits.** Next is A1, see "21:15 A1" below: cause found, fix tried in a test hook, no product code yet.
 
 - **Cause found and settled as far as tests can: the camp shuffle of BBG 7.5.1.** One game restarted, and the players may be asked about different resolutions (140451). With BBG PR #690: nothing.
 - **Decision of the user: root causes are fixed, not symptoms, and every test run uses BBG with #690.** `civ.py` now refuses `CIV_BBG=none` and a missing `builds/bbg-pr690`, unless `CIV_CONTROL=1`.
@@ -10,7 +12,7 @@
 - Tool: `tools/congress.py` (its head lists every option), with `congress.lua` (everything the congress answers, for every player id) and `vote.lua` (real votes). `tools/rand_turns.py <run> ...` for old runs.
   Saves just before a congress: `cong_calm_t81`, `_t101`, `cong_weak_t101` (2 seats), `cong3_t61`, `_t81`, `_t101`, `_t121` (3 seats: `seats=3`).
 - Open: `AI::CultureAi 8-47-0` is repaired at **every** turn change after a restart of one game, also with #690, see 18:50. Not a random number, not seen to change the game.
-- Not tested: a special session (144352 called none), what the real screens show (`screens=1`), `DynamicModifier -1-69-1192` of 120633.
+- Not tested: a special session (144352 called none), what the real screens show (`screens=1`).
 
 ## What a player sees anyway, without any bug
 
@@ -60,6 +62,62 @@
 
 - A third client joins without trouble; about 4 s a turn, comparisons included. The first congress was on turn 61, then every 20 turns.
 - While the host hangs, the vote and the end of the turn of b do not take effect in b's own game either (`slow_a`, turn 121: b still active): the host decides.
+
+## 21:15 A1 (`DynamicModifier -1-69-1192` of 120633): a loaded game forgets that a city was razed
+
+**What it is.** `STANDARD_DIPLOMATIC_RAZED_MY_CITY` of the base game, the opinion "We razed one of their cities" (-20, fades after 20 turns). Not BBG, not the congress: in 120633 AI 3 razed a
+city of AI 4 on turn 101, just before b came back. `<id>` is the number that `GameEffects.GetModifiers()` gives.
+
+**Seen.**
+
+| run (1227-) | what | result |
+|---|---|---|
+| 190728 | first try of `raze` | razed a's own city Stockholm: only good for the next line |
+| 191022 | `raze@82+rejoin@83+raze@85` | after the rejoin b has 0 subjects, a 1, until the next razing. Then b alone logs "Activate -60", the host nothing |
+| 191825, 192700, 201939 | `cong_razed_t84` loaded by both | 0 subjects on both: **every load** forgets it. Of all modifiers loaded only this one loses its subject |
+| 202403, 203541, 204508, 205514 | `cong3_razed_t114` (120633 before turn 115, a real razing of an AI by an AI) | the same, only 1192 loses its subject |
+| 210313 | as 191022 with the trial of the fix (`LOAD_FIX=1`) | **0 lines differ after the rejoin and on turns 84 to 87, no extra "Activate" on b** |
+
+In 210313 1133 lines differ on turn 83 *before* the rejoin (a listed 3049 modifiers, b 3052, mostly combat effects of units). Equal after it. Probably read at another moment of the turn (guess).
+
+**Cause** (macOS GameCore_XP2, traced with `tools/razed_hook.c`; the state names are read from the code: 0 met, 1 not met, 2 always, 3 never, 4 triggered).
+1. The test of `REQUIREMENT_CITY_RAZED` (0xd4c610) reads a counter that never falls, so after a razing it says "always". A requirement set drops such a requirement (0xc76a14), it is gone from memory.
+2. The save holds the requirements that exist, with their state, and a load makes them first (0xdba174). In 205514 it made 36 of 36 for deals and for denouncements, and 35 of 36 for razed cities.
+3. `DynamicModifier::LoadState` (0xc6f164) then needs the missing one and makes it new. `SimpleRequirement::Initialize` (0xc7b03c, question at 0xc7b160) takes a requirement with `Triggered=1` for
+   "not met" without calling its test. So the saved subject is taken away again (0xc7136c, 0xc70f44).
+4. At the next razing the state goes from "not met" to "always" on the loaded machine, which applies the effect again. The host is at "always" already and does nothing.
+
+My first idea, that the test runs before the counter is read, is **wrong**: the test is not called at all, and when it is called there it reads 1 and says "always" (210313).
+
+**Which others.** 12 modifiers have a triggered requirement for their subjects, all opinions of a player about another; no congress, emergency or grievance effect. Only those whose test can say "always" can be lost:
+`RAZED_MY_CITY` (seen), and from the code `CULTURE_BOMBED`, `LIBERATED_CITY`, `LIBERATED_MY_CITY` and `AGENDA_PERPETUALLY_ON_GUARD_LIBERATION` (not seen). Deals and denouncements were seen to survive.
+The modifiers whose *owner* requirement is triggered (`REQUIREMENT_PLAYER_TURN_STARTED`) lost no subject in these saves.
+
+**What players notice.** Nothing without AIs, as only they use opinions (inference). With AIs: two such events by the same player against the same AI with a load of one machine in between, and
+that AI's opinion differs from then on. If it then acts differently, that is a real desync: not seen. Not seen either: two machines disagreeing about an AI's opinion of *somebody else*; my cheat makes
+the game count the city as the razer's own (player 0 about player 0).
+
+**Proposal** (nothing written in `proxy/`): while `LoadState` runs, `Initialize` asks the test of a triggered requirement that is made new, and takes "always" for it; any other answer stays "not met" as today.
+General, so it covers the five above, and the effect is not applied a second time. Place: next to the fixes for loading on `testbed-sync-relays`, a new bit in `proxy/src/sources.rs` (16 was free at c3c499c),
+announced per machine like the others. **Windows: not run, sites unknown**: `LoadState@DynamicModifier`, `Initialize@SimpleRequirement` and `IsTriggered@SimpleRequirementDefinition` are named in the
+game's `.map`, whose addresses do not fit the shipped dll. Find them by pattern; until then do not announce the bit there.
+
+**Next command** (about 3 min, needs the lock; the run 210556 of it was stopped by me before it said anything). The fix with the real razing of 120633, expected: `subjects now 1` in `a/razed.log`:
+
+```
+cd .worktrees/congress && clang -arch arm64 -dynamiclib -o /tmp/razed_hook.dylib testbed/tools/razed_hook.c
+CIV_INSERT=/tmp/razed_hook.dylib LOAD_FIX=1 LOAD_IDS=,1192, python3 -u testbed/tools/congress.py 115 save=cong3_razed_t114 seats=3 seed=11 go=1 modifiers=1
+```
+
+`razed.log` is in the home of each test game (`testbed/a/`, `b/`) and is overwritten by the next start with the hook. Kept: `runs/1227-210313-congress/hook/b.log`, `runs/1227-205514-congress/razed-a.log`.
+Saves: `cong_razed_t84`, `cong3_razed_t114`, `a1-191022/{a,b}/AutoSave_0082..0086`, `a1-120633/`.
+
+**Open**: the command above; a culture bomb or a liberated city; an AI's opinion of somebody else (an AI razes a city of an AI while b is away, then a second time); the Windows sites; then the product code.
+
+### Harness: the network change (aa57698)
+
+Run 190156 hung on turn 81 because the Mac lost the adapter whose address the match used (the user unplugged it). A run now ends at once with NETWORK, and a stuck one shows the last lines of the net logs.
+Its 8 "desync" lines were units at -9999,-9999, which are gone: the rules decide about those now. All three are tested offline only.
 
 ## 18:50 With #690: no difference left in the random numbers
 
