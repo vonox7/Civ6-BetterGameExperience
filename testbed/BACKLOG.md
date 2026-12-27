@@ -16,7 +16,7 @@ Own pull request; Windows shares the Lua, not run there. Way around it for the s
 `origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. **Opened 21:36 as [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1)**, commit 1c62dfd, 7 files, reviewed. Repair really off, client restarted on turn 90: `origin/main` 16 culture AI archives on 90 and 1 on every turn to 100 (1227-211253), with the fix none (1227-210809);
 only `Visibility` differs on the turn of the return, with and without it. Also: in a congress held on the turn a save is loaded, no AI chose an option (72 of 378 lines on turn 81), now all do. PR text drafted, with reproducer.
 **Reproducers:** posted 21:50 in BGE #44 (command, no save) and BBG #690 (steps and a save without Steam ID and name; shows the bug without BGE, 1227-213502, and not with #690, 1227-214212). GitHub takes no `.Civ6Save`, only zip; a new
-upload answers 404 for some seconds. **fork#1: save attached 22:25**, steps with swapped seats played once per build: 16 `AI::CultureAi` lines with main (1227-221635), 0 with the fix 6addd33 (1227-221958).
+upload answers 404 for some seconds. **Now [BGE #45](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/45), fork#1 closed (user).** Save attached 22:25, steps with swapped seats played once per build: 16 `AI::CultureAi` lines with main (1227-221635), 0 with the fix 6addd33 (1227-221958).
 **Community:** BBG's Discord "Better Balanced Game Mod" (link on its Workshop page) is also BGE's: Goaterino posts there; channels `bge-changelogs`, `bge-feedback`, `bug-reports`, `beta-build-feedback`. The user joined on 2026-12-27.
 No development channel visible. Merges in BBG: Pebbleton2. Never write there without the user's OK for the text. BBG 7.6.1 beta (22 Dec, repo Goaterino/BetterBalancedGame) is a separate Workshop item.
 **Read before starting a sync fix: OzrielTheLost's open pull requests in BGE (31, 32, 34 to 37, 40).** 40 fixes the same Pyramids race as our fix (AI threads read other cities' scores), more broadly: do not open a second one, compare first.
@@ -115,10 +115,10 @@ The user's own, opened on 2026-12-26. Both fixes are in the default configuratio
 | pull request | what it fixes | in our tests |
 |---|---|---|
 | [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
-| [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1) | Fix desync after a reload or rejoin: AIs forget their World Congress plans (`culture-ai-after-load`, 1c62dfd), reviewed twice, on the fork only | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
+| [Civ6-BetterGameExperience#45](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/45) (was fork#1, closed) | Fix desync after a reload or rejoin: AIs forget their World Congress plans (`culture-ai-after-load`, 6addd33), reviewed twice, opened on the main repository on 2026-12-27 | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
-Both open on 2026-12-27, 11:00, mergeable, no review yet; the CI of #44 waits for approval by the maintainer. Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
+Both open on 2026-12-27, 11:00, mergeable, no review yet; the CI of #44 and #45 waits for approval by the maintainer (on the fork #45's passed). Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
 See the [script and manifest checks](journal/sync.md). No condemnation was played.
 
 ## On the way to a pull request
