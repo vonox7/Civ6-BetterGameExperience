@@ -71,10 +71,8 @@ if Civ6Proxy_FixerPol ~= nil then
 			end
 			if not GameConfiguration.IsNetworkMultiplayer() then
 				Civ6Proxy_FixerPol(1, GameConfiguration.IsHotseat() and "hotseat" or "partie solo");
-				-- The fixes at the source keep several machines equal; some change what the AI computes. One
-				-- machine alone (single player, hotseat) needs none of them.
-				if Civ6Proxy_FixerSources ~= nil then
-					Civ6Proxy_FixerSources(0, "one machine");
+				if Civ6Proxy_Sources ~= nil then
+					Civ6Proxy_FixerSources(Civ6Proxy_Sources(), "local game");
 				end
 			elseif not GameConfiguration.IsPlayByCloud() then
 				if BGD_PolAuLancement() then

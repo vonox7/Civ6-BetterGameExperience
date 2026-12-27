@@ -9,8 +9,7 @@
 //! older build, a fix not ported there or switched off) keeps that fix off for everybody, and the
 //! other POL fixes on.
 //!
-//! **Only with more than one human in a network game.** One machine has nothing to be equal with, and
-//! some fixes change what the AI computes: single player, hotseat and a lobby of one get none.
+//! Single player and hotseat have all fixes of the machine, always.
 //!
 //! **Windows** (never run): `analyseurs_charges` is in relecture.rs, whose sites are known. The other
 //! five are not announced there (`PORTES`). What they need of GameCore_XP2 1.0.12.72:

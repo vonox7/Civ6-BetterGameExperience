@@ -314,14 +314,11 @@ local function BGD_DepartsPourTous()
 	return true;
 end
 
--- Host: the fixes at the source that every connected human announces with this lobby's token. None
--- without another human: one machine needs none, and some change what the AI computes.
+-- Host: the fixes at the source that every connected human announces with this lobby's token.
 local function BGD_SourcesPourTous()
-	local autres = BGD_AutresHumains();
-	if #autres == 0 then return 0; end
 	local bits = BGD_SourcesIci();
 	local occurrences = BGD_Occurrences();
-	for _, id in ipairs(autres) do
+	for _, id in ipairs(BGD_AutresHumains()) do
 		local version, jeton, perso = BGD_AnnonceDe(id, occurrences);
 		local b, p = string.match(tostring((BGD_Valeur(id, BGD_CLE_SOURCES))), "^(%d+)#([^@#:,]*)$");
 		if version == nil or jeton ~= BGD.jeton or b == nil or p ~= perso then return 0; end
