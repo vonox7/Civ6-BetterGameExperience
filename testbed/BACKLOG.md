@@ -4,7 +4,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-26, 22:40, handed over, nothing runs)
 
-No game, series or agent is running. **Ask the user before starting Civ 6.** They want few repeats, and one topic at a time to save tokens.
+No game, series or agent is running. **Starting Civ 6 for tests needs no question any more** (user, 2026-12-27). They want few repeats, and one topic at a time to save tokens.
 
 1. **Speed: `event_speed=8` shortens the wait of a player from 5.62 to 4.06 s a turn (28 %)**, tank era, same final state. The human ends the turn, no autoplay.
    One run each on `late_t136`: repeat before quoting it. Corrected build `f0592e7`, branch `event-speed` (local). The 2 times of `ab3` are withdrawn (it also sped up

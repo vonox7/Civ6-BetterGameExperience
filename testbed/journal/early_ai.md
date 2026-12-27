@@ -1,11 +1,18 @@
 # Journal: AI turns during the player's own turn (reading only)
 
-## Now (2026-12-27)
+## Now (2026-12-27): tried in the game twice, stuck twice, on hold
 
-- **Looks feasible with one hook in GameCore, not tried in the game.** Goal: an option, single player only, off by default.
-- The turn mode does not do it. SIMULTANEOUS is about humans only and would let one AI start early.
-- The hook is the call at gc `0x6430f0` (count of active players). If it answers 0 while only the human is active, the game's own code starts the next AI.
-- Next step: the experiment at the end. Nothing here was run; no code was changed.
+- Limit agreed beforehand: one small hook, no more built around it if that is not enough. **On hold for that reason.** Code: branch `testbed-early-ai` (`e26063e`), build `early-ai-1`,
+  `early_ai=on`, off by default. `turn_log=on` works by itself and is useful: it gives the wait from the game's own log, without the tuner's 0.33 s.
+- **The chain itself works:** on `late_t136` three AIs played during the human's turn, one after the other, within 1.4 to 1.7 s, start work once each.
+- **It stops at player 3**, who opens a talk with the human (DIPLOMATIC_KUDO). The same talk comes with `early_ai=off` and does no harm there. In the second run the script closed the
+  open talk, and the chain still did not go on. After that the turn cannot be ended ("Make Dedication" is shown as the blocker; it did not block with the option off).
+- Cause not proven. Suspected: with the human's turn open the exe does not ask Game Core for the next update after the talk, so player 3 stays active. A fix would need
+  at least a second hook in the exe (`0x10138f850`). First check, should this be taken up again: which players are active after the talk, and does an update come.
+- With the option off the wait in the game's log is 3.16 to 3.58 s, mean 3.30 s (6 turns; event_speed=8, background_saves, quick_updates); from outside 3.61 s.
+- No number for the gain: no turn was finished with the option on.
+
+Below: the study before the runs, by reading only.
 
 Mac arm64, Civ6 Aspyr 1.4.6. `gc` = GameCore_XP2, `exe` = Civ6_Exe_Child. **SHOWN** = read in the code or data, or measured in an existing profile.
 **INFERRED** = follows from the reading, not seen in the game.
