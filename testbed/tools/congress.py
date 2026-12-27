@@ -133,6 +133,7 @@ def seg(p):
 
 def votes(turn, players, empty=()):
     for p in players:
+        if str(p.ask("InGame", "tostring(TB_vote)")) == "nil": say(f"   {p.name} was loaded again by itself, prepared again"); prepare([p])  # BGE reloads everyone after a desync.
         for line in marked(p.lua("InGame", (f"TB_empty = {'true' if p in empty else 'nil'}\n") + vote, 30)): say("  ", p.name, line)
 
 KILL = """
@@ -330,7 +331,8 @@ try:
         if soon or trick("leave", turn - 1): time.sleep(1); congresses(turn, "results")
         modifiers(turn, "turn")
 except (OSError, civ.TunerError) as e:
-    say("LOST a game:", repr(e)); worst_is(f"LOST a game: {e!r}"); time.sleep(5)
+    kind = "HARNESS error, the games run" if all(p.pid() for p in ALL) else "LOST a game"
+    say(f"{kind}:", repr(e)); worst_is(f"{kind}: {e!r}"); time.sleep(5)
 except BaseException as e:
     if run: say(repr(e)); worst_is(repr(e))
     raise

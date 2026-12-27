@@ -1,18 +1,23 @@
 # Journal: players see different World Congresses
 
-## Now (2026-12-27, 12:35)
+## Now (2026-12-27, 15:25)
 
-- **The symptom is reproduced, but only by a provoked desync** (131027, see 13:13): one random number too many on one machine in the turn before the congress, and the two players vote on
-  different resolutions. Without that, 20 congresses were equal, whatever the players did. Which real cause draws that number is open.
+**No Civ launches until the coordinator allows them** (the user plays through GeForce NOW, which holds the Steam login). Nothing of this series runs or waits.
+
+- **Reproduced without a provoked random number** (1227-140451, see 15:20): BBG 7.5.1 as installed, camps cleared, one game restarted. On turn 101 the two players are asked
+  about different resolutions. 1 of 4 such congresses, in 2 seats and 4 AI.
+- BBG PR #690 stayed clean in a run of the same kind (135942), but **not yet with the exact options and seed of 140451**. That control is the first run needed.
+- Not the only possible cause: any desync that shifts the synchronized random numbers in the turn of the congress does it (131027). What happened in the user's own matches is not known.
 - Tool: `tools/congress.py` (its head lists every option), with `congress.lua` (everything the congress answers, for every player id) and `vote.lua` (real votes).
   Saves just before a congress: `cong_calm_t81`, `_t101`, `cong_weak_t101` (2 seats), `cong3_t61`, `_t81`, `_t101`, `_t121` (3 seats: `seats=3`).
-- The alarm of 122113 (turn 101) is false, see 12:35.
-- **Lead being followed:** after b joined again during the open vote of turn 101 (run 120633), the game's own check reported the same effect on almost every turn until the end:
-  `DynamicModifier -1-69-1192`, variable `m_Subjects` (to whom it applies), player 1. Next: which effect, `save=cong3_t101 seats=3 seed=11 go=1 modifiers=1 do=during@101` until 105.
-- Then, in this order, all with `go=1`: `save=cong_calm_t100 do=rng@101` (b alone draws a random number too many: does another desync change the congress, does the
-  game repair it?), `do=rng@100`, `save=cong_calm_t81 cfg_later=macos_pol=off do=restart@81+back_a@101` (b comes back without the fixes of BGE that need all players),
-  `do=favor@101`, `save=cong3_t81 seats=3 do=conquer@83` (special session), `do=terrain@100`, `blind=1`.
-- The measuring lock is shared with other series: each run waits 1 to 15 minutes for it.
+
+Runs needed, in this order (`python3 -u testbed/tools/congress.py ...`, about 10 minutes each):
+
+1. Control with #690: `103 save=cong_calm_t81 seed=19 go=1 do=camps@82+camps@83+reboot@90+camps@96+camps@97+camps@98+camps@99+camps@100`. Then the same with `seed=20`.
+2. The same as 1 with `CIV_BBG=none`, once: does seed 19 show it again, and with seat a alive?
+3. `104 save=cong_calm_t81 seed=15 go=1 do=restart@81+back_a@101`: the control of 143225 with the POL fixes on both sides.
+4. Only if time is left: `104 save=cong_calm_t101 seed=14 screens=1 do=during@101` (real screens), `105 save=cong3_t81 seats=3 seed=11 go=1 modifiers=1 do=rejoin@81+during@101`
+   (the effect `DynamicModifier -1-69-1192` of 120633, reported on 22 checks, not explained, not seen in 130310), `blind=1`.
 
 ## What a player sees anyway, without any bug
 
@@ -48,9 +53,52 @@
 | 130310-congress | `cong3_t101`, 3 seats, `during@101`, all effects (about 2600) compared until 105 | equal |
 | 131027-congress | `cong_calm_t100`, `rng@101` | **other resolutions on b**, equal again on 102 |
 | 132237-congress | the same one turn earlier, `rng@100` | equal: the check at the turn change put b right before the congress |
+| 134559-congress | BBG without #690, seed 18, camps cleared on 82 to 84 and 100, b's game restarted on 90 | desyncs on 7 turns, congress equal, see 13:55 |
+| 135942-congress | the same options and seed **with #690** | no desync, congress and random numbers equal |
+| 140451-congress | BBG without #690, seed 19, camps also cleared on 96 to 100 | **other resolutions on b**, see 15:20 |
+| 141918-congress | the same, seed 20 | desyncs on 11 turns, congress equal |
+| 145049-congress | the same, seed 21 | desyncs on 6 turns, congress equal |
+| 143225-congress | b comes back on 81 without the POL fixes, `back_a@101` | real desyncs on 7 turns, congress equal up to the second vote; then harness error, see 15:20 |
+| 144352-congress | 3 seats, an AI takes a city of a city-state on 83 and 86 | equal, but no special session was called, so that case is **not tested** |
 
 - A third client joins without trouble; about 4 s a turn, comparisons included. The first congress was on turn 61, then every 20 turns.
 - While the host hangs, the vote and the end of the turn of b do not take effect in b's own game either (`slow_a`, turn 121: b still active): the host decides.
+
+## 15:20 Different resolutions from the camp bug alone (1227-140451)
+
+`CIV_BBG=none python3 -u testbed/tools/congress.py 103 save=cong_calm_t81 seed=19 go=1 do=camps@82+camps@83+reboot@90+camps@96+camps@97+camps@98+camps@99+camps@100`
+(2 seats, 4 AI, Online, baseline-1). No random number is drawn on one machine only. Turn 101:
+
+| | a (host) | b |
+|---|---|---|
+| resolutions | **Espionage Pact**, Border Control, Diplomatic Victory | Border Control, **Urban Development**, Diplomatic Victory |
+| the result each game logs | Espionage Pact, Border Control, Diplomatic Victory | Border Control, Urban Development (its 4 votes for it), Diplomatic Victory |
+| turn 102 | unchanged | silently has the results of a; its vote on Urban Development counted nowhere |
+
+Shown:
+- RandCalls.csv, turn 101: the synchronized numbers differ from the 4th draw on, a `Barb Tribe Roll` (among 7 on a, 23 on b). a has drawn two more when the congress opens: a's 1st and 2nd number for
+  `World Congress Resolutions` are b's 3rd and 4th.
+- The game's own check on turn 102 names `WorldCongress` and `Player::Congress` as out of sync on b.
+- Turns 91 to 102 of the four runs without #690: the synchronized numbers differ on 17 of 48 (3, 5, 6 and 3 of 12). On the turn of the congress in 1 of 4: there the congress differed, in the
+  other 3 it was equal, though the state differed in one of them (145049, 23 lines).
+- 134559 against 135942, same options and seed, without and with #690: desyncs on 7 turns against none.
+
+Concluded, not shown:
+- That #690 prevents 140451: only the pair above was run with it, and there the congress was equal without #690 too.
+- That this is what players saw. The way to it here is made denser than in a match: camps cleared by cheat on 7 turns, one game restarted.
+
+Limits: seat a had been eliminated between turns 90 and 100 in 140451, so a watched and did not vote. The two lists were drawn by the rules of each game, not by the vote, so this
+does not explain the difference. `a sees` in the log is what the interface answers; no real screen was looked at.
+
+### 143225: no game was lost, and its desyncs are real
+
+- **The TunerError is an error of the harness.** After the desync BGE reloaded everyone ("player 1 out of sync: the host reloads everyone", last on turns 96 and 100). A load empties the
+  interface's Lua, `TB_vote` with it, and `TB_vote + 1` failed after a's vote was taken back. Both games ran, at 14:40, before GeForce NOW started. The second vote of `back_a` was therefore not tested.
+- `congress.py` now prepares a game again when it was loaded in between, and says "HARNESS error" instead of "LOST a game" while the games run. Compiled, **not yet run**.
+- **The 1 to 2 lines a turn are real**, not the comparison: the games' own logs differ (City_BuildQueue turn 89: Bandar Brunei 9.2 against 8.8 production; Player_Stats; values in AI_CityBuild), and the
+  game's own check names 12 to 67 archives on every turn, against 1 in 135942. The random numbers of turns 91 to 101 are equal, and so was the congress.
+- Cause, concluded: b played without the POL fixes, which change the rules, while a had them. BGE warned on a's screen that this game will desync. The run with the fixes on both sides is still
+  missing; 123729 (`restart@81` with the fixes, another seed) had none.
 
 ## 13:55 A real cause: the camp bug of BBG (installed 7.5.1, without #690)
 
@@ -59,9 +107,9 @@ new ones, b's game is restarted on turn 90 as after a crash. Nothing is drawn or
 
 - `TerrainBuilder.GetRandomNumber`, which shuffles the tiles for a new camp, is not synchronized: b's restarted game puts the camp elsewhere. Desyncs of the state on 7 of 13 turns.
 - `tools/rand_turns.py <run> 90`: on 4 of these 13 turns (93, 95, 97, 103) the synchronized numbers differed too, because the barbarians act differently. A congress on
-  such a turn draws from different numbers, as in 131027. On turn 101 itself they were still the same, and **the congress was equal in this run**. So the chain is shown link by link, not yet in one piece.
+  such a turn draws from different numbers, as in 131027. On turn 101 itself they were still the same, and **the congress was equal in this run**. The whole chain in one run: 15:20.
 - 133517, the first try: equal. Both games had just been started, so their unsynchronized numbers stood at the same place.
-- Next: `rN3`, the same with #690 (should be clean), then `rN4`/`rN5` with camps cleared on 96 to 100, for the numbers to differ on 101.
+- Gone on in 15:20: the same with #690 is clean, and with camps cleared up to turn 100 the numbers differ on 101.
 
 ## 13:13 One random number too many, and the players see different congresses
 
