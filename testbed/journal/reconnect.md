@@ -1,6 +1,6 @@
 # Reconnect: a match survives a changed network address
 
-Branch `testbed-reconnect`, worktree `.worktrees/reconnect`, from `testbed-congress` aa57698. Task: study and proposal, no product code yet.
+Branch `testbed-reconnect`, worktree `.worktrees/reconnect`, from `testbed-congress` aa57698. Task: study, proposal, then the fix (version 1, built).
 Cause of the task: run 1227-190156 (wired adapter unplugged during a LAN match, it hung for good).
 
 ## Now
