@@ -18,6 +18,8 @@
         edge      b asks to end its turn at every change of segment and turn, as somebody who hits the space bar all the time
         early     the seats end their turns 4 s apart  leave   b leaves before the congress and is back after it
         rejoin    b leaves and is back in the same turn, before the congress
+        reboot    as rejoin, with b's game restarted
+        camps     all barbarian camps are cleared, by the same cheat in every game: BBG adds one at the start of the next turn (3 of 4 times)
         during    b leaves while the vote is open and joins again; a votes when b is back
         restart   as during, with b's game restarted
         slow_a    a hangs (SIGSTOP) from 1 s after the end of the turn for 8 s: b is in the congress and votes before a gets there. slow_b: b hangs
@@ -142,6 +144,14 @@ KILL = """
     for _, c in ipairs(cities) do CityManager.DestroyCity(c) end
     print('@killed ' .. #units .. ' units and ' .. #cities .. ' cities')
 """
+CAMPS = """
+    local n, camp = 0, GameInfo.Improvements['IMPROVEMENT_BARBARIAN_CAMP'].Index
+    for i = 0, Map.GetPlotCount() - 1 do
+        local p = Map.GetPlotByIndex(i)
+        if p:GetImprovementType() == camp then ImprovementBuilder.SetImprovementType(p, -1) n = n + 1 end
+    end
+    print('@' .. n)
+"""
 CONQUER = """
     local who
     for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do if not who and not Players[id]:IsHuman() then who = id end end
@@ -216,11 +226,11 @@ def one_turn(turn):
     for p, lines in zip(ALL, both(lambda p: marked(p.lua("InGame", PROPOSE)))):
         for line in lines: say(f"turn {turn}: {p.name}", line)
     time.sleep(0.7)
-    if trick("rejoin", turn) or trick("leave", turn):
+    if trick("rejoin", turn) or trick("leave", turn) or trick("reboot", turn):
         def alone():
             if trick("leave", turn):
                 A.lua("InGame", END); finish(turn, [A])
-        civ.rejoin("none", 0, build, alone); prepare([B]); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
+        civ.rejoin("b" if trick("reboot", turn) else "none", 0, build, alone); prepare([B]); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
         if trick("leave", turn): return True
     if trick("edge", turn): B.lua("InGame", EDGE % "true")
     if trick("early", turn):
@@ -300,6 +310,7 @@ try:
         for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)")):
             if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
+        if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
         for i, p in enumerate((A, B)):
             if trick("weak_" + p.name, turn): both(lambda q: q.lua("GameCore_Tuner", KILL % (i, "false")))
             if trick("kill_" + p.name, turn):
