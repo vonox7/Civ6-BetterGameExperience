@@ -72,7 +72,11 @@ def bge(p):
     return [l for l in log.read_text(errors="replace").splitlines() if "network change" in l or "_NET_" in l] if log.exists() else []
 
 
-def end_turn(): both(lambda p: p.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"))
+MINE = "Players[Game.GetLocalPlayer()]:IsTurnActive()"
+def end_turn():
+    """An order before the own turn has begun is lost."""
+    civ.need(wait(lambda: all(both(lambda p: p.ask("InGame", MINE) == "true")), 30, 0.2), "the turn of both players has begun")
+    both(lambda p: p.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"))
 def step(seconds, every=0.2):
     """Whether the turn ended. The World Congress waits for a vote of every player, also in the middle of a phase."""
     if wait(over, seconds, every): return True
@@ -109,8 +113,8 @@ try:
             turn = civ.need_turn()
             both(lambda p: p.lua("InGame", bot, 30))
             time.sleep(1)
-            t = time.monotonic()
             end_turn()
+            t = time.monotonic()
             civ.need(any(step(5) for _ in range(12)), "a normal turn")
             csv.write(f"{turn},{time.monotonic() - t:.2f}\n")
             say(f"turn {turn}: {time.monotonic() - t:.1f} s, address as it was")
@@ -118,8 +122,8 @@ try:
             turn, warned = civ.need_turn(), [warnings(p) for p in ALL]
             move(phase)
             time.sleep(0.5)
-            t = time.monotonic()
             end_turn()
+            t = time.monotonic()
             if "events" in opt and not step(8): count_events()
             while time.monotonic() - t < float(opt.get("seconds", 42)) and not step(5):
                 for p in ALL: say(f"  {time.monotonic() - t:4.0f} s, {p.name}: host's turn active, client's turn active, other connected: {p.ask('InGame', WAITS)}; "
