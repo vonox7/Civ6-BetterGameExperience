@@ -7,7 +7,11 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 **Fewer things at once** (user, 21:00). Only one topic is active: **a pull request with the culture AI fix** (`analyseurs_charges`, branch `culture-ai-after-load`, worktree `.worktrees/pr-culture-ai`): build it alone on
 `origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. **Opened 21:36 as [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1)**, commit 1c62dfd, 7 files, reviewed. Repair really off, client restarted on turn 90: `origin/main` 16 culture AI archives on 90 and 1 on every turn to 100 (1227-211253), with the fix none (1227-210809);
 only `Visibility` differs on the turn of the return, with and without it. Also: in a congress held on the turn a save is loaded, no AI chose an option (72 of 378 lines on turn 81), now all do. PR text drafted, with reproducer.
-**Also under way:** reproducers for BBG #690 and BGE #44 (user), files in `testbed/upload/` of the data folder. Everything else below is **paused**, also where it says "being worked on" or "next". Take up one topic at a time.
+**Reproducers:** posted 21:50 in BGE #44 (command, no save) and BBG #690 (steps and a save without Steam ID and name; shows the bug without BGE, 1227-213502, and not with #690, 1227-214212). GitHub takes no `.Civ6Save`, only zip; a new
+upload answers 404 for some seconds. **Open: the save for fork#1 is not attached.** A stranger to the save finds its host's seat taken by an absent player; after removing that player the host crashes 1 s after loading, 2 of 2 (1227-214257,
+1227-214713, `GameCore_XP2.dll+0x83754`, null pointer). Being looked into; may touch the recipe of #690 too (there 1 of 4 starts lost the host).
+**Community:** BBG's Discord is "Better Balanced Game Mod" (link on its Workshop page), the user was not a member on 2026-12-27. None found for BGE. Merges in BBG: Pebbleton2. Never write there without the user's OK for the text.
+Everything else below is **paused**, also where it says "being worked on" or "next". Take up one topic at a time.
 Order after the pull request (suggestion): remembered roads and Pyramids, changed network address, the user plays `event_limit=350`, lost AI opinion (A1), 10-AI saves with 2 players, city-state batches.
 
 Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also while they play in GeForce NOW. They want few repeats. The games of all agents wait for one another
