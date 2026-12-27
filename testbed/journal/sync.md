@@ -4,7 +4,7 @@
 
 - Order: remove the causes of the differences, not repair them. Every run with BBG #690. The causes are below, class by class. **No product code yet:** the proposals wait for the coordinator.
 - Cache: one run in `verify` with 3 seats is clean (84,000 hashes compared, 0 wrong). `on` against `off`, one more reload and the provoked differences are queued (scratchpad `series2.sh`).
-- **Not verified:** which field of the barbarians' BehaviorTree differs; that `m_resolutionAnalyzers` is the variable in AI::CultureAi; where removed improvements should reach the shared visibility; every Windows address.
+- **Not verified:** whether links or table lengths of the barbarians' BehaviorTree differ; that `m_resolutionAnalyzers` is the variable in AI::CultureAi; every Windows address.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
 
 ## 2026-12-27, 18:47 Causes of the differences
@@ -16,9 +16,9 @@ Read from the arm64 GameCore and from the logs of the player's own match (12-26,
 | AI::Targets `m_knowledgeBase` | an AI knows a city on one machine only | trade screen | data and code |
 | AI::CityBuild `m_buildingEvaluations` | the rating of the **Pyramids** only | read at a moment that depends on the machine | which building: certain. Moment: guessed |
 | Visibility, players | road layer, few tiles | the pass after a load shows today's roads | data and code, field name inferred |
-| Visibility 1000 | improvement layer | removed improvements stay on the running host | data; removal path not found |
-| AI::CultureAi | city-state, constant hashes, for ever | the read of an analyser resets its last four fields | guessed from the docs |
-| BehaviorTree of the barbarians | `m_definitions`, every turn, same text | a field that the text does not print | open |
+| Visibility 1000 | improvement layer | removed improvements stay on the running host | data and code |
+| AI::CultureAi | player 8, constant hashes, for ever | the read of an analyser resets its last four fields | code certain, variable guessed |
+| BehaviorTree of the barbarians | `m_definitions`, every turn, same text | links to the shared tables, or their length | narrowed down by the code |
 
 - **AI::Targets.** 24 differences on 11 turns, all in the player's match. On each of these turns the owner of the differing archive is an AI with which one of the two humans had a trade open,
   and the surplus cities belong to that human and exist on his machine only (turn 30: host talks to 2, 3, 4, 5, and just their archives have the city of player 0).
@@ -28,11 +28,16 @@ Read from the arm64 GameCore and from the logs of the player's own match (12-26,
   Its effect is one more charge for builders. `AdjustUnitChargesEffect` (`0x6a3dc0`) adds, per builder with charges left, the rating of the best improvement still to make in any city (`m_bestImprovementToMake`, `+0x258`). That rating changes while the turn runs.
   The task `0x335308` that recalculates hangs on the same event as `m_conversionInfo`, which BGE's `conversions` already treats. Skipping humans as there is not enough: the cities of AI 5 differ too (4 of 22).
   Proposal: let this one effect use the value from the start of the turn. It changes how an AI rates the Pyramids by a little.
-- **Roads.** The pass after a load (`0x82eae8`) also runs `0xac9cc8`, which calls the setter `0xa84dc8` for every player who sees the tile. The running host writes only when a road is made.
-  Proposal: `partie_chargee` undoes it for players other than 1000, as it does for improvements.
-- **Visibility 1000.** `0x737e8c` returns early at a tile without improvement, so a removal is never written there. Part of it comes from our cleared camps. Proposal: write "none" at the removal.
-- **AI::CultureAi.** Proposal: skip the reset (`0x3ea5f8`) in the load of a game too, as BGE does in the re-read in place.
-- **BehaviorTree.** The text printer (`0x86c788`) knows 2 kinds of node, the hash (`0x868920`) about 70. Next: log the hashed fields on both machines and compare.
+- **Roads (C1 of `causes.md`).** The pass after a load (`0x82eae8`) runs `0xac9cc8` and `0xac8d8c`: every road of the map (`plot+0x47`) is written by `0xa84dc8` for each player who sees the tile now. The running host writes only when a road is made.
+  Proposal: `partie_chargee` undoes this setter for players other than 1000 during the pass, as it does for improvements.
+- **Visibility 1000 (C1).** `0x737968` puts the new improvement on the tile (`+0x44`) and calls `0x737e8c`, which returns at once for "none". So a removal never reaches layer 1000 and the running host is the stale one.
+  Proposal: write "none" for 1000 there. Then host and loaded game have what is on the map.
+- **AI::CultureAi, `m_resolutionAnalyzers` (A2).** The reader of an analyser (`0x3ea4ac`) reads all its fields and then sets the last four to 0, -1, 0, 0 (`0x3ea5f8`, Windows `180411781`).
+  The other players recalculate them, player 8 does not. A repair goes through the same reader and is reset again. Proposal: skip the reset also during a load; the detour for the re-read in place is already there (`relecture`, both systems).
+  The code is certain; that this variable is the differing one is a guess until a log names it.
+- **BehaviorTree (A3).** The text shows each field's raw index. The hash (`0x868920`) writes the index only if the field is linked to its table and the table is longer than the index, otherwise -1.
+  So the same text with another hash means that links or table lengths differ. The links are lost at each read (`0x33ad0`) and set again by `0x3278c`: after creation from a stream (`0x81ef1c`) and from a listener of the variable (`0x2e62c`).
+  Which of the two is missing after the load: open. Next: log link, length and index of each field for player 63 on both machines. The fix follows from it: link again, or give the table the host's length, at the end of the load.
 - All of them change what the archives hold, so they belong under POL and must be the same on Windows and Mac.
 - Failed idea: the table `+0x4e8` as the per-tile table; it was not needed to find the column.
 
