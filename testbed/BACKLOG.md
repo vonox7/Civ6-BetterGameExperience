@@ -10,7 +10,10 @@ only `Visibility` differs on the turn of the return, with and without it. Also: 
 **Reproducers:** posted 21:50 in BGE #44 (command, no save) and BBG #690 (steps and a save without Steam ID and name; shows the bug without BGE, 1227-213502, and not with #690, 1227-214212). GitHub takes no `.Civ6Save`, only zip; a new
 upload answers 404 for some seconds. **Open: the save for fork#1 is not attached.** A stranger to the save finds its host's seat taken by an absent player; after removing that player the host crashes 1 s after loading, 2 of 2 (1227-214257,
 1227-214713, `GameCore_XP2.dll+0x83754`, null pointer). Being looked into; may touch the recipe of #690 too (there 1 of 4 starts lost the host).
-**Community:** BBG's Discord is "Better Balanced Game Mod" (link on its Workshop page), the user was not a member on 2026-12-27. None found for BGE. Merges in BBG: Pebbleton2. Never write there without the user's OK for the text.
+**Community:** BBG's Discord "Better Balanced Game Mod" (link on its Workshop page) is also BGE's: Goaterino posts there; channels `bge-changelogs`, `bge-feedback`, `bug-reports`, `beta-build-feedback`. The user joined on 2026-12-27.
+No development channel visible. Merges in BBG: Pebbleton2. Never write there without the user's OK for the text. BBG 7.6.1 beta (22 Dec, repo Goaterino/BetterBalancedGame) is a separate Workshop item.
+**Read before starting a sync fix: OzrielTheLost's open pull requests in BGE (31, 32, 34 to 37, 40).** 40 fixes the same Pyramids race as our fix (AI threads read other cities' scores), more broadly: do not open a second one, compare first.
+Their Mac parts are ported but off (`macos_essai=on`), because nobody has tested them on a Mac; what to test: `analyses/macos/TESTS.md` section 4 bis in those branches. This testbed can do that.
 Everything else below is **paused**, also where it says "being worked on" or "next". Take up one topic at a time.
 Order after the pull request (suggestion): remembered roads and Pyramids, changed network address, the user plays `event_limit=350`, lost AI opinion (A1), 10-AI saves with 2 players, city-state batches.
 
