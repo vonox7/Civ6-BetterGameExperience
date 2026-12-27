@@ -2,6 +2,9 @@
 
 ## Now (2026-12-27)
 
+- **Which animations hold a late turn** (run 1226-233913, `late_t136`, 6 turns, no speed option; evaluated 2026-12-27): 165 waits, 15.5 s, about 2.6 s a turn. No slow kind of unit: the longest
+  single wait is 0.63 s, the longest tenth makes 39 % of the time. By the first unit of each wait: apostles 3.4 s (one religious fight in it), traders 2.0, builders 1.9, missionaries 1.6, biplanes 1.5.
+  So more than half is units that do not fight. Units of others on the map: 54 (`ai_t2`), 178 (`ai_t49`), 293 (`multi_t76`), 383 (`late_t136`). Several units can share one wait. No such log for early turns.
 - **00:25, 2026-12-27: autosave in the background and `quick_updates` on `late_t136`, all with `event_speed=8`.** Build `perf-v5` (554744f, branch `testbed-perf-v3`), 6 turns
   ended by the human, `parallel_saves=off`, final state 5d001b4e7ea4 in every run.
 
