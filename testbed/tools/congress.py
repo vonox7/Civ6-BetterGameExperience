@@ -10,6 +10,7 @@
     poor=1            the bots only have the favor they earn, else each gets 150 before a congress, by the same cheat in every game
     blind=1           asks for the results only: to ask runs the scripts that make the lists of targets, for every player
     screens=1         leaves the screens of the congress to the game; a picture of each game after `before` and `results`
+    modifiers=1       compares every turn and after `during` whom each effect applies to, resolutions included
     go=1              goes on after a difference
     seconds=1500      everything is stopped after that
     do=<what>@<turn>+...   what a plain run does not do, at the congress at the end of <turn> (or `all`):
@@ -114,6 +115,16 @@ def congresses(turn, when):
         for p, x in zip(ALL, answers): say("  ", p.name, "sees:", "; ".join(l[7:] for l in x if l.startswith("screen ")))
     return different
 
+def modifiers(turn, when):
+    """With modifiers=1: whom each effect applies to, in every game."""
+    if "modifiers" not in opt: return
+    code = (HERE.parent / "modifiers.lua").read_text()
+    answers = both(lambda p: marked(p.lua("InGame", code, 60)))
+    for p, x in zip(ALL, answers): (run / f"{turn}-{when}-modifiers.{p.name}").write_text("\n".join(x))
+    for p, x in zip(ALL[1:], answers[1:]):
+        only = [f"{q.name}: {l[:220]}" for q, m, o in ((A, answers[0], x), (p, x, answers[0])) for l in m if l not in set(o)]
+        say(f"turn {turn} ({when}): {len(answers[0])} modifiers of a, {len(x)} of {p.name}, {len(only)} lines differ"); [say("   ", l) for l in only[:12]]
+
 def seg(p):
     answer = (p.ask("InGame", SEGMENT) or "").split()
     return (int(answer[0]), int(answer[1]), answer[2] == "true") if len(answer) == 3 and answer[0].isdigit() else None
@@ -182,7 +193,7 @@ def session(turn, stage):
     if trick("during", turn) or trick("restart", turn):
         if trick("restart", turn) and "cfg_later" in opt: (B.bge / "rollover_proxy.cfg").write_text("\n".join(["maj_auto=off", "job_queue=on"] + opt["cfg_later"].split(",")) + "\n")
         civ.rejoin("b" if trick("restart", turn) else "none", 0, build); prepare([B])
-        say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL]); congresses(turn, f"stage{stage}-rejoined")
+        say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL]); congresses(turn, f"stage{stage}-rejoined"); modifiers(turn, "rejoined")
     others = [p for p in ALL if p is not B]
     if trick("late", turn):
         votes(turn, others); [p.lua("InGame", SUBMIT + END) for p in others]
@@ -306,6 +317,7 @@ try:
         times.write(f"{turn},{time.monotonic() - t0:.2f}\n"); times.flush()
         turn = civ.need_turn()
         if soon or trick("leave", turn - 1): time.sleep(1); congresses(turn, "results")
+        modifiers(turn, "turn")
 except (OSError, civ.TunerError) as e:
     say("LOST a game:", repr(e)); worst_is(f"LOST a game: {e!r}"); time.sleep(5)
 except BaseException as e:
