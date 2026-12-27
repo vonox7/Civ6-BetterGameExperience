@@ -5,9 +5,36 @@ Cause of the task: run 1227-190156 (wired adapter unplugged during a LAN match, 
 
 ## Now
 
-- Approved with changes: no broadcast in version 1 (two players who move at once get the message only). Built on `testbed-reconnect-fix` (from 5a2fe5d), worktree `.worktrees/reconnect-fix`.
-- The hang is reproduced with the switch for host, client and host_keep. Version 1 passes its offline tests and waits for its first run.
-- **Windows: not run.** Compiles; imports of 1.0.12.x still to be checked by the test `imports_in_the_exes` on a machine with the exes.
+**Paused on 2026-12-27 (the user wants fewer topics at once). Nothing runs, nothing waits, nothing is pushed.**
+
+- **All five cases heal in the game** (run 1227-210102, build `reconnect-6`, 2 games on this Mac): client 3 s, host 3 s, one 4 s, host_keep 3 s, client_keep 3 s, and 1 to 2 s for each normal turn between them. Baseline hangs (1227-201429).
+- **A player without the fix is no worse off than today** (1227-205123-net_move, b on baseline): client and host stuck, 26 s after the old address is back, the same as baseline. The player with the fix gets the message.
+- Nothing fails in the last build. **Not run: 20 plain turns with the option on.** The run was stopped while it waited for the lock.
+- Code: branch `testbed-reconnect-fix`, one commit 9b0c841 on 5a2fe5d, worktree `.worktrees/reconnect-fix`. Harness and this journal: `testbed-reconnect`, worktree `.worktrees/reconnect`.
+- Build: `builds/reconnect-6` (arm64 only). `reconnect-1` to `-5` are older and faulty, they can go.
+
+**Next command**, in `.worktrees/reconnect` (it waits for the lock itself; look for `result: play: ok`, no desync, no line "new address" in between):
+
+    python3 testbed/tools/net_move.py play build=reconnect-6 limit=900
+
+**To build again:** `testbed/tools/build.sh` builds the worktree it lies in, and the product branch has no `testbed/`. Run a copy with `R=` set to `.worktrees/reconnect-fix`, then write `VERSION` into the build.
+Tests: `cargo test --release --target aarch64-apple-darwin` in `startup_proxy` (169 pass), with the PATH of `build.sh`.
+
+### Open points, in this order
+
+1. The 20 plain turns above.
+2. Three games: the match heals pair by pair by design, never played. Also a player who joins after a move, who is told the old address by the host.
+3. A move while a save is being sent (join, reload of everyone). Not played.
+4. Two real machines, a real change of adapter. All runs were on one Mac with the switch, where 127.0.0.1 is a second way that two machines do not have.
+5. Two players who move at the same moment: message only, by decision (no broadcast in version 1).
+6. The log says "takes our new address" also on the side that did not move, when both games are on one Mac. Only the log and sometimes the name in the message; a guess that two machines never show it.
+7. Before a pull request: x86_64 is only checked by the compiler, not run. The notice of the crate `hmac-sha256` (ISC) next to the binaries. `startup_proxy/tests/test_partie.lua` passes only with an older Lua: 5.5 refuses line 218 of
+   `partie.lua`, which is older than this work; with that loop variable renamed in a copy everything passes.
+
+### Windows
+
+**Not run.** The code is there (`reseau.rs`: `WSASendTo`, `WSARecvFrom`, only own `WSAECONNRESET` hidden), `cargo check --tests --target x86_64-pc-windows-gnu` is clean. Needed on a machine with the exes of 1.0.12.54, .58 and .74:
+`cargo test imports_in_the_exes`, then a LAN match with a change of network. If the imports are missing, nothing is installed and one line in the log says so.
 
 ## What the game does (read in the code)
 
@@ -47,7 +74,7 @@ A moves, B stays. "Arrives": the packet gets there; "taken": the game accepts it
 **Turn 59 of the player's own match** (sync.md) was a LAN match over ENet (`ServerType: 1`, "Forced ENet connection closed"). The host warned about unanswered packets while the client's orders still arrived. That is exactly the
 second row, with the host's Mac on cable and Wi-Fi in the same network. A guess: it fits, no log of that hour proves the change of adapter. "Rejoin helps" is seen there: link closed 14:36:00, new one 14:36:10.
 
-## Proposal (not built)
+## Proposal (built with changes, see "Built" below)
 
 ### Where: at the socket, not inside ENet
 
@@ -121,12 +148,17 @@ Branch `testbed-reconnect-fix`, files `startup_proxy/src/reseau*.rs`, `macos_res
 3. **The address a player listens at is not always the one it speaks from.** After an earlier move a greeting over a side way counted as "heard", while the game's packets came from elsewhere and were dropped: worse than
    today. Now packets are taken from every address proven with the key, and only a greeting on the way of the game's packets counts as heard.
 
+4. **ENet itself is quiet at the end of a long interruption**, so the link looked closed and nothing was sent again. The last sending now counts as fresh, once. Found by reading, offline test only.
+
 SHA-256 and HMAC: crate `hmac-sha256` (ISC, no dependencies). The messages are shown on this machine only: the chat of the others may not arrive. ISC and MIT ask for their notice next to the binaries; BGE has no such file for `miniz_oxide` either.
 
 ## Runs, newest first
 
 | run | what | result |
 |---|---|---|
+| 1227-210102 | build reconnect-6, all five cases | **all heal**: 3, 3, 4, 3, 3 s; normal turns between them 1.0 to 1.7 s |
+| 1227-205123-net_move | reconnect-5 in a, baseline in b, `client+host` | as today: stuck for 47 s, went on 26 s after the old address was back; message shown in a |
+| 1227-204238 | build reconnect-5, `client` | heals after 4 s. Then "failed: a normal turn": the harness ended b's turn before it had begun. Fixed, net_move waits for it |
 | 1227-202908 | build reconnect-1, `client+host+one+host_keep` | **`one` goes on after 4 s.** client, host, host_keep hang, by faults of the rule (below); host_keep even after the old address was back (96 s) |
 | 1227-201429 | baseline, 2 games, `net_move host+client+host_keep` | **every case hangs**: no turn in 46 s; with the old address back it takes another 25 to 27 s, as ENet repeats that late |
 | 1227-191950 | baseline, `host+host_keep` | no result, the harness's fault: turn 81 of `cong_calm_t81` ends with a World Congress that waits for votes, and net_move did not vote. The switch was not on yet. Fixed |
