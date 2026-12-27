@@ -1,6 +1,6 @@
 # Journal: turn times
 
-## Now (2026-12-26, 22:40)
+## Now (2026-12-27)
 
 - **00:25, 2026-12-27: autosave in the background and `quick_updates` on `late_t136`, all with `event_speed=8`.** Build `perf-v5` (554744f, branch `testbed-perf-v3`), 6 turns
   ended by the human, `parallel_saves=off`, final state 5d001b4e7ea4 in every run.
