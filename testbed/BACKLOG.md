@@ -4,6 +4,10 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-27, 21:05)
 
+**First on 2026-12-28 (user): test the Mac parts of OzrielTheLost's sync pull requests.** Order: 34 (in-place creation; holds the tester switch), then 36 (built on 34), then 40 (Pyramids race). 31, 32, 35 and 37 have no Mac port of their own to switch on; check only that a Mac game still runs with them.
+Per pull request: read the diff first, own worktree `.worktrees/ozriel-<number>`, build, `macos_essai=on` in both games' `rollover_proxy.cfg`, follow `analyses/macos/TESTS.md` section 4 bis of that branch, run its Mac-only unit tests (they need the installed game), then a two-player game with BBG #690. Control: the same with the switch off.
+For 40 use our Pyramids case (1227-204702) and compare with our own fix. Report results to the user first; comments on their pull requests need the user's OK. Not covered here: Intel Macs, a Mac and a PC in one game.
+
 **Fewer things at once** (user, 21:00). Only one topic is active: **a pull request with the culture AI fix** (`analyseurs_charges`, branch `culture-ai-after-load`, worktree `.worktrees/pr-culture-ai`): build it alone on
 `origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. **Opened 21:36 as [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1)**, commit 1c62dfd, 7 files, reviewed. Repair really off, client restarted on turn 90: `origin/main` 16 culture AI archives on 90 and 1 on every turn to 100 (1227-211253), with the fix none (1227-210809);
 only `Visibility` differs on the turn of the return, with and without it. Also: in a congress held on the turn a save is loaded, no AI chose an option (72 of 378 lines on turn 81), now all do. PR text drafted, with reproducer.
