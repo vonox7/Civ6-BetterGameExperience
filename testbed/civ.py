@@ -40,6 +40,7 @@ import os
 import re
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -245,9 +246,49 @@ class Player:
         return f"pid {pid}, " + ("main menu" if self.ask("MainMenu", "1") else "loading")
 
 
+class NetworkChanged(Exception):
+    """The games of a LAN match keep sending to the address they started with. Without it they never hear of each other again (run 1227-190156)."""
+
+
+NETWORK = None  # Address and interface of the match that runs.
+
+
+def has_address(address):
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s: s.bind((address, 0))
+        return True
+    except OSError:
+        return False
+
+
+def network_check():
+    """Raises NetworkChanged when this Mac no longer has the address at which b found the host."""
+    global NETWORK
+    if not NETWORK:
+        log = B.logs / "net_connection_debug.log"
+        found = re.findall(r"szPrivateAddress: ([\d.]+)", log.read_text(errors="replace")) if A.pid() and B.pid() and log.exists() else []
+        if found and has_address(found[-1]):  # Else of an older run.
+            name = re.search(rf"^(\w+):(?:(?!^\w).)*?inet {re.escape(found[-1])} ", subprocess.run(["ifconfig"], capture_output=True, text=True).stdout, re.M | re.S)
+            NETWORK = found[-1], name[1] if name else "?"
+    elif not has_address(NETWORK[0]):
+        raise NetworkChanged(f"network changed: {NETWORK[1]} with {NETWORK[0]} is gone, repeat the run")
+
+
+def net_tail(run):
+    """For a turn that does not end: the last lines of the net logs of all games, printed and kept."""
+    for p in ALL:
+        log = p.logs / "net_message_debug.log"
+        lines = log.read_text(errors="replace").split("\n")[-60:] if log.exists() else []
+        (run / f"stuck.{p.name}.net.txt").write_text("\n".join(lines))
+        print(f"{p.name}, net log:", *(line[:200] for line in lines[-7:] if line), sep="\n  ", flush=True)
+
+
 def wait(condition, seconds, every=0.5):
-    end = time.monotonic() + seconds
+    end, checked = time.monotonic() + seconds, 0
     while time.monotonic() < end:
+        if time.monotonic() - checked > 3:
+            network_check()
+            checked = time.monotonic()
         value = condition()
         if value:
             return value
@@ -349,6 +390,9 @@ def start(dylibs=BASELINE, players=None):
     build_shim()
     steam()
     keep_preference()
+    if not A.pid():
+        global NETWORK
+        NETWORK = None
     for p in players or ALL:
         if not p.pid():
             p.start(dylibs)
@@ -695,6 +739,19 @@ def random_check(run):
     return first
 
 
+# The units that are on no tile, as the rules know them: dead or used ones about to go, travelling spies.
+GONE = """
+    local rows = {'@units off the map'}
+    for id = 0, 63 do
+        if Players[id] and Players[id]:IsAlive() then
+            for _, u in Players[id]:GetUnits():Members() do
+                if u:GetX() < 0 then rows[#rows + 1] = string.format('@unit %d id %d type %d damage %d', id, u:GetID(), u:GetType(), u:GetDamage()) end
+            end
+        end
+    end
+    print(table.concat(rows, '\\n'))"""
+
+
 def compare(run, state):
     """The lines of state.lua that differ between the games of a match. If any do, the states and all tiles are kept in the run.
     Tiles count as the rules know them: the interface of an eliminated player may show a tile as it was (a harvested resource, runs 1227-112323 and -112613)."""
@@ -707,6 +764,12 @@ def compare(run, state):
         time.sleep(3)
         different = differ(states := ask(state))
         if not different: print(f"the games agree only after {time.monotonic() - late:.0f} s: one was behind", flush=True)
+    if different and all("at -9999,-9999 " in line for line in different):  # Units that are gone, still in the list of the interface (after a load, run 1227-190156).
+        units = ask(GONE, "GameCore_Tuner")
+        if not differ(units):
+            print(f"only the interface of a game still lists {len(different)} units that are gone, the rules agree", flush=True)
+            return []
+        print("units off the map, as the rules know them:", *differ(units)[:20], sep="\n  ", flush=True)
     if not different: return []
     began, shown = time.monotonic(), None
     while all(line.startswith("plots ") for line in different):
@@ -759,12 +822,15 @@ def play(turns=10, seed=1):
                 if not wait(over, 40, 0.1) \
                         or not all(p.pid() for p in ALL):
                     result = f"STUCK at turn {turn}" if all(p.pid() for p in ALL) else f"LOST a game at turn {turn}"
+                    net_tail(run)
                     time.sleep(5)  # The crash report is written after the process ends.
                     break
                 took = time.monotonic() - t0
                 csv.write(f"{turn},{took:.2f}\n")
                 csv.flush()
                 print(f"turn {turn} -> {took:.1f} s", *(" | ".join(o) for o in orders), sep="\n  ", flush=True)
+    except NetworkChanged as e:
+        result = f"NETWORK: {e}"
     except (OSError, TunerError) as e:
         result = f"LOST a game: {e!r}"
         time.sleep(5)  # The crash report is written after the process ends.

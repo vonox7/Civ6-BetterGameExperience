@@ -108,6 +108,26 @@ class RandomTests(unittest.TestCase):
                 os.environ.pop("CIV_BBG", None)
                 self.assertEqual(civ.own_bbg().name, "bbg-pr690")
 
+    def test_network(self):
+        with tempfile.TemporaryDirectory() as folder:
+            game = SimpleNamespace(pid=lambda: 1, logs=Path(folder))
+            (game.logs / "net_connection_debug.log").write_text("x\tszPublicAddress: , szPrivateAddress: 127.0.0.1:62056\n")
+            with patch.multiple(civ, A=game, B=game, NETWORK=None):
+                self.assertEqual(civ.wait(lambda: 5, 1), 5)
+                self.assertEqual(civ.NETWORK, ("127.0.0.1", "lo0"))
+                with patch.object(civ, "has_address", return_value=False), self.assertRaisesRegex(civ.NetworkChanged, "lo0 with 127.0.0.1 is gone, repeat"): civ.wait(lambda: None, 1)
+        self.assertFalse(civ.has_address("192.0.2.1"))
+        with patch.multiple(civ, A=SimpleNamespace(pid=lambda: None), NETWORK=None): self.assertIsNone(civ.network_check())
+
+    def test_units_gone_only_from_the_interface(self):
+        gone, near = "unit 1 id 5 type 20 at -9999,-9999 damage 100 moves 3.00", "unit 1 id 5 type 20 at 3,4 damage 0 moves 3.00"
+        for line, rules, desync in ((gone, [["x"], ["x"]], False), (gone, [["x"], ["x", "unit"]], True), (near, [["x"], ["x"]], True)):
+            with self.subTest(line=line, rules=rules), tempfile.TemporaryDirectory() as folder, patch("builtins.print"), \
+                    patch.object(civ, "random_check"), patch.object(civ.time, "sleep"), patch.object(civ.time, "monotonic", side_effect=range(0, 10000, 5)):
+                games = [SimpleNamespace(name=n, lua=lambda where, code, t, i=i: "\n".join("@" + x for x in (rules[i] if where == "GameCore_Tuner" else ["turn 1"] + [line] * i)).split("\n"))
+                         for i, n in enumerate("ab")]
+                with patch.object(civ, "ALL", games): self.assertEqual(bool(civ.compare(Path(folder), "state")), desync)
+
     def test_saved_runs(self):
         for name, turns in [("1227-184559", [90]), *WITHOUT_690.items(), *((name, []) for name in WITH_690)]:
             run = civ.BED / f"runs/{name}-congress"
