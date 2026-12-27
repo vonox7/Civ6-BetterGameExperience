@@ -2,34 +2,46 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-27, 12:30)
+## Now (2026-12-27, 14:00)
 
 Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They want few repeats, and one topic at a time to save tokens. The games of all agents wait for one another
-(lock in `civ.quiet`), so everything below goes on slowly at the same time.
+(lock in `civ.quiet`), so everything below goes on slowly at the same time. The user's focus: **desyncs and the speed of late turns.**
 
 **Being worked on**
 
-1. **New desync on turn 101** (run 1227-122113-congress, branch `testbed-congress`): BBG with #690, baseline-1, b had restarted its game on turn 81 and joined again. 22 lines differ: units and a
-   city of AI 3. Real (then #690 does not cover it), or the two games were compared one AI apart: **not settled, comes first.**
-2. **Congress differs between players** (`testbed-congress`, `journal/congress.md` there): not reproduced in 8 matches with 2 or 3 seats, real votes, late votes, rejoins, races at the turn change.
-   Three clients on this Mac work. By design each seat may choose only civilizations it has met, so the lists of targets differ. Decided by the user: **do not watch the clips**, play longer
-   matches with 2 to 3 seats and 2 to 4 AIs, always Online speed. The alarm of turn 97 (1227-105122) was most likely false: the interface shows a harvested resource one turn longer.
-3. **City-states in one batch** (`batch_city_states`, chosen by the user; branch `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): the game's own message has a field `Passes`. `ai_t49`,
-   one run each: 0.86 to 0.68 s a turn. Only the host sends the message, so the host alone needs the option. Missing: equal end state, a late save, two players.
-4. **A game of 10 AIs until one wins, a save each turn** (wish of the user; `testbed-ai-game`, `tools/ai_game.py`, saves `ai10_t*`): turn 40 at 12:28. The seats of AIs can be taken when a save is
-   hosted: `ai_t49` with 2 players ok (4 turns), with 1 player stuck once, then ok (5 turns). Then about 6 scenarios for 1 or 2 players.
-5. **Chart of the wait over a game** (wish of the user; `testbed-early-ai`): `python3 testbed/tools/wait_curve.py` there prints the table from the runs `*-curve-*`. Missing: `late_t101` with the options,
-   `_t111`, `_t121`, `_t136`, a repeat of `multi_t76`. Leave out `late_t90`: player 0 is played by the computer in it. Then the plot.
+1. **Others' animations all at once** (idea of the user; branch `testbed-late-speed`, `journal/late_speed.md` there). `late_t136`, 6 turns without options (1226-233913): held animations add up to 2.6 s of
+   5.6 s a turn, the longest single unit takes 0.5 s, so about 2 s could go, at normal speed. An estimate: only the rest of an animation that held the game is known, not its full length.
+   Order: (a) does the game allow it at all (the request for the next player in `0x10138f850`, events that depend on a held one); (b) units that do not touch each other play at the same time, those that
+   share a unit or tile in order; (c) nothing holds the turn longer than about 0.35 s: each unit sped up only as much as it needs (apostle about 1.8 times); (d) several attacks on one target together, if
+   frequent. Fallback: do not wait for civilians of others (up to 1.1 s a turn, religious units most).
+2. **Log of everything that holds a turn longer than the limit** (wish of the user, same branch): one line per case with its cause, also "unknown", and a script that adds up all runs.
+3. **Congress differs between players** (`testbed-congress`, `journal/congress.md` there): equal in every normal match with 2 or 3 seats. It differs once an earlier desync is provoked (one random number too
+   many on one machine, 1227-131027), so an unnoticed desync before the congress is the likely cause. Which one is open; lead: after a rejoin during the vote one effect differs on nearly every turn.
+   The alarms of turn 97 (1227-105122) and turn 101 (1227-122113) were false. Do not watch the clips (user).
+4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): the message has a field `Passes`, only the host sends it. `ai_t49` 0.86 to 0.68 s,
+   `late_t121` 3.86 and 3.88 to 3.77 and 3.84 s, one or two runs each. Missing: equal end state, two players.
+5. **A game of 10 AIs until one wins, a save each turn** (`testbed-ai-game`, `tools/ai_game.py`, saves `ai10_t*`), then about 6 scenarios for 1 or 2 players. The seats of AIs can be taken when a save is
+   hosted: `ai_t49` with 2 players ok (4 turns), with 1 player stuck once, then ok (5 turns).
+
+**Done since the morning**
+
+- **The 7 reloads of the player's own match** (turns 61, 63, 64, 66, 68, 74, 75; `testbed-reloads`, `journal/reloads.md` there): all lead back to BBG's camp shuffle, which #690 fixes. Shown for 61, 63 and 68,
+  well supported for 64 and 66, inferred for 74 and 75. It returns because the local generator is neither saved nor compared and survives a reload. None was unnecessary. #690 is not tested in a real match.
+  Left over: on 66 and 74 nearly everything differs one turn after a repair in place, perhaps an incomplete repair. Chase it only if real differences are still repaired in place with #690.
+- **Chart of the wait over a game** (`testbed-early-ai`, `tools/wait_curve.py`): seconds a turn without and with `event_speed=8`, `background_saves`, `quick_updates`: turn 2 0.8 and 0.6, 25 1.2 and 0.8,
+  49 1.5 and 0.9, 76 5.0 and 2.3, 101 5.7 and 2.8, 111 5.0 and 3.0, 121 7.3 and 3.6, 136 5.1 and 3.3. Two different games (to 49, from 76), 2 to 4 turns each. Animations are most of it; the AIs compute 0.06 s
+  at the start and 1.2 s at the end. Draw it again from the game of 10 AIs.
 
 **Next**
 
-- The player's own match (2 humans, turns 60 to 74): 6 of 15 turns ended with a reload of everyone, about 18 to 22 s instead of 3 to 6 s. Find the cause of each and whether #690 covers it. Logs are here.
+- Relays (`8704156`), before they ship: `resynchro_volume` counts AI caches and visibility, and would probably have caused a needless reload on turn 60 of that match. Ignore `AI::*`, `BehaviorTree`,
+  `Control::*`, `Visibility::*`; reload at once when units, map or cities differ.
 - Sync hash cache on an Apple Silicon host, 3 seats, `cache_synchro=verify`, no difference allowed. See 9.
-- Others' animations over at once, see "Speed" 1a. Offered to the user together with the batch; they chose the batch first.
 
 **Started, not finished**
 
-6. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`. **No gain with two players** (`mp_calm_t76`, 1.65 and 1.67 s against 1.67 s): a single player option for now. First candidate for a pull request to `fork`; what is missing is listed below.
+6. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`, nothing with two players. **Not to be shipped like this:** the user played it on 2026-12-27 (`tools/play.py`
+   on `testbed-early-ai`). It speeds up the whole picture, so leader talks, windmills and city icons race; their own moves were fine. Item 1 replaces it.
 7. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
    written, an independent review, a branch of its own on `main`.
 8. **Notification panel crash** (`77612a3`, branch `notification-panel-fix`, local): tested offline, **not in the game**. See "Crash" 4.
@@ -69,9 +81,9 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | `background_saves` (off by default, Apple silicon) | `4f22592`, branch `testbed-save-bg` | BGE | loading such a save, quitting and loading meanwhile, review, a branch on `main` |
 | `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
-| `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | the game tests below |
+| `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | replaced by `Now` 1, unless that proves impossible |
 
-### event_speed, before the pull request
+### event_speed, before the pull request (only if `Now` 1 fails)
 
 Review of 2026-12-26: no sign of a desync and the turn timer uses the system clock, both by reading only. In the game:
 
@@ -151,7 +163,7 @@ Speed the same way: a result counts once it holds on at least two different late
 **Speed**, in this order
 1. **The waits between players** (assessed 2026-12-27, nothing built). The exe asks Game Core for the next player only once Game Core is idle and all events are played (`0x10138f850`),
    so animations and computing never overlap. `multi_t76`, a turn: 5.03 s, 0.76 s of it computing; with all options 2.30 s. Quick movement and quick combat are on already. Candidates:
-   a. others' animations over at once (`event_speed` far above 8, or hidden), with an option to show them; b. several players in one go when nothing visible happened between them (now about
+   a. others' animations over at once or at the same time (in work, `Now` 1); b. several players in one go when nothing visible happened between them (now about
    18 to 45 ms of frames for each of 17 players even without animation); c. computing the next player while the last one's animations still play. c is the real parallel one and the riskiest: the
    map lags behind the state, and the refresh of the interface's copy (`0x10138fe60`) waits for held events. First a and b.
    **Match between humans with city-states only** (assessed 2026-12-27): first no reloads, then the sync check, then the city-states. The player's match with 2 humans, turns 60 to 74 (network log, whole
