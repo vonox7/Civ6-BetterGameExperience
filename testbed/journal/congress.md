@@ -1,0 +1,42 @@
+# Journal: players see different World Congresses
+
+## Now (2026-12-27, 11:20)
+
+- Tool: `tools/congress.py` (its head lists every option), which uses `congress.lua` (everything the congress answers, for every player id) and `vote.lua` (real votes).
+- Not reproduced so far. Runs below.
+
+## What a player sees anyway, without any bug
+
+- **The targets of resolutions about a player differ from seat to seat by design**: `WC_Validate_*` in the game's `WorldCongress.lua` only offers the civilizations that
+  this player has met, so on turn 81 seat 0 could choose from 2 and seat 1 from 3 for the same `WC_RES_DIPLOVICTORY`. Resolutions, results and votes are the same.
+- The vote travels as a **number in the voter's own list**. Every machine looks it up in its own copy of that list: a list that differs turns a vote into another target.
+
+## Read, candidates for a real difference
+
+1. `cachedLuxuryResources`: the game keeps the list of luxuries from the first call of each Lua state. Who has reloaded may have another one. BGE
+   recalculates it for every session, only when all players have BGE of the same version (POL).
+2. "Back to the vote" of BGE (POL): a player takes the end of the turn back while the last other one ends it. The game itself forbids that during the congress.
+3. A machine that reaches the congress later than the vote of another one arrives.
+
+## Runs
+
+2 seats, 4 AI, Prince for all, `mp_calm_t76`, BBG 7.5.1 with #690, baseline-1, Online, unless said otherwise.
+
+| run (1227-) | what | result |
+|---|---|---|
+| 110015-congress | turn 76 to 104, congresses on 81 and 101, real votes | equal on both: resolutions, targets, votes, results |
+| 111148-congress | same, 81 to 87. `back@81`: b voted, took its turn back, voted again. a eliminated by cheat on 83 | equal |
+| 111445-congress | 81 to 103, a loses its units every turn, b votes 15 s after a on 81 and 101. `early-ai-1`, event_speed on a only | votes and results equal; harness error on 103 |
+| 112021-congress | turn 101, `race_a`: b takes its turn back while a, hanging, ends its own | both agree that b votes again; then harness error |
+| 112323-congress | turn 101, `race_b`: b hangs while a ends the vote, b's wish to take back comes too late | equal, the game goes on; false alarm on 103 |
+| 112922-congress | turn 101, `slow_b`: a votes while b hangs and has not reached the congress | equal; false alarm on 103 |
+
+## 11:30 The alarm of turn 97 (1227-105122) is false
+
+- An eliminated player's game shows a harvested resource in its **interface** (`InGame`) for one turn longer. Its rules (`GameCore_Tuner`) are right.
+- `mp_calm_t76` replayed with the same options did not raise it (1227-110821): a survived there. So a was made to die: `weak_a@all` takes its units, neighbours took its city on
+  turn 102. Then 4 of 4 runs raised it on turn 103, always tile 58,24: a builder of player 3 harvested cattle there. Interface of a: cattle; interface of b, rules of a and b: none.
+- Not BGE's options: 112922 is baseline-1 without `event_speed`. Turn 104: equal again everywhere (112613, 112922). RandCalls, CombatLog, scores, build queues equal, no delta archives.
+- In 112323 the rules of a still said cattle when asked. Not explained; that run ended there. `civ.compare` now asks the rules when only tiles differ, for up to 12 s,
+  and reports a desync if they still differ.
+- Seen on this tile only. The tile of 105122 itself was not kept, so that it was the same thing is concluded, not seen.

@@ -588,24 +588,34 @@ PLOTS = """
         local p = Map.GetPlotByIndex(i)
         rows[#rows + 1] = string.format('@plot %d,%d improvement %d feature %d owner %d resource %d', p:GetX(), p:GetY(), p:GetImprovementType(), p:GetFeatureType(), p:GetOwner(), p:GetResourceType())
     end
-    print(table.concat(rows, '\n'))"""
+    print(table.concat(rows, '\\n'))"""
 
 
 def compare(run, state):
-    """The lines of state.lua that differ between the games of a match. If any do, the states and all tiles are kept in the run."""
-    ask = lambda code: both(lambda p: marked(p.lua("InGame", code, 30)))
-    states = ask(state)
-    if any(s != states[0] for s in states):  # Once more: one game may still have been handling the start of the turn.
+    """The lines of state.lua that differ between the games of a match. If any do, the states and all tiles are kept in the run.
+    Tiles count as the rules know them: the interface of an eliminated player may show a tile as it was (a harvested resource, runs 1227-112323 and -112613)."""
+    ask = lambda code, where="InGame": both(lambda p: marked(p.lua(where, code, 30)))
+    differ = lambda answers: sorted({line for x in answers for line in set(x) ^ set(answers[0])})
+    different = differ(states := ask(state))
+    if different:  # Once more: one game may still have been handling the start of the turn.
         time.sleep(3)
-        states = ask(state)
-    different = sorted({line for s in states for line in set(s) ^ set(states[0])})
-    if different:
-        plots = ask(PLOTS) if any(line.startswith("plots ") for line in different) else [[] for _ in ALL]
-        for p, s, tiles in zip(ALL, states, plots):
-            (run / f"{p.name}.state").write_text("\n".join(s))
-            if tiles: (run / f"{p.name}.plots").write_text("\n".join(tiles))
-        for p, tiles in zip(ALL, plots):
-            print(*(f"{p.name}: {line}" for line in [line for line in tiles if line not in set(plots[0]) or p is A and any(line not in t for t in plots)][:20]), sep="\n")
+        different = differ(states := ask(state))
+    if not different: return []
+    began, shown = time.monotonic(), None
+    while all(line.startswith("plots ") for line in different):
+        tiles = [x[1:] for x in ask(PLOTS, "GameCore_Tuner")]  # Without the line about the local player.
+        shown = shown or [x[1:] for x in ask(PLOTS)]
+        late = time.monotonic() - began
+        if not differ(tiles):
+            print(f"only the interface differs, the rules agree after {late:.0f} s more:", *differ(shown)[:6], sep="\n  ", flush=True)
+            return []
+        if late > 12:
+            print("tiles differ:", *differ(tiles)[:20], sep="\n  ", flush=True)
+            for p, x in zip(ALL, tiles): (run / f"{p.name}.plots").write_text("\n".join(x))
+            break
+        time.sleep(2)
+        different = differ(states := ask(state)) or different
+    for p, x in zip(ALL, states): (run / f"{p.name}.state").write_text("\n".join(x))
     return different
 
 

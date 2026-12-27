@@ -4,9 +4,10 @@
 
     save=<name>       goes on with that match, else a new one: map=MAPSIZE_TINY (4 majors) or MAPSIZE_SMALL (6)
     seats=2|3         humans; the third is game d
-    build=baseline    a folder of builds/. cfg=<lines,...> goes into the settings of BGE in all games, cfg_b only into b
+    build=baseline    a folder of builds/. cfg=<lines,...> goes into the settings of BGE in all games, cfg_b instead of it into b
     keep=<name>       keeps saves/<name>_t<turn> before each congress and every 25 turns
     seed=1            of the bots and their votes
+    go=1              goes on after a difference
     seconds=1500      everything is stopped after that
     do=<what>@<turn>+...   what a plain run does not do, at the congress at the end of <turn> (or `all`):
         late      b votes 15 s after the others        empty   b ends its turn without a vote
@@ -15,9 +16,15 @@
         rejoin    b leaves and is back in the same turn, before the congress
         during    b leaves while the vote is open and joins again; a votes when b is back
         restart   as during, with b's game restarted
+        slow_a    a hangs (SIGSTOP) from 1 s after the end of the turn for 8 s: b is in the congress and votes before a gets there. slow_b: b hangs
+        back      b votes, ends, takes its turn back ("Back to the vote" of BGE) and votes differently
+        race_a    b takes its turn back just when a, the last one, ends its own: a hangs meanwhile and gets both at once. race_b: b hangs
+        kill_a    a loses all units and cities at the start of that turn, by the same cheat in every game. kill_b: b
+        plots     writes every tile as the interface and as the rules of each game know it
+        weak_a    a loses all its units (weak_a@all: every turn), for its neighbours to take its cities. weak_b: b
 
 Logs one folder in runs/: congress.log has every vote, <turn>-<when>.<game> what each game answered (tools `congress.lua`)."""
-import os, re, signal, sys, time
+import os, re, signal, sys, threading, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -103,6 +110,33 @@ def votes(turn, players, empty=()):
     for p in players:
         for line in marked(p.lua("InGame", (f"TB_empty = {'true' if p in empty else 'nil'}\n") + vote, 30)): say("  ", p.name, line)
 
+KILL = """
+    local p = Players[%d]
+    local units, cities = {}, {}
+    for _, u in p:GetUnits():Members() do units[#units + 1] = u end
+    if %s then for _, c in p:GetCities():Members() do cities[#cities + 1] = c end end
+    for _, u in ipairs(units) do UnitManager.Kill(u, false) end
+    for _, c in ipairs(cities) do CityManager.DestroyCity(c) end
+    print('@killed ' .. #units .. ' units and ' .. #cities .. ' cities')
+"""
+def hang(p, on=True): os.kill(p.pid(), signal.SIGSTOP if on else signal.SIGCONT)
+UNREADY = "UI.RequestAction(ActionTypes.ACTION_UNREADYTURN)"
+def race(turn, stage, slow):
+    """Both have voted and b has ended its turn. Now a ends its own while b takes its turn back; `slow` hears of both late."""
+    both(lambda p: p.lua("InGame", SUBMIT)); B.lua("InGame", END); time.sleep(1.5)
+    say("   before:", *[f"{p.name} {seg(p)}" for p in ALL])
+    other = A if slow is B else B
+    order = {A: END, B: UNREADY}
+    hang(slow)
+    try:
+        t = threading.Thread(target=lambda: slow.lua("InGame", order[slow], 20)); t.start()
+        time.sleep(0.3); other.lua("InGame", order[other]); time.sleep(1.2)
+        say("   while", slow.name, "hangs:", other.name, seg(other))
+    finally: hang(slow, False)
+    t.join()
+    for _ in range(3): time.sleep(1); say("   after:", *[f"{p.name} {seg(p)}" for p in ALL])
+    congresses(turn, f"stage{stage}-race")
+
 def session(turn, stage):
     """The turn stands in the congress until every human has voted."""
     say(f"turn {turn}: congress, stage {stage}")
@@ -114,7 +148,14 @@ def session(turn, stage):
     if trick("late", turn):
         votes(turn, others); [p.lua("InGame", SUBMIT + END) for p in others]
         time.sleep(15); congresses(turn, f"stage{stage}-b-not-yet"); votes(turn, [B]); B.lua("InGame", SUBMIT + END); return
-    votes(turn, ALL, [B] if trick("empty", turn) else [])
+    if trick("race_a", turn) or trick("race_b", turn):
+        votes(turn, ALL); time.sleep(0.5); race(turn, stage, A if trick("race_a", turn) else B); return
+    if trick("back", turn):
+        votes(turn, ALL); B.lua("InGame", SUBMIT + END); time.sleep(1.5); B.lua("InGame", UNREADY); time.sleep(1.5)
+        say("   taken back:", *[f"{p.name} {seg(p)}" for p in ALL]); congresses(turn, f"stage{stage}-taken-back")
+        B.lua("InGame", "TB_vote = TB_vote + 1"); votes(turn, [B]); time.sleep(1); congresses(turn, f"stage{stage}-second-vote")
+        both(lambda p: p.lua("InGame", SUBMIT + END)); return
+    votes(turn, [p for p in ALL if (seg(p) or (0, 0, 0))[2]], [B] if trick("empty", turn) else [])  # After slow_ one has voted already.
     time.sleep(1.5); congresses(turn, f"stage{stage}-voted")
     both(lambda p: p.lua("InGame", (END if p is B and trick("empty", turn) else SUBMIT + END)))
 
@@ -132,6 +173,15 @@ def one_turn(turn):
     if trick("early", turn):
         for p in ALL: p.lua("InGame", END); time.sleep(4)
     else: both(lambda p: p.lua("InGame", END))
+    for slow, other in ((A, B), (B, A)):
+        if trick("slow_" + slow.name, turn):
+            time.sleep(1); hang(slow)
+            try:
+                if wait(lambda: (seg(other) or (0, 0))[1], 7, 0.2):
+                    say(f"turn {turn}: {other.name} votes while {slow.name} hangs"); votes(turn, [other]); other.lua("InGame", SUBMIT + END)
+                    time.sleep(2); say("  ", other.name, seg(other))
+                else: say(f"turn {turn}: {other.name} did not get to the vote while {slow.name} hung", seg(other))
+            finally: hang(slow, False)
     done = finish(turn, ALL)
     if trick("edge", turn): say("  ", marked(B.lua("InGame", EDGE % "false")))
     return done
@@ -144,7 +194,7 @@ def finish(turn, players):
         if all(n and n[0] > turn for n in now): return True
         if all(n and n[1] and n[1] == now[0][1] for n in now) and met != now[0][1]:
             met = now[0][1]
-            if len(players) == len(ALL): session(turn, met)
+            if len(players) == len(ALL): session(turn, met); began = time.monotonic()
             else: say(f"turn {turn}: congress, stage {met}, b is away"); votes(turn, players); [p.lua("InGame", SUBMIT + END) for p in players]
         elif time.monotonic() - began > 12 + 10 * hurried:  # An order may have come too late, or the vote is waited for.
             hurried += 1
@@ -169,7 +219,7 @@ try:
     for p in ALL:
         p.setup()
         cfg = p.bge / "rollover_proxy.cfg"; old[cfg] = cfg.read_bytes()
-        cfg.write_text("\n".join(["maj_auto=off", "job_queue=on"] + [x for x in opt.get("cfg", "").split(",") + (opt.get("cfg_b", "").split(",") if p is B else []) if x]) + "\n")
+        cfg.write_text("\n".join(["maj_auto=off", "job_queue=on"] + [x for x in opt.get("cfg_b" if p is B and "cfg_b" in opt else "cfg", "").split(",") if x]) + "\n")
     began, run = time.time(), civ.new_run("congress"); say("options:", *sys.argv[1:])
     if "save" in opt: civ.resume(opt["save"], dylibs=build)
     else:
@@ -189,10 +239,18 @@ try:
     first = turn
     while turn < until:
         different = civ.compare(run, state)
-        if different: say(f"DESYNC at turn {turn}, {len(different)} lines:", *different[:8], sep="\n    "); worst_is(f"DESYNC at turn {turn}, {len(different)} lines"); break
-        if congresses(turn, "turn") or worst != "ok": break
+        if different: say(f"DESYNC at turn {turn}, {len(different)} lines:", " | ".join(different[:8])); worst_is(f"DESYNC at turn {turn}, {len(different)} lines")
+        if (congresses(turn, "turn") or worst != "ok") and "go" not in opt: break
         left = re.search(r"\d+", A.ask("InGame", "Game.GetWorldCongress():GetMeetingStatus().TurnsLeft") or "")
         soon = left and int(left[0]) == 0
+        for i, p in enumerate((A, B)):
+            if trick("weak_" + p.name, turn): both(lambda q: q.lua("GameCore_Tuner", KILL % (i, "false")))
+            if trick("kill_" + p.name, turn):
+                say(f"turn {turn}: {p.name} is eliminated:", both(lambda q: marked(q.lua("GameCore_Tuner", KILL % (i, "true"))))); time.sleep(2)
+                say("   alive:", both(lambda q: q.ask("InGame", "tostring(Players[%d]:IsAlive()) .. ', I am ' .. tostring(Game.GetLocalPlayer())" % i)))
+        if trick("plots", turn):
+            for where in ("InGame", "GameCore_Tuner"):
+                for p, tiles in zip(ALL, both(lambda p: marked(p.lua(where, civ.PLOTS, 30)))): (run / f"{turn}-plots-{where}.{p.name}").write_text("\n".join(tiles))
         if turn % 10 == 0 or soon: say(f"turn {turn}: congress in {left and left[0]}, alive", A.ask("InGame", "#PlayerManager.GetAliveMajorIDs()"))
         if "keep" in opt and (soon or turn % 25 == 0) and turn > first: civ.save(f"{opt['keep']}_t{turn}")
         t0 = time.monotonic()
