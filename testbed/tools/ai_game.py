@@ -287,6 +287,21 @@ SEATS = """
     end"""
 
 
+# b lands in some AI's seat before it moves to its own. Sometimes the host goes on taking the seat it left for a human who is not ready, and never starts.
+LEFT_SEATS = """
+    for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
+        local c = PlayerConfigurations[i]
+        local status = c:GetSlotStatus()
+        if c:GetCivilizationLevelTypeID() == CivilizationLevelTypes.CIVILIZATION_LEVEL_FULL_CIV and (status == SlotStatus.SS_TAKEN or status == SlotStatus.SS_OPEN)
+                and not Network.IsPlayerConnected(i) then
+            c:SetSlotStatus(SlotStatus.SS_COMPUTER)
+            c:SetMajorCiv()
+            Network.BroadcastPlayerInfo(i)
+            print('@seat ' .. i .. ' given back to the AI')
+        end
+    end"""
+
+
 def take_seat(p, seat):
     """Moves a player in the lobby to a seat, also one that an AI has, as the swap button of the lobby does."""
     here = lambda: p.ask("StagingRoom", "Network.GetLocalPlayerID()")
@@ -319,6 +334,9 @@ def boot(save, players=2, turns=5, *seats):
             civ.join()
             time.sleep(1)
             ok = (len(seats) < 2 or take_seat(B, seats[1])) and ok
+        time.sleep(2)
+        for line in marked(A.lua("StagingRoom", LEFT_SEATS)): print(line, flush=True)
+        time.sleep(1)
         print("seats:", *marked(A.lua("StagingRoom", SEATS)), sep="\n  ", flush=True)
         if not ok: sys.exit("failed: a seat was not given")
         civ.launch()
