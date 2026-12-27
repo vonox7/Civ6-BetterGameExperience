@@ -138,7 +138,11 @@ Speed the same way: a result counts once it holds on at least two different late
      `Lua.log` must not say `BGE notifications : echec`. Details of the crash: [journal/perf.md](journal/perf.md) on `testbed-perf`.
 
 **Speed**, in this order
-1. Hide moves and fights of others completely, with an option to show them.
+1. **The waits between players** (assessed 2026-12-27, nothing built). The exe asks Game Core for the next player only once Game Core is idle and all events are played (`0x10138f850`),
+   so animations and computing never overlap. `multi_t76`, a turn: 5.03 s, 0.76 s of it computing; with all options 2.30 s. Quick movement and quick combat are on already. Candidates:
+   a. others' animations over at once (`event_speed` far above 8, or hidden), with an option to show them; b. several players in one go when nothing visible happened between them (now about
+   18 to 45 ms of frames for each of 17 players even without animation); c. computing the next player while the last one's animations still play. c is the real parallel one and the riskiest: the
+   map lags behind the state, and the refresh of the interface's copy (`0x10138fe60`) waits for held events. First a and b.
 2. **Measure a network turn, by part**: AIs, waits, sync check. BGE's analysis of a real match with 11 humans
    (`analyses/passage_de_tour_reseau/README.md`): turns 50 to 54 took 14 to 17 s, of which **11 to 12 s were the sync check**; after a player came back 59 to
    97 s. Our bench plays alone and does not see this part. Its proposals: the host's hash cache, larger pieces, a new Steam layer.
