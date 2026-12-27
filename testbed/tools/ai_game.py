@@ -9,7 +9,7 @@
 
 Online speed, no natural wonders, disasters 0, victories on. `grow` lets other runs go first after every 300 s of play, frozen meanwhile. Stop it with
 kill -TERM; the same command goes on later. CIV_STAY=1 leaves the games of `boot` open for a person, who then closes them.
-CIV_OFFLINE=1, while Steam is not logged on: `boot` with 1 player as a single player game, always in the seat of the save's human (0 in ai10).
+CIV_OFFLINE=1, while Steam is not logged on: `boot` with 1 player as a single player game.
 """
 import json, os, re, shutil, signal, sys, time
 from pathlib import Path
@@ -342,25 +342,34 @@ def enter_match(save, players, seats):
     civ.launch()
 
 
+def leave_autoplay(p, seat):
+    """The saves were written during autoplay, which goes on after a single player load: nobody plays then, the turns run by themselves."""
+    say("autoplay after the load:", p.ask("InGame", "AutoplayManager.IsActive()"), "local player", p.ask("InGame", "Game.GetLocalPlayer()"))
+    p.lua("InGame", f"AutoplayManager.SetReturnAsPlayer({seat}) AutoplayManager.SetActive(false)")
+    need(wait(lambda: p.ask("InGame", f"not AutoplayManager.IsActive() and Game.GetLocalPlayer() == {seat} and Players[{seat}]:IsHuman() and Players[{seat}]:IsTurnActive()") == "true", 60),
+         f"{p.name}: seat {seat} in the hands of the player")
+
+
 def boot(save, players=2, turns=5, *seats):
     players = int(players)
     if civ.OFFLINE and players != 1: sys.exit("failed: two players need Steam's login")
     if save in SCENARIOS: save, *default, _ = SCENARIOS[save]; seats = seats or default
-    seats = ["of the save's human, single player"] if civ.OFFLINE else [int(s) for s in seats][:players]
+    seats = [int(s) for s in seats][:players]
     civ.ALL = [A, B][:players]
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("terminated"))
-    os.environ.setdefault("CIV_NOTE", f"ai_game.py boot {save} {players} players, seats {seats}")
+    os.environ.setdefault("CIV_NOTE", f"ai_game.py boot {save} {players} players, seats {seats}{', single player' if civ.OFFLINE else ''}")
     civ.quiet(civ.ALL)
     stay = os.environ.get("CIV_STAY")
     if stay: civ.IDLE_QUIT = 6 * 3600  # A person plays: no script asks the games anything.
     try:
         civ.start()
-        if civ.OFFLINE: civ.load(save, "a")  # Without a lobby: always the seat of the save's human.
+        if civ.OFFLINE: civ.load(save, "a")
         else: enter_match(save, players, seats)
         time.sleep(3)
         for p in civ.ALL:
             past_load_screen(p)
             calm(p)
+            if civ.OFFLINE: leave_autoplay(p, seats[0] if seats else 0)
             print(p.name, *marked(p.lua("InGame", """
                 local me, humans = Game.GetLocalPlayer(), {}
                 for _, q in ipairs(PlayerManager.GetAliveMajors()) do if q:IsHuman() then humans[#humans + 1] = q:GetID() end end
@@ -369,7 +378,9 @@ def boot(save, players=2, turns=5, *seats):
                       .. ', ' .. GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType)""")), flush=True)
         result = civ.play(turns) if int(turns) else "ok"
         for p in civ.ALL:
-            if p.pid(): print(p.name, "turn", p.turn(), "won by:", *(marked(p.lua("InGame", WINNER)) or ["nobody"]), flush=True)
+            won = marked(p.lua("InGame", WINNER)) if p.pid() else []
+            print(p.name, "turn", p.turn(), "won by:", *(won or ["nobody"]), flush=True)
+            if won and result.startswith("STUCK"): print("the match is over, so the turn does not end"); result = "ok"
         if stay: say("the games stay open"); return
     finally:
         if not stay or sys.exc_info()[0]:
