@@ -3,26 +3,50 @@
 Branch `testbed-bundle`, worktree `.worktrees/bundle`, build `bundle-1`. Mac arm64, Civ6 Aspyr 1.4.6. `gc` = GameCore_XP2, `exe` = Civ6_Exe_Child.
 **SHOWN** = read in the code, or measured. **INFERRED** = follows from the reading, not seen in the game.
 
-## Now (2026-12-27, 12:30)
+## Now (2026-12-27, evening)
 
-Built (`proxy/src/batch_city_states_mac.rs`, off by default), unit tests pass. In the game: installed, one request computes all 9 city-states, the order of the players is unchanged.
-First numbers: the city-states take 0.12 instead of 0.29 s a turn. **End states not compared yet**: the two finished runs differ in length (4 and 5 turns).
+Built (`proxy/src/batch_city_states_mac.rs`, commit `203de76` and before, off by default), unit tests pass. Single player is measured: **0.12 to 0.19 s a turn less with 9 city-states, end states identical** in all
+16 runs. **Never run with two players.** No Civ until the user frees the Steam login (coordinator); nothing is running or queued.
 
-Running: `sp.sh s1 <save> <event_speed> 5 off on off on` for `ai_t49` and `late_t121`, `event_speed` 8, then 1 (16 runs, logs `perf/bundle_s1_*`). Each run is
+**Recommendation:** keep it as a test option, for matches between humans with city-states; decide after the one test below. In single player with AIs it is 2 to 5 % of a late turn: not worth a pull request for that alone.
 
-    python3 testbed/tools/human_turns.py ai_t49 5 event_speed=8,background_saves=on,quick_updates=on,parallel_saves=off,turn_log=on,batch_city_states=on bundle-1 batch-on-e8
+### The one test that settles it
 
-Next: the two-player runs (`mp_options.py` from `mp_calm_t76`, option on the host a only, then on b only or both, against off), 8 turns, then one of more than 20 turns.
-Not verified: end states, late saves, `event_speed=1`, two players, how it looks.
+Two players, option on the host only (that is how it would be used: the client just gets the message), 24 turns, no speed-up of the animations:
 
-## Runs, single player
+    CIV_RESUME=mp_calm_t76 python3 testbed/tools/mp_options.py 24 \
+      event_speed=1,background_saves=off,parallel_saves=off,quick_updates=off,turn_log=on,batch_city_states=on \
+      event_speed=1,background_saves=off,parallel_saves=off,quick_updates=off,turn_log=on bundle-1 1200
 
-From the game's own log (`tools/batch_times.py <run folders>`), ms a turn, means. "block" = computing of the city-states. States are only comparable between runs of the same save and the same number of turns.
+- Pass: no desync in 24 turns (`play` compares both games every turn), and `turn_log` of **both** a and b shows the city-states back to back. Any difference: stop, keep the run, repeat once with the option off.
+  Known: the `mp_calm` match raised an alarm at turn 97 without this option (1227-105122, checksum of the tiles only, after a seat was eliminated). Only a difference before that turn, or of another kind, points here.
+- Time: `tools/batch_times.py <run>`, turns 77 to 83, against 1227-105704 (option off, same settings, build `early-ai-1`): wait 1.67 s, city-states 0.53 s, 0.21 s of it computing.
+  INFERRED: up to about 0.3 s of 1.67 s less. Worth a pull request if it is 0.2 s or more; else drop.
 
-| run | save | turns | event_speed | option | wait | city-states (block) | end state |
+## Runs, single player (build `bundle-1`, 5 turns, option off/on alternating, `quick_updates` and `background_saves` on in all)
+
+From the game's own log (`tools/batch_times.py <run folders>`), ms a turn, means; late_t121 without turn 122 (World Congress), so 4 turns. "city-states" = start of the first to start of the player behind them,
+animations included; "computing" = the part of it in Game Core.
+
+| save, event_speed | runs off / on (1227-) | wait off | wait on | less | city-states off | on | computing |
 |---|---|---|---|---|---|---|---|
-| 1227-120530 | ai_t49 | 4 | 8 | on | 736 | 117 (79) | ec157adfbc6b |
-| 1227-122006 | ai_t49 | 5 | 8 | off | 900 | 294 (82) | 6f23dede1a3a |
+| ai_t49, 8 | 122006, 123524 / 122859, 124352 | 900, 892 | 735, 713 | 172 | 294, 300 | 122, 118 | 81 |
+| ai_t49, 1 | 132548, 135440 / 133759, 141436 | 1126, 1117 | 942, 923 | 189 | 303, 305 | 122, 119 | 82 |
+| late_t121, 8 | 125306, 130723 / 130008, 131420 | 3522, 3507 | 3348, 3327 | 177 | 1080, 1078 | 904, 905 | 360 |
+| late_t121, 1 | 142922, 144731 / 144038, 145829 | 6309, 6349 | 6198, 6217 | 122 | 2372, 2395 | 2205, 2218 | 362 |
+
+- End state: ai_t49 `6f23dede1a3a` in 8 of 8, late_t121 `b539e5bc475a` in 8 of 8. `c.state` is byte-identical, nothing differs. RandCalls, CombatLog and Player_Stats are identical too.
+  In ai_t49 seven logs of the AI differ between runs, for example the value of one wonder on turn 53 (451 or 453). Not from the option: both versions come once with it and once without at each speed.
+- The trial 1227-120530 (4 turns, on) ended in `ec157adfbc6b`; there is no run of 4 turns without the option to compare.
+- The saving is nearly fixed, about 0.02 s for each city-state: the pauses between them. **Animations are not shortened**: they are held back and played after the batch, one after the other as before. On late_t121
+  at normal speed 1.8 s of the 2.2 s are animations, so there the batch hardly shows.
+- `quick_updates` was on in all runs and already saves a frame per player. Without it the gain may be larger: not measured.
+
+## Not verified
+
+Two players at all; more city-states than 9; without `quick_updates` in single player; how it looks (all moves of the city-states come after they are all computed); a city-state promoted or killed within a
+batch; other mods than BBG with scripts that answer events; Windows and x86_64 (the message has the same field, no hook there). If two city-states die within one batch, the last passes compute the
+players behind them (free cities, barbarians) in the same order: INFERRED harmless, not seen.
 
 ## How it works
 
