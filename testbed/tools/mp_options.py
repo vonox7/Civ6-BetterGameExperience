@@ -40,6 +40,11 @@ CHECK = """
     end
     print('@disaster level', GameConfiguration.GetValue('GAME_REALISM'), 'kinds left', possible, 'happened', TB_disasters, 'natural wonder plots', plots, 'world wonders', wonders, 'humans', humans, 'others', others)
 """
+CONGRESS = ("WorldCongressIntro", "WorldCongressPopup")
+def no_congress(p):
+    """The bots vote without the screens (civ.VOTE), which would then stay open over the map."""
+    p.lua("WorldCongressIntro", "function OnOpen() end")
+    p.lua("WorldCongressPopup", "function ShowPopup() end")
 host = civ.host
 def host_without(player, settings=""):
     # Between the defaults and the hosting: SetValue calls placed behind the game's name.
@@ -62,6 +67,7 @@ try:
         cfg.write_text("maj_auto=off\njob_queue=on\n" + options[p].replace(",", "\n") + "\n")
     if os.environ.get("CIV_RESUME"): civ.resume(os.environ["CIV_RESUME"], dylibs=build)
     else: civ.start(build); civ.lobby(); civ.launch(); time.sleep(3)
+    for p in ALL: no_congress(p)
     for p in ALL:
         found = civ.marked(p.lua("InGame", CHECK, 30)); print(p.name, options[p], found, flush=True)
         if not re.search(r"natural wonder plots\s+0\b", found[0]): sys.exit("failed: natural wonders on the map")
@@ -70,7 +76,7 @@ try:
         now = min(25, turns - done) if keep else turns
         if civ.play(now, done + 1) != "ok": break
         done += now
-        if keep: civ.save(f"{keep}_t{civ.need_turn()}"); print("kept at turn", civ.need_turn(), flush=True)
+        if keep: civ.save(f"{keep}_t{civ.need_turn()}"); print("kept at turn", civ.need_turn(), "congress screens hidden:", [p.ask(s, "ContextPtr:IsHidden()") for p in ALL for s in CONGRESS], flush=True)
     for p in ALL:
         if p.pid(): print(p.name, civ.marked(p.lua("InGame", CHECK, 30)), flush=True)
 finally:
