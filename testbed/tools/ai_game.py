@@ -7,7 +7,7 @@
     python3 testbed/tools/ai_game.py scenarios                             the list
     python3 testbed/tools/ai_game.py show <name> [every]                   the match so far, from saves/<name>.jsonl
 
-Online speed, no natural wonders, disasters 0, victories on. `grow` lets other runs go first after every 100 s of play, frozen meanwhile. Stop it with
+Online speed, no natural wonders, disasters 0, victories on. `grow` lets other runs go first after every 300 s of play, frozen meanwhile. Stop it with
 kill -TERM; the same command goes on later. CIV_STAY=1 leaves the games of `boot` open for a person, who then closes them.
 """
 import json, os, re, shutil, signal, sys, time
@@ -18,7 +18,7 @@ from civ import A, B, BED, marked, need, wait
 from tuner import TunerError
 
 SAVES = BED / "saves"
-YIELD = 100  # seconds of play between two offers of the lock
+YIELD = 300  # seconds of play between two offers of the lock
 TRIES = 3  # starts of the game without one new turn before giving up
 SCENARIOS = {}
 
@@ -186,7 +186,7 @@ def collect(p, name, stats):
 
 
 def turns_of(p, turns):
-    """Autoplay for so many turns, 0: without an end."""
+    """Autoplay for so many turns. 0 is not "without an end": it returned to the human after one turn."""
     p.lua("InGame", f"""local me = Game.GetLocalPlayer() if me < 0 then me = 0 end
         AutoplayManager.SetTurns({turns}) AutoplayManager.SetReturnAsPlayer(me)
         AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
@@ -229,9 +229,9 @@ def session(p, name, until, settings, times):
     if newest(name) is None: civ.save(f"{name}_t{turn}", p)
     say(f"in the match, turn {turn}")
     p.lua("InGame", EVERY_TURN)
-    turns_of(p, 0)
+    turns_of(p, max(until - turn, 1))
     since = moved = time.monotonic()
-    stats, saved = {}, turn
+    stats, saved, ended, paces = {}, turn, 0, []
     while True:
         time.sleep(1)
         if not p.pid(): raise TunerError(f"the game was gone in turn {turn}")
@@ -242,14 +242,20 @@ def session(p, name, until, settings, times):
         if now > turn:
             took = (time.monotonic() - moved) / (now - turn)
             times.append((now, took))
+            paces = (paces + [round(took, 1)])[-5:]
             last = stats.get(now) or stats.get(now - 1) or []
             say(f"turn {now}: {took:.1f} s, saved {saved}, cities/units/civics " + " ".join(f"{m['id']}:{m['cities']}/{m['units']}/{m['civics']}" for m in last))
             turn, moved = now, time.monotonic()
         if won or turn >= until:
             time.sleep(5); collect(p, name, stats); civ.save(f"{name}_end", p)
             return f"WON at turn {now}: {won[0]}" if won else f"no victory up to turn {turn}"
-        if time.monotonic() - moved > 60 and p.ask("InGame", "AutoplayManager.IsActive()") == "false":
-            say(f"turn {turn}: autoplay had ended, on again"); turns_of(p, 0)
+        if p.ask("InGame", "AutoplayManager.IsActive()") == "false":
+            ended += 1
+            say(f"turn {turn}: autoplay had ended, on again")
+            if ended > 5: return f"FAILED at turn {turn}: autoplay ends again and again"
+            turns_of(p, max(until - turn, 1))
+        # Time spent frozen is not in `took`.
+        if len(paces) == 5 and min(paces) > (20 if turn < 100 else 45): return f"TOO SLOW at turn {turn}: {paces} s for the last 5 turns"
         if time.monotonic() - moved > 90: say(f"turn {turn}: slow", *marked(p.lua("InGame", civ.VOTE))); time.sleep(15)
         if time.monotonic() - moved > 300: raise TunerError(f"turn {turn} does not end")
         if time.monotonic() - since > YIELD:  # Others first, with this game frozen: it has no other player who would notice.
