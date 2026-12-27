@@ -90,7 +90,7 @@ python3 testbed/civ.py stop
 - Give your own builds a `VERSION` too: first line `<what>, source <commit>`.
 
 **Which BBG runs:** the installed one from the Steam workshop, with the file of BBG #690 instead of the original (`builds/bbg-pr690`). The column of notes
-in RUNS.md says so. `CIV_BBG=none` for BBG as installed: needed to show a desync without the fix. Never remove or change the workshop's own files.
+in RUNS.md says so. `CIV_BBG=none` for BBG as installed: no longer used, the bug is proven (HANDOVER, rules). Never remove or change the workshop's own files.
 
 ## Shared tools
 

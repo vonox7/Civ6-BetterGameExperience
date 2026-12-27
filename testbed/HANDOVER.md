@@ -45,6 +45,8 @@ The user decided these on 2026-12-26.
 - Never write to the player's saves, options, mods, game files or installed BGE (`BetterGameExperience/dylib`).
 - All games at Online speed, windowed, side by side. No game left over that burns CPU.
 - Test on own games, with only the mods installed here.
+- **Root causes, not repairs** (user, 2026-12-27): the goal is a match without any difference between players by design, also no "harmless" ones. Every run uses BBG with #690 (`builds/bbg-pr690`, the
+  default), so any difference left is a new cause: keep both logs and the save before it, find it, fix it at its source. No more runs with `CIV_BBG=none`. Repair and reload features never count as a fix.
 - While GeForce NOW is open it holds the Steam login: never open, restart or sign in to Steam. Single player still works with `CIV_OFFLINE=1`, two players do not.
 - macOS crash messages stay on; they block nothing.
 - Fixes may go into BGE, BBG, or the game through BGE. **Every distinct fix ends as one pull request of its own; only fixes that relate very closely (same cause, same kind of change) may share one**, in the repository where it
