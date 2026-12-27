@@ -1,6 +1,6 @@
 # Journal: the testbed
 
-## Now (2026-12-26, 18:52)
+## Now (written 2026-12-26, 18:52; newer state in BACKLOG.md)
 
 - Queue handed off after D1. No games running. E and F have not started.
 

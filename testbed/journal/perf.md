@@ -1,13 +1,134 @@
 # Journal: turn times
 
-## Now (2026-12-26, 18:41)
+## Now (2026-12-27)
 
-- The queue has all games. E will compare three switches separately on the same build. **No speed gain proven.**
-- Next, read `queue/E_trial.log`, `perf/ab2.txt` and the run archives. Check each option in the actual game log,
-  timing, contention and final states. Do not mix the 2-turn trial into the 5-turn runs.
-- **Not verified**: the split files in a game (they compile for both architectures, unit tests pass); loading a save written
-  by `parallel_saves` in the game (only decompressed so far); multiplayer; how `event_speed` looks; review by another agent.
-  `quick_updates` and `event_speed` are arm64 only.
+- **Which animations hold a late turn** (run 1226-233913, `late_t136`, 6 turns, no speed option; evaluated 2026-12-27): 165 waits, 15.5 s, about 2.6 s a turn. No slow kind of unit: the longest
+  single wait is 0.63 s, the longest tenth makes 39 % of the time. By the first unit of each wait: apostles 3.4 s (one religious fight in it), traders 2.0, builders 1.9, missionaries 1.6, biplanes 1.5.
+  So more than half is units that do not fight. Units of others on the map: 54 (`ai_t2`), 178 (`ai_t49`), 293 (`multi_t76`), 383 (`late_t136`). Several units can share one wait. No such log for early turns.
+- **00:25, 2026-12-27: autosave in the background and `quick_updates` on `late_t136`, all with `event_speed=8`.** Build `perf-v5` (554744f, branch `testbed-perf-v3`), 6 turns
+  ended by the human, `parallel_saves=off`, final state 5d001b4e7ea4 in every run.
+
+  | run | background_saves | quick_updates | s a turn |
+  |---|---|---|---|
+  | verify2 | verify (the game still waits for its own save) | off | 4.13 |
+  | A2 | off | off | 4.06 |
+  | B1 | on | off | 3.70 |
+  | C1 | off | on | 3.99 |
+  | D1, D2 | on | on | 3.59, 3.65 |
+
+  Both together 0.47 s less (4.09 to 3.62 s, 12 %), nearly all from the save; `quick_updates` 0.1 s or less, near the noise. The autosave holds the game for 0.11 s
+  instead of 0.53 s. Against the 5.62 s without any option (one run, build evdiag): about 36 % less.
+- **`background_saves=verify`: 7 of 7 autosaves byte-identical to the game's in the game.** In the first try (build `perf-v4`) 7 of 7 differed: the check mode recorded input twice
+  when the output buffer was full. Only the check was wrong; test added, fixed in `testbed-save-bg`.
+- **The tuner is slow:** an answer takes 0.33 s, and each time above ends with one. So every time is too long by an unknown part of about 0.3 s, perhaps more at the start.
+  The differences are not affected. To know the real wait: take start and end from the log of the game.
+- **23:50: where 4.15 s of a turn go with `event_speed=8`** (run 1226-234345, `late_t136`, 4 turns ended by the human, `CIV_PROFILE=1`; hardly slower than
+  the 4.06 s without the profiler, so the times can be used here). One run.
+
+  | part, per turn | s | what could be done |
+  |---|---|---|
+  | Game Core computes the players, one after the other | 1.85 | `9f6578` holds 1.54 of it: `AI::Control::Manager::DoTurnActivate` (3db308) 0.83, a5a1d8 0.38, 3dbcb8 0.32 (both unnamed). Spread thin: no function has more than 0.1 s of its own |
+  | autosave, on the Game Core thread | 0.52 | 0.43 of it is zlib: `parallel_saves` (measured only on `multi_t76`: no gain) |
+  | animations of others, sped up 8 times | 0.59 | hide them |
+  | Game Core idle without a held event | 1.19 | 0.27 of it before anything is computed and 0.13 at the end, nearly the same in every turn; the rest between the players: `quick_updates` for a part |
+
+  Corrected 2026-12-27: the first version of this table had 0.45 s of own moves in it. They are played **before** the timed window: the first Shift+Enter ends the turn, own
+  units move, one has movement left, the turn comes back, and the script counts from its next press. The live turn flag is on as well meanwhile, not only the copy.
+  Even without any waiting 1.85 s of computing stay: 10 times faster needs the AI's computing to shrink, or to run during the player's turn.
+- **23:42: a gain for a real player. The human ends the turn (Shift+Enter), time until the turn is theirs again: 5.62 → 4.06 s with `event_speed=8`
+  (28 % less), final state identical (5d001b4e7ea4).** One run each, 6 turns (136 to 141), `late_t136`, build `evdiag` (0c3667e and logging),
+  `tools/human_turns.py`. Every turn was faster (4.0 to 4.2 s against 4.6 to 6.7 s).
+- Why `es-fixed1` showed nothing: during autoplay there is no local player (-1), and then the option does nothing. **Autoplay cannot measure it.**
+- Without the option about 2.6 s a turn are held by animations, nearly all moves; with it about 0.6 s (own units not counted, see the correction above). The remaining 3 s or so are not animations.
+- **Correction, 23:25: the corrected `event_speed` gains nothing on `multi_t76`.** The version measured in `ab3` tested for World Builder, not for a
+  human's turn (entry `+0x1b0`), so it also sped up player 0's own moves, and it clashed with `wmd_accel`. Corrected: `0c3667e`, branch `event-speed`.
+  Series `es-fixed1`, build `event-speed-0c3667e`, 5 turns, alternating: off 6.10, 6.09 s; 8 times 6.15, 6.09 s; all four end in 7fa12311269d. The log
+  confirms the hook. The user watched: only the natural disaster ran faster. Why is open: the turn-active flag may stay on while others move,
+  or all waits here are for player 0's units. That build has no `quick_updates`, `parallel_saves` or job queue.
+- Old version (perf-v2) only: **`event_speed=8` halves a turn on `multi_t76`: 6.14 → 3.06 s, state identical in 3 of 3 rounds** (series `ab3`, below). Nothing runs; ask the user before starting games.
+- Next: the same on a second, later save; look at the game with event_speed on; split `a7149dd` for a review.
+- **Not verified**: loading a save written by `parallel_saves`; multiplayer; how `event_speed` looks; review by another agent; time until the
+  human can play. `quick_updates` and `event_speed` are arm64 only.
+
+## 21:57 to 22:15 Series ab3: each option alone (14 starts, none lost)
+
+`speed_series.sh ab3`, perf-v2, 5 turns (76 to 80), 3 alternating rounds, mains power, load 4.1 to 7.0. Report: `perf/ab3_report.txt`.
+
+| variant | runs 1226- | mean of the 3 runs | gain in each round, s a turn | state |
+|---|---|---|---|---|
+| off | 215922, 220440, 221003 | 6.09, 6.17, 6.15 = 6.14 s | | 7fa12311269d |
+| parallel_saves | 220046, 220606, 221128 | 6.10, 6.10, 6.13 = 6.11 s | -0.01, 0.06, 0.03: noise | the same |
+| quick_updates | 220211, 220732, 221253 | 6.00, 5.96, 5.95 = 5.97 s | 0.09, 0.21, 0.20 | the same |
+| event_speed=8 | 220335, 220857, 221417 | 3.06, 3.09, 3.03 = 3.06 s | 3.03, 3.08, 3.12 | the same |
+
+- Trial, 2 turns, one run each: all on 2.53 s (215721), all off 4.88 s (215816), both f8167c09997c.
+- All 14 runs clean with the notification workaround. Camera moves to fights and moment animations were off in all variants.
+- Limits: autoplay also moves the human's units, so animations count more than in a real match; one save; no network.
+
+## 21:43 to 21:53 Why every bench of multi_t76 died (4 starts)
+
+| start | run | build | result |
+|---|---|---|---|
+| 1 | 1226-214318 | baseline | 2 turns, then no answer. Sample: the logic thread (WinMain) is in one function for all 1522 samples |
+| 2 | 1226-214737 | baseline + `hangprobe` | the same hang, then the libmalloc crash, now also on the baseline |
+| 3 | 1226-215055 | baseline, notifications cleared completely | ok, state read, no crash on quitting |
+| 4 | 1226-215238 | perf-v2, all options on, cleared too | ok, no crash on quitting |
+
+- **Where** (measured): `Control:RegisterCallback` (exe `0xa82d10`), inserting into the control's table of callbacks (`0xa86fa0`). It searches
+  an empty slot for ever: capacity 4, count 0, yet all 4 slots hold foreign numbers. `malloc_size` of the block of values is 0, so it is not
+  allocated any more: the control was destroyed. While it searches, it swaps numbers into that memory.
+- **The five crash reports of ab2 are the same**: WinMain is in the same function with the same stack in all of them. The number just inserted,
+  the Lua reference `0x1525`, also stands in the registers of three of the five libmalloc crashes. libcrypto and strdup only came across the damage.
+- **Who** (Lua stack of start 2, read from memory): the game's own `NotificationPanel.lua`, no mod. `ClearNotifications` walks through a list with
+  `ipairs` while `ReleaseNotificationEntry` removes from it, so of two or more stacked notifications some stay. `OnNotificationRefreshRequested` then
+  destroys all controls, and the entry left over still points at a dead one. Cause by reading the code, then tested: starts 3 and 4 counted
+  6 entries left over and 1 destruction of the panel each, and did not hang.
+- The refresh came once, around the end of autoplay. Which call sends it was not looked up. The same function runs when the local player changes
+  (hotseat) or observer mode starts: whether real matches can hit it is unknown.
+- Our Lua override of the disaster screen, `shim.m`, `state.lua` and the options are cleared: all were active in the clean runs.
+- Unexplained: 1226-174856 (stuck at turn 75, before the first counted turn, no popups suppressed). `multi_t107` never showed this.
+- **The state was read at an undefined moment**: starts 3 and 4 gave 4c5ac537f008 (turn 78) and ad68c46b58d6 (turn 79). All 788 lines of
+  RandCalls.csv are equal, 4 lines of the state differ. So the states are **not shown to be identical**, but the difference is explained by
+  reading during the change of turn. `bench` now waits until the human player has turn 79; `ab_report.py` insists on it.
+- Times, one run each, different builds, all options together, no proof: baseline 5.66, 4.74 s; perf-v2 with everything on 2.77, 2.62 s.
+
+## 21:55 Settings of the game (searched offline)
+
+- **There is no setting to skip the natural disaster screen.** Searched: all keys of UserOptions.txt, AppOptions.txt, every option in `Options.lua`,
+  `NaturalDisasterPopup.lua` (asks no option; it only stays away in multiplayer, hotseat and without a local player), InGame.lua, and the
+  texts of the exe. The disaster intensity of a new game (`GAME_REALISM`) changes the game itself. So the override in `bench` stays.
+- Quick movement and quick combat exist and are on (`QuickMovement 1`, `QuickCombat 1`).
+- Now 0 in the test games: `LookAtPlayerTurnCombat` (was 2), `LookAtPlayerOffTurnCombat` (was 1), `PlayHistoricMomentAnimation` (was 1).
+  **Times before and after this are not comparable.**
+
+## 21:30 Series ab2: trial lost (started by the coordinator)
+
+`all` three times: 76: 2.65, 2.74, 2.70 s; 77: 2.51, 2.54, 2.52 s. `off` twice: 76: 5.66, 5.66 s; 77: 4.73, 4.75 s. **Not valid**: no state
+compared, all options together, every run lost. A sixth run was stopped by hand. `bench` archived nothing; logs of the last run are in
+`runs/ab2_last_c_home`. Since then `bench` keeps result, logs, reports, sample and screenshot of every failure.
+
+## Lessons
+
+- A libmalloc or libcrypto crash says nothing about the cause: look at what the **other** threads are doing, and whether it is the same in all reports.
+- Compare states only at a defined moment of the turn. Two equal games looked different because one was read half a second later.
+- A crash repeated by a retry costs starts and shows nothing new. Stop at the first one.
+
+## 20:51 One script for the whole series (offline)
+
+- It refuses to start (exit 2, nothing written) if a game or another civ.py runs, a result file exists, low power mode is on or the battery is below
+  50 %. Below 25 % or in low power mode it ends the series cleanly. Game c is always closed and its config compared with before.
+- The trial runs `all` (three options on) and `off`, so every hook is seen on and off before the series. Different end states in the trial do
+  not stop it: they are a result. The report checks the switches of every single run again.
+- `test_speed_series.py`: 6 tests with the real ab.sh and ab_report.py and a fake civ.py passed. test_ab.py 6, test_ab_report.py 4 passed.
+- Names and log lines checked against 0a54f43; startup_proxy and rollover_proxy have not changed since. On: `saves: compressed by several threads`,
+  `next player: asked for as soon as`, `animations that hold up a turn: 8 times faster`. Off: `saves: compressed by one thread`,
+  `next player: asked for a frame later`; event_speed=1 logs nothing.
+- Power at 20:51: battery 84 %, powermode 0 (not low), no thermal warning, load 4.2 without any game.
+- **PID 55574 has used a whole core since 16:35**: an orphaned `dis.sh exe 1008cd3fc`, not started by this session, so left alone. Probable cause
+  (read, not reproduced): in `pos()` a failed `m.find` gives -1, and the search starts again at 0 for ever. End it before measuring.
+- Step "where does the time go" on a sound save: no archived log fits. The only `multi_t76` bench (1226-174856) was stuck with 0 turns.
+- Limits of the coming results: single player autoplay, times from turn start to turn start, no human control time, no network sync check,
+  one save only.
 
 ## 18:41 Next experiments
 

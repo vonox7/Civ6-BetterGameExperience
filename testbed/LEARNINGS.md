@@ -33,6 +33,10 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 - Two identical runs do not always end in the same state. An equal state proves something, one different state does not.
 - Count a crashed or lost run as lost, never as a pass or a time.
 
+- **During autoplay there is no local player (-1)**: options that ask whose turn it is do nothing then. Measure what a player waits for with `tools/human_turns.py`.
+- An answer of FireTuner takes 0.33 s, so times taken from outside are about that much too long. `turn_log=on` (branch `testbed-early-ai`) gives the wait from the game's own log.
+- Check the setup in the running game, not in the script: natural wonders were "excluded" with an empty list, and only the count of wonder plots on the map showed it.
+
 ## Finding causes
 
 - **First ask whether our own setup is to blame**: save, mods, harness, tools. That was the answer to the turn 109 crash, to a crash at the start
@@ -53,6 +57,8 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 
 ## Harness
 
+- Stop a run with `kill -TERM` on its Python process: stopping the task around it skips the cleanup and leaves changed settings in the test games.
+- The World Congress waits for the vote of every human, also of a bot (`VOTE` in `civ.py`, `testbed-early-ai`). Its screens stay open if the vote does not go through them.
 - Runs end with a reason within seconds. No long timeouts, and every game is closed also after a failure.
 - Read the outcome of each attempt. A rejoin series can exit successfully with three desyncs. Check for crash reports after shutdown too, as `bench` records its verdict before quitting.
 - Quit games through Lua: `SIGTERM` only opens a dialog. Start them 5 s apart: two logins to 2K at once make hosting hang.

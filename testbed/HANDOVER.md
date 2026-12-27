@@ -27,6 +27,13 @@ journals to `testbed` at every review, so the newest version is on the branch:
 | [sync](journal/sync.md): desyncs, stuck turns | `testbed-sync` | `.worktrees/sync` | `git show testbed-sync:testbed/journal/sync.md` |
 | [crash](journal/crash.md) | `testbed-crash` | `.worktrees/crash` | `git show testbed-crash:testbed/journal/crash.md` |
 | [perf](journal/perf.md): turn times | `testbed-perf` | `.worktrees/perf` | `git show testbed-perf:testbed/journal/perf.md` |
+| congress: the World Congress in matches, open desync of turn 101 | `testbed-congress` | `.worktrees/congress` | `git show testbed-congress:testbed/journal/congress.md` |
+| bundle: city-states in one batch | `testbed-bundle` | `.worktrees/bundle` | `git show testbed-bundle:testbed/journal/bundle.md` |
+| ai_game: 10 AIs until one wins, scenarios | `testbed-ai-game` | `.worktrees/ai-game` | `git show testbed-ai-game:testbed/journal/ai_game.md` |
+| [early_ai](journal/early_ai.md): AIs during the player's turn, on hold; tools for the wait of a human | `testbed-early-ai` | `.worktrees/early-ai` | |
+| late_speed: limit for held animations, log of slow waits | `testbed-late-speed` | `.worktrees/late-speed` | `git show testbed-late-speed:testbed/journal/late_speed.md` |
+| reloads: the 7 reloads of the player's own match | `testbed-reloads` | `.worktrees/reloads` | `git show testbed-reloads:testbed/journal/reloads.md` |
+| background autosave, notes in perf | `testbed-save-bg` | `.worktrees/save-bg` | |
 | [harness](journal/harness.md): the testbed itself | `testbed` | the repository | |
 
 Every run is listed in `~/Library/Application Support/BetterGameExperience/testbed/runs/RUNS.md`, written by `civ.py` itself.
@@ -38,6 +45,7 @@ The user decided these on 2026-12-26.
 - Never write to the player's saves, options, mods, game files or installed BGE (`BetterGameExperience/dylib`).
 - All games at Online speed, windowed, side by side. No game left over that burns CPU.
 - Test on own games, with only the mods installed here.
+- While GeForce NOW is open it holds the Steam login: never open, restart or sign in to Steam. Single player still works with `CIV_OFFLINE=1`, two players do not.
 - macOS crash messages stay on; they block nothing.
 - Fixes may go into BGE, BBG, or the game through BGE. **Every distinct fix ends as one pull request of its own; only fixes that relate very closely (same cause, same kind of change) may share one**, in the repository where it
   belongs, once it is proven by runs and reviewed by an agent that did not write it. Product code only, nothing from `testbed/`.
