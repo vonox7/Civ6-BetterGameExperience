@@ -12,6 +12,7 @@
     screens=1         leaves the screens of the congress to the game; a picture of each game after `before` and `results`
     modifiers=1       compares every turn and after `during` whom each effect applies to, resolutions included
     go=1              goes on after a difference
+    until=random      with go=1: stops at the first turn whose random numbers differ, the cause of different congresses, turns before one
     seconds=1500      everything is stopped after that
     do=<what>@<turn>+...   what a plain run does not do, at the congress at the end of <turn> (or `all`):
         late      b votes 15 s after the others        empty   b ends its turn without a vote
@@ -304,6 +305,9 @@ try:
     while turn < until:
         different = civ.compare(run, state)
         if different: say(f"DESYNC at turn {turn}, {len(different)} lines:", " | ".join(different[:8])); worst_is(f"DESYNC at turn {turn}, {len(different)} lines")
+        if civ.random_check(run) and "RANDOM" not in worst:
+            worst_is(f"RANDOM DIFFERS at turn {civ.random_check(run)}"); say(worst)
+            if opt.get("until") == "random": break
         if (congresses(turn, "turn") or worst != "ok") and "go" not in opt: break
         left = re.search(r"\d+", A.ask("InGame", "Game.GetWorldCongress():GetMeetingStatus().TurnsLeft") or "")
         soon = left and int(left[0]) == 0 and (turn == first or before == 1)  # 0 on every turn while no congress is held yet.
