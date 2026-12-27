@@ -15,8 +15,40 @@
 
 /// (setting, bit): each on unless `<setting>=off`, the last line counts.
 pub const ANALYSEURS: (&str, u32) = ("analyseurs_charges", 1);
+pub const ROUTES: (&str, u32) = ("routes_memorisees", 2);
 
-const TOUS: &[(&str, u32)] = &[ANALYSEURS];
+const TOUS: &[(&str, u32)] = &[ANALYSEURS, ROUTES];
+
+/// The layer all players share in the visibility manager, next to one per player.
+#[allow(dead_code)]
+pub const COMMUNE: i32 = 1000;
+
+/// What a player remembers of a tile and the post-load pass overwrote with the map: (player, tile,
+/// old value). The pass writes one tile after the other and reads the local player back for the
+/// display, so a write stays until the pass comes to another tile.
+#[allow(dead_code)]
+#[derive(Default)]
+pub struct Attente(Vec<(i32, u32, i32)>);
+
+#[allow(dead_code)]
+impl Attente {
+    pub const fn new() -> Self {
+        Attente(Vec::new())
+    }
+
+    /// Before a write to `tile` (None: the pass is over): the writes to undo now.
+    pub fn a_defaire(&mut self, tile: Option<u32>) -> Vec<(i32, u32, i32)> {
+        if self.0.first().map(|p| p.1) == tile { Vec::new() } else { std::mem::take(&mut self.0) }
+    }
+
+    /// `player`'s memory of `tile` was `old` and the pass changed it. The shared layer follows the
+    /// map: it stays.
+    pub fn noter(&mut self, player: i32, tile: u32, old: i32) {
+        if player != COMMUNE {
+            self.0.push((player, tile, old));
+        }
+    }
+}
 
 fn demande(cfg: &str, nom: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix(nom)?.strip_prefix('=')).last().map(str::trim) != Some("off")
@@ -36,6 +68,20 @@ pub fn suffixe(bits: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn memoire_des_joueurs() {
+        let mut a = Attente::new();
+        assert!(a.a_defaire(Some(5)).is_empty());
+        a.noter(0, 5, -1);
+        a.noter(8, 5, 2);
+        a.noter(COMMUNE, 5, -1);
+        assert!(a.a_defaire(Some(5)).is_empty(), "same tile: the display still reads it");
+        assert_eq!(a.a_defaire(Some(6)), [(0, 5, -1), (8, 5, 2)]);
+        a.noter(1, 6, 3);
+        assert_eq!(a.a_defaire(None), [(1, 6, 3)]);
+        assert!(a.a_defaire(None).is_empty());
+    }
 
     #[test]
     fn reglages_et_suffixe() {

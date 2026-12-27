@@ -299,9 +299,11 @@ unsafe extern "C" fn post_load_hook(events: usize) -> u64 {
     UNDONE.store(0, Ordering::Relaxed);
     lock(&PENDING).clear();
     IN_POST_LOAD.store(pol, Ordering::SeqCst);
+    super::carte_memorisee::debut_passe();
     let r = orig(events);
     IN_POST_LOAD.store(false, Ordering::SeqCst);
     undo_pending(None);
+    super::carte_memorisee::fin_passe();
     let st = std::mem::take(&mut *lock(&STATS));
     let (cleared, profiles) = std::mem::take(&mut *lock(&PREFS_CLEARED));
     if pol {
