@@ -107,6 +107,8 @@ mod relecture;
 mod sources;
 #[path = "carte_memorisee_mac.rs"]
 mod carte_memorisee;
+#[path = "interdiction_recolte_mac.rs"]
+mod interdiction_recolte;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 #[cfg(test)]
@@ -151,7 +153,7 @@ static MARQUE_VERSION: [u8; LONGUEUR_MARQUE] = {
 /// Bits of sources.rs in service, read by the loader, which announces them (macos_salon.rs).
 #[no_mangle]
 pub extern "C" fn BgdSources() -> u32 {
-    relecture::sources() | carte_memorisee::sources()
+    relecture::sources() | carte_memorisee::sources() | interdiction_recolte::sources()
 }
 
 /// Lu par le chargeur pour les écrans du congrès : bit 0, détours des spectateurs posés ; bit 1,
@@ -352,6 +354,10 @@ unsafe fn poser_correctifs() {
     match carte_memorisee::installer(base, &cfg) {
         Ok(m) => log(&format!("remembered map: {m}")),
         Err(e) => log(&format!("remembered map: {e}")),
+    }
+    match interdiction_recolte::installer(base, &cfg) {
+        Ok(m) => log(&format!("ban on clearing: {m}")),
+        Err(e) => log(&format!("ban on clearing: {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
