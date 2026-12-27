@@ -6,7 +6,7 @@ Branch `testbed-bundle`, worktree `.worktrees/bundle`, build `bundle-1`. Mac arm
 ## Now (2026-12-27, evening)
 
 Built (`proxy/src/batch_city_states_mac.rs`, commit `203de76` and before, off by default), unit tests pass. Single player is measured: **0.12 to 0.19 s a turn less with 9 city-states, end states identical** in all
-16 runs. **Never run with two players.** No Civ until the user frees the Steam login (coordinator); nothing is running or queued.
+16 runs. **Never run with two players.** Steam is signed in again since 18:12; this test comes after the congress and the saves of the 10-AI game.
 
 **Recommendation:** keep it as a test option, for matches between humans with city-states; decide after the one test below. In single player with AIs it is 2 to 5 % of a late turn: not worth a pull request for that alone.
 
