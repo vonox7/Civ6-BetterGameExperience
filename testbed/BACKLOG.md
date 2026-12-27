@@ -5,7 +5,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 ## Now (2026-12-27, 21:05)
 
 **Fewer things at once** (user, 21:00). Only one topic is active: **a pull request with the culture AI fix** (`analyseurs_charges`, branch `culture-ai-after-load`, worktree `.worktrees/pr-culture-ai`): build it alone on
-`origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. State 22:00: commit a452a19, 5 files, +85/-29, in review. Repair really off, client restarted on turn 90: `origin/main` 16 culture AI archives on 90 and 1 on every turn to 100 (1227-211253), with the fix none (1227-210809);
+`origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. **Opened 21:36 as [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1)**, commit 1c62dfd, 7 files, reviewed. Repair really off, client restarted on turn 90: `origin/main` 16 culture AI archives on 90 and 1 on every turn to 100 (1227-211253), with the fix none (1227-210809);
 only `Visibility` differs on the turn of the return, with and without it. Also: in a congress held on the turn a save is loaded, no AI chose an option (72 of 378 lines on turn 81), now all do. PR text drafted, with reproducer.
 **Also under way:** reproducers for BBG #690 and BGE #44 (user), files in `testbed/upload/` of the data folder. Everything else below is **paused**, also where it says "being worked on" or "next". Take up one topic at a time.
 Order after the pull request (suggestion): remembered roads and Pyramids, changed network address, the user plays `event_limit=350`, lost AI opinion (A1), 10-AI saves with 2 players, city-state batches.
@@ -69,6 +69,7 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
 
 - Relays (`8704156`), before they ship: `resynchro_volume` counts AI caches and visibility, and would probably have caused a needless reload on turn 60 of that match. Ignore `AI::*`, `BehaviorTree`,
   `Control::*`, `Visibility::*`; reload at once when units, map or cities differ.
+- **Bug in BGE's `main`, Windows only, found while reading:** `production_modifiers` and `progression_unites` clear `ST_POL` when their hooks are missing, but `vision_guerre` runs later and sets it again. Own small pull request.
 - Sync hash cache on Apple Silicon: works with 3 seats, 83,848 hashes compared, 0 wrong. Saves 30 ms a turn there; estimated 0.12 to 0.24 s with 6 to 10 players, up to 0.7 to 1.3 s late in a match. A provoked difference is still to be run.
 
 **Started, not finished**
@@ -100,6 +101,7 @@ The user's own, opened on 2026-12-26. Both fixes are in the default configuratio
 | pull request | what it fixes | in our tests |
 |---|---|---|
 | [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
+| [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1) | Loaded game: the AI keeps its World Congress analysis (`culture-ai-after-load`, 1c62dfd), reviewed twice, on the fork only | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
 Both open on 2026-12-27, 11:00, mergeable, no review yet; the CI of #44 waits for approval by the maintainer. Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
