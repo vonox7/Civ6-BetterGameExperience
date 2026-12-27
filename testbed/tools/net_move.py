@@ -5,7 +5,7 @@
     phases   host, client: that game gets another address, the old one is dead        both: each gets one, as on two machines
              one: this machine, with both games, gets another address (they still reach each other over 127.0.0.1)
              host_keep, client_keep: packets leave from another address, the old one still works (a second adapter took over)
-    save=cong_calm_t81   build=baseline (of builds/)   cfg=<lines,...> for BGE in both games
+    save=cong_calm_t81   build=baseline (of builds/; x:y: x in a, y in b)   cfg=<lines,...> for BGE in both games
     seconds=42           how long the address stays changed; the game warns after about 36 s
     limit=420            the whole run ends after that many seconds
     back=1               then the old address returns, and how long the match takes to go on is measured; 0: the run ends there
@@ -18,11 +18,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 os.environ["CIV_SHIM"] = "shim-moved"
 import civ
-from civ import A, B, ALL, BED, both, wait
+from civ import A, B, ALL, BED, both, marked, wait
 MOVED = BED / "moved.txt"
 os.environ["CIV_MOVED"] = str(MOVED)
 opt = dict(a.split("=", 1) for a in sys.argv[2:])
-phases, build = sys.argv[1].split("+"), BED / "builds" / opt.get("build", "baseline")
+phases, build = sys.argv[1].split("+"), ":".join(str(BED / "builds" / x) for x in opt.get("build", "baseline").split(":"))
 NEW = {"a": "10.99.99.1", "b": "10.99.99.2"}
 WAITS = "tostring(Players[0]:IsTurnActive()) .. ' ' .. tostring(Players[1]:IsTurnActive()) .. ' ' .. tostring(Network.IsPlayerConnected(1 - Network.GetLocalPlayerID()))"
 
@@ -56,6 +56,11 @@ def say(*what):
 
 
 def end_turn(): both(lambda p: p.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"))
+def step(seconds, every=0.2):
+    """Whether the turn ended. The World Congress waits for a vote of every player, also in the middle of a phase."""
+    if wait(over, seconds, every): return True
+    if any(both(lambda p: marked(p.lua("InGame", civ.VOTE)))): say("  voted in the World Congress")
+    return False
 def warnings(p): return (p.logs / "net_message_debug.log").read_text(errors="replace").count("timeoutTime >")
 
 
@@ -84,7 +89,7 @@ try:
             time.sleep(1)
             t = time.monotonic()
             end_turn()
-            civ.need(wait(over, 60, 0.2), "a normal turn")
+            civ.need(any(step(5) for _ in range(12)), "a normal turn")
             csv.write(f"{turn},{time.monotonic() - t:.2f}\n")
             say(f"turn {turn}: {time.monotonic() - t:.1f} s, address as it was")
             time.sleep(3)
@@ -93,7 +98,7 @@ try:
             time.sleep(0.5)
             t = time.monotonic()
             end_turn()
-            while time.monotonic() - t < float(opt.get("seconds", 42)) and not wait(over, 5, 0.5):
+            while time.monotonic() - t < float(opt.get("seconds", 42)) and not step(5):
                 for p in ALL: say(f"  {time.monotonic() - t:4.0f} s, {p.name}: host's turn active, client's turn active, other connected: {p.ask('InGame', WAITS)}; "
                                   f"new warnings {warnings(p) - warned[p.name == 'b']}")
             if over():
@@ -104,7 +109,7 @@ try:
             move(None)
             if "STUCK" in result[-1] and opt.get("back", "1") == "1":
                 t = time.monotonic()
-                healed = wait(over, 90, 0.5)
+                healed = any(step(5) for _ in range(18))
                 result[-1] += f", old address back: {'went on' if healed else 'still stuck'} after {time.monotonic() - t:.0f} s"
                 say(result[-1])
                 if not healed: break
@@ -115,7 +120,7 @@ finally:
     move(None)
     (run / "result").write_text("; ".join(result) + "\n")
     if not (run / "turns.csv").exists(): (run / "turns.csv").write_text("turn,rollover_s\n")
-    civ.archive(run, ALL, began, civ.build_name(build))
+    civ.archive(run, ALL, began, ':'.join(map(civ.build_name, build.split(':'))))
     for p in ALL:
         p.stop()
         (p.bge / "rollover_proxy.cfg").write_text(kept[p])
