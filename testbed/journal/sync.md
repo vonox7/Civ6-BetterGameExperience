@@ -1,12 +1,22 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-27, 18:57)
+## Now (2026-12-27, 19:03)
 
 - Order: remove the causes of the differences, not repair them. Every run with BBG #690. The causes are below, class by class. **No product code yet:** the proposals wait for the coordinator.
 - **Most important cause: the rating of the Pyramids.** It is the only one here that was seen to reach decisions of an AI (18:56).
-- Cache: clean in `verify` and with `on` (3 seats, 20 turns each). It saves 30 ms a turn there. `off`, one more reload and the provoked differences are queued (scratchpad `series3.sh`).
+- Cache: clean in `verify` and with `on` (3 seats, 20 turns each). It saves 30 ms a turn there. `off` and the provoked differences (`hurt@84`, `rng@84`) were not run.
 - **Not verified:** whether links or table lengths of the barbarians' BehaviorTree differ; that `m_resolutionAnalyzers` is the variable in AI::CultureAi; every Windows address.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
+
+## 2026-12-27, 19:01 One reload with the repair on: AI::CultureAi of player 8
+
+`congress.py 103 save=cong_calm_t81 seed=20 go=1 until=random build=sync-relays-1 cfg=sync_notes=debug do=camps@82+camps@83+reboot@90+camps@96+camps@97+camps@98+camps@99+camps@100`, run 1227-185653-congress, BBG #690.
+
+- Result ok, random numbers equal on all 19 turns, no desync. The barbarians' BehaviorTree did not differ this time.
+- Turn 90: 16 CultureAi and 9 Visibility archives. From 91 on only CultureAi of player 8, at every check to the end.
+- The host sent all 20 variables of the archive three times and gave up ("stock delta"). The client still found no differing variable. That fits only a reader that changes what it reads: the client reads the host's copy, resets it and compares it with its own reset copy.
+  So the reset of `m_resolutionAnalyzers` is now very likely the cause. The name of the variable is still not in a log.
+- So the repair does not help here. It hides nothing either: each difference is in the log before the repair.
 
 ## 2026-12-27, 18:56 Hash cache on, 3 seats, turns 121 to 141; the Pyramids reach a decision
 
@@ -29,7 +39,7 @@ Read from the arm64 GameCore and from the logs of the player's own match (12-26,
 | AI::CityBuild `m_buildingEvaluations` | the rating of the **Pyramids** only | read at a moment that depends on the machine | which building: certain. Moment: guessed |
 | Visibility, players | road layer, few tiles | the pass after a load shows today's roads | data and code, field name inferred |
 | Visibility 1000 | improvement layer | removed improvements stay on the running host | data and code |
-| AI::CultureAi | player 8, constant hashes, for ever | the read of an analyser resets its last four fields | code certain, variable guessed |
+| AI::CultureAi | player 8, constant hashes, for ever | the read of an analyser resets its last four fields | code certain, variable very likely |
 | BehaviorTree of the barbarians | `m_definitions`, every turn, same text | links to the shared tables, or their length | narrowed down by the code |
 
 - **AI::Targets.** 24 differences on 11 turns, all in the player's match. On each of these turns the owner of the differing archive is an AI with which one of the two humans had a trade open,
@@ -46,7 +56,7 @@ Read from the arm64 GameCore and from the logs of the player's own match (12-26,
   Proposal: write "none" for 1000 there. Then host and loaded game have what is on the map.
 - **AI::CultureAi, `m_resolutionAnalyzers` (A2).** The reader of an analyser (`0x3ea4ac`) reads all its fields and then sets the last four to 0, -1, 0, 0 (`0x3ea5f8`, Windows `180411781`).
   The other players recalculate them, player 8 does not. A repair goes through the same reader and is reset again. Proposal: skip the reset also during a load; the detour for the re-read in place is already there (`relecture`, both systems).
-  The code is certain; that this variable is the differing one is a guess until a log names it.
+  The code is certain; that this variable is the differing one is very likely since 19:01.
 - **BehaviorTree (A3).** The text shows each field's raw index. The hash (`0x868920`) writes the index only if the field is linked to its table and the table is longer than the index, otherwise -1.
   So the same text with another hash means that links or table lengths differ. The links are lost at each read (`0x33ad0`) and set again by `0x3278c`: after creation from a stream (`0x81ef1c`) and from a listener of the variable (`0x2e62c`).
   Which of the two is missing after the load: open. Next: log link, length and index of each field for player 63 on both machines. The fix follows from it: link again, or give the table the host's length, at the end of the load.
