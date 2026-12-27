@@ -612,6 +612,46 @@ UNBLOCK = """
     end"""
 
 
+# What the checksum `plots` of state.lua is made of, tile by tile.
+PLOTS = """
+    local rows = {'@local player ' .. tostring(Game.GetLocalPlayer())}
+    for i = 0, Map.GetPlotCount() - 1 do
+        local p = Map.GetPlotByIndex(i)
+        rows[#rows + 1] = string.format('@plot %d,%d improvement %d feature %d owner %d resource %d', p:GetX(), p:GetY(), p:GetImprovementType(), p:GetFeatureType(), p:GetOwner(), p:GetResourceType())
+    end
+    print(table.concat(rows, '\\n'))"""
+
+
+def compare(run, state):
+    """The lines of state.lua that differ between the games of a match. If any do, the states and all tiles are kept in the run.
+    Tiles count as the rules know them: the interface of an eliminated player may show a tile as it was (a harvested resource, runs 1227-112323 and -112613)."""
+    ask = lambda code, where="InGame": both(lambda p: marked(p.lua(where, code, 30)))
+    differ = lambda answers: sorted({line for x in answers for line in set(x) ^ set(answers[0])})
+    different = differ(states := ask(state))
+    late = time.monotonic()  # One game may still be playing the turn of an AI: seen 3 s behind while other games used the cores (run 1227-122113).
+    while different and time.monotonic() - late < 20 and not all(line.startswith("plots ") for line in different):
+        time.sleep(3)
+        different = differ(states := ask(state))
+        if not different: print(f"the games agree only after {time.monotonic() - late:.0f} s: one was behind", flush=True)
+    if not different: return []
+    began, shown = time.monotonic(), None
+    while all(line.startswith("plots ") for line in different):
+        tiles = [x[1:] for x in ask(PLOTS, "GameCore_Tuner")]  # Without the line about the local player.
+        shown = shown or [x[1:] for x in ask(PLOTS)]
+        late = time.monotonic() - began
+        if not differ(tiles):
+            print(f"only the interface differs, the rules agree after {late:.0f} s more:", *differ(shown)[:6], sep="\n  ", flush=True)
+            return []
+        if late > 12:
+            print("tiles differ:", *differ(tiles)[:20], sep="\n  ", flush=True)
+            for p, x in zip(ALL, tiles): (run / f"{p.name}.plots").write_text("\n".join(x))
+            break
+        time.sleep(2)
+        different = differ(states := ask(state)) or different
+    for p, x in zip(ALL, states): (run / f"{p.name}.state").write_text("\n".join(x))
+    return different
+
+
 def play(turns=10, seed=1):
     """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
     quiet(ALL)
@@ -626,14 +666,8 @@ def play(turns=10, seed=1):
             need(wait(lambda: all(both(lambda p: p.ask("InGame", seeded))), 30), "Lua in both games")
             for _ in range(int(turns)):
                 turn = need_turn()
-                a, b = (both(lambda p: marked(p.lua("InGame", state, 30))) * 2)[:2]  # One player alone: compared with itself.
-                if a != b:  # Once more: one game may still have been handling the start of the turn.
-                    time.sleep(3)
-                    a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
-                if a != b:
-                    (run / "a.state").write_text("\n".join(a))
-                    (run / "b.state").write_text("\n".join(b))
-                    different = sorted(set(a) ^ set(b))
+                different = compare(run, state)
+                if different:
                     print("\n".join(different[:20]))
                     result = f"DESYNC at turn {turn}, {len(different)} lines differ"
                     break
