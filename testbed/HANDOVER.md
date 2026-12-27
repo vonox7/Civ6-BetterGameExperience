@@ -45,6 +45,8 @@ The user decided these on 2026-12-26.
 - Never write to the player's saves, options, mods, game files or installed BGE (`BetterGameExperience/dylib`).
 - All games at Online speed, windowed, side by side. No game left over that burns CPU.
 - Test on own games, with only the mods installed here.
+- **Every fix is written for macOS and Windows** (user, 2026-12-27), even though Windows cannot be tested here: the rule in shared code, Windows sites by pattern as in the rest of BGE, unit tests and a cross build
+  (`cargo check` for the Windows target) at least. Commit and journal say "Windows: not run". A fix that changes the simulation is active only when all players have it (POL).
 - **Root causes, not repairs** (user, 2026-12-27): the goal is a match without any difference between players by design, also no "harmless" ones. Every run uses BBG with #690 (`builds/bbg-pr690`, the
   default), so any difference left is a new cause: keep both logs and the save before it, find it, fix it at its source. No more runs with `CIV_BBG=none`. Repair and reload features never count as a fix.
 - While GeForce NOW is open it holds the Steam login: never open, restart or sign in to Steam. Single player still works with `CIV_OFFLINE=1`, two players do not.
