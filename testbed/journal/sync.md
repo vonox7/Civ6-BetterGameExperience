@@ -1,12 +1,74 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-27, 19:03)
+## Now (2026-12-27, 21:20)
 
-- Order: remove the causes of the differences, not repair them. Every run with BBG #690. The causes are below, class by class. **No product code yet:** the proposals wait for the coordinator.
-- **Most important cause: the rating of the Pyramids.** It is the only one here that was seen to reach decisions of an AI (18:56).
-- Cache: clean in `verify` and with `on` (3 seats, 20 turns each). It saves 30 ms a turn there. `off` and the provoked differences (`hurt@84`, `rng@84`) were not run.
-- **Not verified:** whether links or table lengths of the barbarians' BehaviorTree differ; that `m_resolutionAnalyzers` is the variable in AI::CultureAi; every Windows address.
+- Stopped on order to do fewer things at once. Only one thing goes on: **a pull request for `analyseurs_charges`**, branch `culture-ai-after-load`, worktree `.worktrees/pr-culture-ai`.
+- All fixes below are commits on `testbed-sync-relays` (worktree `.worktrees/sync-relays`, HEAD 30e8fbc), not pushed. Each has its own bit and off switch (`<name>=off`), all under POL. **Windows: none of them was run.**
+- Every run: BBG #690 (needs `CIV_CONTROL=1`; never `CIV_BBG=none`), Online speed, one lock with the other agents.
+- **`reparation_synchro=off` works only in builds with the feature `diag`.** All runs with sync-relays-1 and sync-src-* below 6 had the repair ON, whatever their command says. A count of 0 stays valid, and so does the first check after a restart. Later counts above 0 are with repair. For a build without repair: `tools/build.sh` without `--no-default-features`.
+- Two matches with the same save and seed do **not** repeat (their random numbers part at the congress on 81), so two matches cannot be compared to show that a fix leaves the AI alone.
+
+### Where each thing stands
+
+`C` stands for `cfg=reparation_synchro=off,sync_notes=debug`; every command is `python3 -u testbed/tools/congress.py …` from `.worktrees/sync` with `go=1 until=random`. sync-src-6d has all six fixes and the repair really off.
+
+| fix | cause | commit | shown | missing, next command |
+|---|---|---|---|---|
+| `analyseurs_charges` (1), macOS and Windows | the game empties four fields of `AI::CultureAi.m_resolutionAnalyzers` after reading them, also from a save | 6a7e5f5, c3c499c | below, 21:10 | the pull request |
+| `routes_memorisees` (2), macOS | a loaded game rebuilds the routes players remember | c9ebb80 | 192158 (sync-src-3): 0 after the restart; without it 191308 | with 4 and all others: `103 save=cong_calm_t81 seed=21 build=sync-src-6d C do=reboot@90` |
+| `couche_commune` (4), macOS | the shared map layer is told what is built, not what disappears | e59eea2 | same runs; 192825: rejoin@85, 0 on b and d | same command |
+| `interdiction_recolte` (8), macOS | a ban on clearing stores no yield and amount, the entry keeps stack memory | 2c5169f | cause read in the code and seen in 192158; **the fix has not met a ban in a game** | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C do=ban@83`, then the same with `,interdiction_recolte=off` |
+| `charges_batisseurs` (16), macOS | race between threads while cities rate the Pyramids | 42e8243 | 204702 (sync-src-4, 3 seats): 0 at 20 checks; without it 193210, 193510, 202554 differed with the same save and seed | one more match with sync-src-6d |
+| `accord_essai` (32), macOS | rating a deal in the open trade window writes cities into `AI::Targets` of the AI, on that machine only (read in the code) | 74e1ffb | unit tests only | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C,accord_essai=off do=trade@82+trade@83` must differ, without the switch must not. `do=trade` itself was never run. |
+| A3, `BehaviorTree.m_definitions` of player 63 | open: links of a node's fields or lengths of the tables | none | nothing yet | `103 save=cong_calm_t81 seed=21 build=sync-diag-4 C,diag_arbres=on do=reboot@90`, then compare `diag_arbres_*.log` in the `bge` folder of a and b |
+
+- **Acceptance test, not run:** all fixes, repair really off, 0 at every check: `103 save=cong_calm_t81 seed=21 build=sync-src-6d C do=reboot@90` and `103 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C do=rejoin@85`.
+- **Control that the fixes leave the AI alone, not run:** one match with other bits on each machine: `97 save=cong_calm_t81 seed=22 build=sync-src-6f C,sources_ici=47 cfg_b=reparation_synchro=off,sync_notes=debug,sources_ici=1`. Bit 1 must be on both (21:10); 16 is left out, it changes the rating of the Pyramids on purpose. Expected: only Visibility.
+- Single player with all fixes, not run: `python3 testbed/civ.py bench late_t136 5 <builds>/sync-src-7d`.
+- Order of the user: the fixes are always active, also in single player and hotseat (30e8fbc). In a network game only those every machine announces.
+- Diagnostics for the above: `testbed/wip/` (`a3_trees_diag.patch` with `diag_arbres_mac.rs`, `pyramids_diag.patch` with `diag_pyramides_mac.rs`, `sources_forced.patch`; all apply on `testbed-sync-relays`; `diffs.py <run>` lists what differed per turn).
+- Missing for Windows: listed per fix at the top of `proxy/src/sources.rs`.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
+
+## 2026-12-27, 21:10 After a load the AIs do not choose in a congress of the same turn
+
+- `cong_calm_t81` and `cong3_t81` load on turn 81 with the first stage of a congress open. **Without `analyseurs_charges` no AI chose an option there: 72 of 378 lines (54 with 3 seats) say `OptionChosen = -1`, one vote each. With c3c499c all AIs chose, 0 lines.** 20 matches without, 7 with it, no exception (`81-stage1-voted.a` of each run folder).
+- Run 1227-205706-congress (sync-src-4f, a with bits 1 to 8, b with none): the congress differed on 81 for exactly this reason: AIs of a chose, those of b did not. It was meant as the control for the AI's play and does not serve for that. From 82 to 96 only one Visibility archive differed at six checks, random numbers equal at all 15 turns (repair on).
+- So this is more than a difference to repair: a player who comes back on the turn of a congress may have AIs that vote otherwise than on the host. That a rejoin does this in a match was not run.
+- The variable is named in the log of run 1227-191308-congress: `m_resolutionAnalyzers`. Its first version (6a7e5f5) never applied to a save.
+
+## 2026-12-27, 20:55 Results of the first four fixes
+
+| run | build | match | archives that differed |
+|---|---|---|---|
+| 185653 | sync-relays-1 (none) | restart on 90 | 25 on 90, 1 on every turn to 102 |
+| 191308 | sync-src-1 | same | 17 on 90, 1 on 91, then 0 |
+| 192158 | sync-src-3 (1, 2, 4) | same | 0 after the restart; six `Player` on 101 |
+| 203735 | sync-diag-2 (1 to 8) | same | 0 at all 13 checks, 90 to 102 |
+| 192825 | sync-src-3 | 3 seats, rejoin@85 | 0 on b and d |
+| 193817 | sync-src-3 | 3 seats, hurt@84 | `Unit 3-1-1310720` on b only, as provoked |
+| 204702 | sync-src-4 (1 to 16) | 3 seats, no reload | 0 at 20 checks on b and d |
+
+- After the ban: other places in the game where a structure is copied from the stack with unwritten parts were searched by script (`testbed/wip/uninit.py`, arm64). Apart from fill bytes and values behind a flag, the ban is the only one found. The script does not see memory from the heap, nor fields skipped in objects.
+
+## 2026-12-27, 20:30 Pyramids: the cause is a race between threads (proven)
+
+`congress.py 91 save=cong3_t81 seats=3 seed=33 go=1 until=random build=sync-diag-2 cfg=…,diag_pyramides=on`, run 1227-202554-congress, BBG #690. The diagnostic build logs every request of the effect (`0x6a3dc0`), every renewal of a city's best improvement, the thread and the calling functions, on all three machines.
+
+- 683 lines on each machine, same calls in the same number. **All requests come from the AI's jobs, none from the interface.**
+- The AI rates the buildings of all cities in jobs that run at the same time on several threads (`0x335308`, then `0x339f48` per tile). The Pyramids are worth the best improvement still to make in any city of the player, and the jobs of these cities renew that number in the same moment.
+- Turn 82, player 2, city 196610: host 4481, both clients 5538. On the host its job came 3 ms before the one of city 65536 had renewed its number: 102012 (turn before) instead of 126076. Exactly this one number then differed in the archive (4561 against 5618).
+- So the guess in the table of 18:47 ("moment depends on the machine") was right, its reason was open; **the interface as the cause is refuted**.
+- Correction for `causes.md` C2: not "only cities of humans", also cities of AIs (AI 5 in the player's match, AI 4 in 1227-185002); always and only the Pyramids; cause is the race above, not the interface.
+- Fix `charges_batisseurs` (42e8243): the numbers are noted before the jobs of a player start, and the jobs use the noted ones. The save holds them, so a loaded game has the same.
+- **It changes the AI a little, also in single player:** on a turn that changes the best improvement of a city, the Pyramids are rated with the number of the turn before. So far each job took whichever was there, mostly the new one.
+
+## 2026-12-27, 20:15 Six `Player` archives on turn 101: the ban on clearing a feature
+
+- Variable `m_aChopBehaviors`, all six majors, run 1227-192158. Client `m_eYield=2065845056, m_iAmount=118`, host `2030472320, 117`.
+- On turn 101 the congress of this match banned clearing woods. The other three matches with a congress on 101 (181828, 185653, 191308) had other resolutions. So neither the restart nor a fix of ours is involved.
+- The effect passes yield -1 and amount 0, but the function that adds the entry (`0x9c0b74`, x86_64 `0x9b7c50`) skips these two for a ban. The entry keeps what was on the stack. Certain from the code.
+- Fix `interdiction_recolte` (2c5169f): the two values are stored.
 
 ## 2026-12-27, 19:01 One reload with the repair on: AI::CultureAi of player 8
 

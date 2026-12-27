@@ -1,0 +1,35 @@
+diff --git a/proxy/src/macos.rs b/proxy/src/macos.rs
+index 5fd5213..ab78f7c 100644
+--- a/proxy/src/macos.rs
++++ b/proxy/src/macos.rs
+@@ -373,6 +373,10 @@ unsafe fn poser_correctifs() {
+         Err(e) => log(&format!("avancement : {e}")),
+     }
+     // Diagnostic, hors correctifs POL : seulement sur demande.
++    if let Some(b) = cfg.lines().find_map(|l| l.trim().strip_prefix("sources_ici=")?.parse().ok()) {
++        pol::FORCEES.store(b, std::sync::atomic::Ordering::Relaxed);
++        log(&format!("diagnostic : fixes of sources.rs forced here to {b}"));
++    }
+     if diag_settle::demande(&cfg) {
+         match diag_settle::installer(base) {
+             Ok(m) => log(&format!("diagnostic : {m}")),
+diff --git a/proxy/src/pol_mac.rs b/proxy/src/pol_mac.rs
+index e0f6e13..b44cd65 100644
+--- a/proxy/src/pol_mac.rs
++++ b/proxy/src/pol_mac.rs
+@@ -76,9 +76,15 @@ pub fn departs() -> bool {
+     on
+ }
+ 
++/// Diagnostic only (`sources_ici=<bits>`): in service here whatever the other machines have.
++pub static FORCEES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
++
+ /// The fixes of sources.rs in service for this game: those all its machines have, only with the POL
+ /// fixes (export `BgdSourcesActifs` of the startup proxy). Without that export: none.
+ pub fn sources() -> u32 {
++    if FORCEES.load(Ordering::Relaxed) != u32::MAX {
++        return FORCEES.load(Ordering::Relaxed);
++    }
+     static EXPORT: AtomicUsize = AtomicUsize::new(0);
+     if !actifs() {
+         return 0;

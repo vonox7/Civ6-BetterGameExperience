@@ -1,0 +1,26 @@
+diff --git a/proxy/src/macos.rs b/proxy/src/macos.rs
+index 24a079b..9ce17a4 100644
+--- a/proxy/src/macos.rs
++++ b/proxy/src/macos.rs
+@@ -105,6 +105,8 @@ mod executions;
+ mod relecture;
+ #[path = "sources.rs"]
+ mod sources;
++#[path = "diag_arbres_mac.rs"]
++mod diag_arbres;
+ #[path = "carte_memorisee_mac.rs"]
+ mod carte_memorisee;
+ #[path = "interdiction_recolte_mac.rs"]
+@@ -381,6 +383,12 @@ unsafe fn poser_correctifs() {
+         Err(e) => log(&format!("avancement : {e}")),
+     }
+     // Diagnostic, hors correctifs POL : seulement sur demande.
++    if diag_arbres::demande(&cfg) {
++        match diag_arbres::installer(base) {
++            Ok(m) => log(&format!("diagnostic : {m}")),
++            Err(e) => log(&format!("diagnostic : {e}")),
++        }
++    }
+     if diag_settle::demande(&cfg) {
+         match diag_settle::installer(base) {
+             Ok(m) => log(&format!("diagnostic : {m}")),
