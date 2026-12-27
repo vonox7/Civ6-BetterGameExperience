@@ -592,7 +592,7 @@ def play(turns=10, seed=1):
             need(wait(lambda: all(both(lambda p: p.ask("InGame", seeded))), 30), "Lua in both games")
             for _ in range(int(turns)):
                 turn = need_turn()
-                a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
+                a, b = (both(lambda p: marked(p.lua("InGame", state, 30))) * 2)[:2]  # One player alone: compared with itself.
                 if a != b:  # Once more: one game may still have been handling the start of the turn.
                     time.sleep(3)
                     a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
@@ -632,7 +632,7 @@ def play(turns=10, seed=1):
 
 
 def need_turn():
-    turns = wait(lambda: (lambda t: t if t[0] and t[0] == t[1] else None)([p.turn() for p in ALL]), 60)
+    turns = wait(lambda: (lambda t: t if t[0] and len(set(t)) == 1 else None)([p.turn() for p in ALL]), 60)
     if not turns:
         raise TunerError("the games do not agree on the turn")
     return turns[0]
