@@ -159,7 +159,8 @@ Speed the same way: a result counts once it holds on at least two different late
 3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
 4. (First ones done with 60 turns, see `Now` 1.) Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
 5. **World congress differs between players** (seen by the user in real matches). Leads 1 to 3 in journal/streams.md. Not reproduced, cause unknown.
-6. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing.
+6. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing. **New lead** (1227-190156): the same ENet warning appears when a computer's network address changes during a match, and the
+   match never recovers. Whether that happened on turn 59 is not known: macOS no longer has the network log of that hour. Idea, not started: BGE tells the players that nothing arrives any more, instead of a silent wait.
 
 **Crash**
 1. (Closed: the crash at turn 109.)

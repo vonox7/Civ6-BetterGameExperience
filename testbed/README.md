@@ -116,6 +116,8 @@ Run from `testbed/`. Run folders are those of `runs/`, addresses those of the ar
 
 - Two games logging on to 2K at the same instant: one is refused, and hosting then hangs. `start` waits 5 s
   between them and restarts a game that is not logged on.
+- **All games of a match hang, each sends and none receives** (net_message_debug.log: `timeoutTime > ENET_PEER_TIMEOUT_MINIMUM / 2`, growing): the Mac's address changed. A LAN match keeps the address of its start; on
+  2026-12-27 at 19:03 the wired adapter was unplugged (1227-190156) and the match never recovered. Compare `szPrivateAddress` in net_connection_debug.log with `ifconfig`, then repeat the run. Do not plug or unplug a dock during a match.
 - `SIGTERM` only opens the "Exit to Desktop" dialog. `stop` quits through Lua, then kills.
 - The address of every patch is checked against the bytes of game 1.0.12.54 (arm64). After a game update, the
   start log (`<home>/stdout.log`) says `FAILED`, and Lua stops answering once in a game.
