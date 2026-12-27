@@ -28,6 +28,7 @@
         kill_a    a loses all units and cities at the start of that turn, by the same cheat in every game. kill_b: b
         conquer   the first AI takes the city of a city-state, by the same cheat in every game: something to call a special session about
         rng       b alone draws one random number of the game too many: what a desync of another cause does to the congress (use go=1)
+        hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
         plots     writes every tile as the interface and as the rules of each game know it
         weak_a    a loses all its units (weak_a@all: every turn), for its neighbours to take its cities. weak_b: b
@@ -167,6 +168,9 @@ CONQUER = """
         end
     end
 """
+HURT = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+        if not Players[id]:IsHuman() then for _, u in Players[id]:GetUnits():Members() do u:ChangeDamage(15) print('@hurt unit ' .. u:GetID() .. ' of ' .. id) return end end
+    end"""
 # Asks for a special session about everything the player could propose, as the tab "available proposals" of the popup does.
 PROPOSE = """
     local me = Game.GetLocalPlayer()
@@ -308,7 +312,7 @@ try:
         left = re.search(r"\d+", A.ask("InGame", "Game.GetWorldCongress():GetMeetingStatus().TurnsLeft") or "")
         soon = left and int(left[0]) == 0 and (turn == first or before == 1)  # 0 on every turn while no congress is held yet.
         before = left and int(left[0])
-        for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)")):
+        for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)"), ("hurt", HURT)):
             if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
