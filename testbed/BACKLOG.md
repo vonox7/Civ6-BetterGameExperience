@@ -30,7 +30,8 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    - Congress: the synchronized random numbers part 4 to 9 turns before the congress in 4 of 4 matches without #690 (first on turns 92, 93, 93, 97), in 0 of 3 with it. The congress is only a late symptom. Nothing to add
      to #690. From now on every multiplayer run compares the random numbers each turn (`testbed-congress`, being built).
    - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
-     A1 an effect of the whole game without its subject after a rejoin during the congress (1 of 2, stays for 22 turns; `testbed-congress`, being traced).
+     A1 (reproduced in 2 turns, 1227-191022): loading a match forgets whom the AI opinion "razed one of my cities" (`STANDARD_DIPLOMATIC_RAZED_MY_CITY`, base game) is about. Nothing to do with the congress. A player who
+     returns alone then differs; an AI could act differently after a second razing (not seen). Load step and fix being worked out (`testbed-congress`).
    - Causes found (`testbed-sync`, `journal/sync.md` there), fixes at the source being built on `testbed-sync-relays`, none tested yet: **the AI's rating of the Pyramids** depends on when a machine computes it; it reached the
      price of an AI's order once (1227-185002), so it is not harmless. Culture AI: its reader resets four fields after reading (repair cannot fix it). Remembered roads and removed improvements are written at other
      moments on a loaded game. `AI::Targets`: an open trade window teaches the AI on that player's machine only (fits all 24 differences in the player's match). Barbarians' behaviour tree: narrowed down.
