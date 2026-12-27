@@ -7,6 +7,9 @@
     build=baseline    a folder of builds/. cfg=<lines,...> goes into the settings of BGE in all games, cfg_b instead of it into b
     keep=<name>       keeps saves/<name>_t<turn> before each congress and every 25 turns
     seed=1            of the bots and their votes
+    poor=1            the bots only have the favor they earn, else each gets 150 before a congress, by the same cheat in every game
+    blind=1           asks for the results only: to ask runs the scripts that make the lists of targets, for every player
+    screens=1         leaves the screens of the congress to the game; a picture of each game after `before` and `results`
     go=1              goes on after a difference
     seconds=1500      everything is stopped after that
     do=<what>@<turn>+...   what a plain run does not do, at the congress at the end of <turn> (or `all`):
@@ -82,12 +85,14 @@ def prepare(players):
     """Again after every load: the bots vote without the screens, which would stay open."""
     for p in players:
         p.lua("InGame", f"TB_seed = {seed} TB_vote = {seed}")
+        if "screens" in opt: continue
         for screen, name in (("WorldCongressIntro", "OnOpen"), ("WorldCongressPopup", "ShowPopup")): p.lua(screen, f"function {name}() end")
 
 worst = "ok"
 def congresses(turn, when):
     """Asks all games for the congress; the lines that differ. Kept when they do, and always around a vote."""
     global worst
+    if "blind" in opt and when != "results": return []
     ask = lambda: both(lambda p: marked(p.lua("InGame", congress, 30)))
     core = lambda lines: [l for l in lines if l.startswith("core ")]
     answers = ask()
@@ -98,6 +103,8 @@ def congresses(turn, when):
     if different:
         worst = f"CONGRESS DIFFERS at turn {turn} ({when}), {len(different)} lines"
         say(worst); [say("   ", l) for l in different[:12]]
+    if "screens" in opt and ("before" in when or when == "results"):
+        for p in ALL: p.shot().rename(run / f"{turn}-{when}.{p.name}.png")
     if when != "turn":
         for p, x in zip(ALL, answers): say("  ", p.name, "sees:", "; ".join(l[7:] for l in x if l.startswith("screen ")))
     return different
@@ -118,6 +125,18 @@ KILL = """
     for _, u in ipairs(units) do UnitManager.Kill(u, false) end
     for _, c in ipairs(cities) do CityManager.DestroyCity(c) end
     print('@killed ' .. #units .. ' units and ' .. #cities .. ' cities')
+"""
+# Asks for a special session about everything the player could propose, as the tab "available proposals" of the popup does.
+PROPOSE = """
+    local me = Game.GetLocalPlayer()
+    if not Players[me]:IsAlive() then return end
+    for kind, c in pairs(Game.GetWorldCongress():GetEmergencies(me).Proposals or {}) do
+        for _, p in pairs(c.ProposalsOfType or {}) do
+            print('@proposal ' .. tostring(kind) .. ' type ' .. tostring(p.Type) .. ' against ' .. tostring(p.Target) .. ' disabled ' .. tostring(p.Disabled) .. ' favor ' .. Players[me]:GetFavor())
+            if not p.Disabled then UI.RequestPlayerOperation(me, PlayerOperations.WORLD_CONGRESS_DISCUSSION_SELECTION, {
+                [PlayerOperations.PARAM_OTHER_PLAYER] = p.Target, [PlayerOperations.PARAM_DISCUSSION_TYPE] = p.Type}) end
+        end
+    end
 """
 def hang(p, on=True): os.kill(p.pid(), signal.SIGSTOP if on else signal.SIGCONT)
 UNREADY = "UI.RequestAction(ActionTypes.ACTION_UNREADYTURN)"
@@ -162,6 +181,8 @@ def session(turn, stage):
 def one_turn(turn):
     """False when the match cannot go on."""
     both(lambda p: marked(p.lua("InGame", bot, 30)))
+    for p, lines in zip(ALL, both(lambda p: marked(p.lua("InGame", PROPOSE)))):
+        for line in lines: say(f"turn {turn}: {p.name}", line)
     time.sleep(0.7)
     if trick("rejoin", turn) or trick("leave", turn):
         def alone():
@@ -225,7 +246,7 @@ try:
     else:
         civ.start(build)
         host = A.lua
-        def lua(where, code, *more): return host(where, code.replace("Network.HostGame", SETUP + "\nGameConfiguration.SetValue('GAME_REALISM', 0)\nNetwork.HostGame", 1), *more)
+        def lua(where, code, *more, **named): return host(where, code.replace("Network.HostGame", SETUP + "\nGameConfiguration.SetValue('GAME_REALISM', 0)\nNetwork.HostGame", 1), *more, **named)
         A.lua = lua
         try: civ.lobby()
         finally: del A.lua
@@ -242,7 +263,8 @@ try:
         if different: say(f"DESYNC at turn {turn}, {len(different)} lines:", " | ".join(different[:8])); worst_is(f"DESYNC at turn {turn}, {len(different)} lines")
         if (congresses(turn, "turn") or worst != "ok") and "go" not in opt: break
         left = re.search(r"\d+", A.ask("InGame", "Game.GetWorldCongress():GetMeetingStatus().TurnsLeft") or "")
-        soon = left and int(left[0]) == 0
+        soon = left and int(left[0]) == 0 and (turn == first or before == 1)  # 0 on every turn while no congress is held yet.
+        before = left and int(left[0])
         for i, p in enumerate((A, B)):
             if trick("weak_" + p.name, turn): both(lambda q: q.lua("GameCore_Tuner", KILL % (i, "false")))
             if trick("kill_" + p.name, turn):
@@ -252,6 +274,8 @@ try:
             for where in ("InGame", "GameCore_Tuner"):
                 for p, tiles in zip(ALL, both(lambda p: marked(p.lua(where, civ.PLOTS, 30)))): (run / f"{turn}-plots-{where}.{p.name}").write_text("\n".join(tiles))
         if turn % 10 == 0 or soon: say(f"turn {turn}: congress in {left and left[0]}, alive", A.ask("InGame", "#PlayerManager.GetAliveMajorIDs()"))
+        if soon and "poor" not in opt:  # For more than the free vote.
+            both(lambda p: p.lua("GameCore_Tuner", "for i = 0, 5 do local p = Players[i] if p and p:IsMajor() and p:IsAlive() and p:IsHuman() then p:GetDiplomacy():ChangeFavor(150) end end"))
         if "keep" in opt and (soon or turn % 25 == 0) and turn > first: civ.save(f"{opt['keep']}_t{turn}")
         t0 = time.monotonic()
         if not one_turn(turn): break
@@ -260,8 +284,8 @@ try:
         if soon or trick("leave", turn - 1): time.sleep(1); congresses(turn, "results")
 except (OSError, civ.TunerError) as e:
     say("LOST a game:", repr(e)); worst_is(f"LOST a game: {e!r}"); time.sleep(5)
-except SystemExit as e:
-    if run: say(e); worst_is(str(e))
+except BaseException as e:
+    if run: say(repr(e)); worst_is(repr(e))
     raise
 finally:
     signal.alarm(0)

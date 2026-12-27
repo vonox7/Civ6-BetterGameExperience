@@ -30,6 +30,10 @@
 | 112021-congress | turn 101, `race_a`: b takes its turn back while a, hanging, ends its own | both agree that b votes again; then harness error |
 | 112323-congress | turn 101, `race_b`: b hangs while a ends the vote, b's wish to take back comes too late | equal, the game goes on; false alarm on 103 |
 | 112922-congress | turn 101, `slow_b`: a votes while b hangs and has not reached the congress | equal; false alarm on 103 |
+| 114135-congress | new match, **3 seats (a, b, d) on Settler, 3 AI on Prince**, Small map, turn 1 to 124: congresses on 61 (b votes 15 s late), 81 (`back`), 101 (`race_a`), 121 (`slow_a`) | equal in all three games every turn |
+
+- A third client joins without trouble; about 4 s a turn, comparisons included. The first congress was on turn 61, then every 20 turns.
+- While the host hangs, the vote and the end of the turn of b do not take effect in b's own game either (`slow_a`, turn 121: b still active): the host decides.
 
 ## 11:30 The alarm of turn 97 (1227-105122) is false
 
