@@ -1,32 +1,50 @@
-//! Animations that hold up a turn played faster under macOS (`event_speed=1..8`, 1 by default: unchanged).
+//! Moves and fights that hold up a turn played faster under macOS (`event_speed=1..1000`, 1 by default: unchanged).
 //!
 //! A unit that moves or fights in sight holds its event (a counter in `event + 0x44`) until its animation ends, and with
 //! it all events that depend on it. Meanwhile Game Core stands still: it gets the next player only once all events are
-//! played. With `event_speed=N`, the frame (`0x1011e3db4`) is told that N times more time has passed, if it only waits
-//! for that: Game Core idle, an event held, and the local player's turn not active (it has ended, or not begun).
+//! played. With `event_speed=N`, moves and fights run N times faster in the frames (`0x1011e3db4`) that only wait for
+//! that: Game Core idle, an event held, and the local player's turn not active (it has ended, or not begun).
+//! `event_speed_moves=N` and `event_speed_fights=N` set one of the two apart.
+//!
+//! **Only these two get more time**, where the frame hands it on. Scenery, water, icons, leaders, interface and sound keep
+//! the game's own time:
+//! - moves: `0x101471394` (path, seconds) moves a unit, or one of its figures, along its path. The seconds only go into
+//!   the way covered, which is limited to the whole path. The end of the path ends the move.
+//! - fights: `0x1014532e0` (view) updates each fight and projectile. They read the seconds from `view + 0x18`, which is
+//!   larger during this call only. The game limits the step of a fight to 0.2 s, and itself multiplies it by 15 with quick
+//!   combat and in the strategic view.
 //!
 //! Whether the turn is active is asked of Game Core's own state, not of the interface's copy, which may be older. The
 //! difference counts for the player's queued moves at the end of the turn: Game Core first ends the turn, then moves the
 //! units. If one of them has movement left afterwards, it gives the turn back; un-readying does too. The turn is then
 //! active again, and nothing is sped up.
 //!
-//! The frame gets a pointer to {seconds since the last one (f64), clock (u64)}. It reads both, writes neither and does
-//! not keep the pointer: it is given a copy with other seconds. The game's own factor of that time (application +
-//! `0x67cc`) is only read: `wmd_accel` changes it during a strike, and then nothing is added.
+//! The game's own factor of the visuals' time (application + `0x67cc`) is only read: `wmd_accel` changes it during a
+//! strike, and then nothing is added.
 //!
-//! All that the frame moves by this time runs faster, not only the animation. What Game Core computes, and in which
-//! order, stays the same. Measurement and limits: startup_proxy/README.md, "Faster animations between the player's turns".
+//! What Game Core computes, and in which order, stays the same. Measurement and limits: startup_proxy/README.md,
+//! "Faster moves and fights between the player's turns".
 //!
-//! Only arm64: the addresses are not known for x86_64. The function is checked whole (FNV-1a) at the start.
+//! Only arm64: the addresses are not known for x86_64. The functions are checked whole (FNV-1a) at the start.
+
+#[path = "macos_event_speed_diag.rs"]
+mod diag;
 
 use super::journal::log;
 use super::options::lire;
 use super::patch;
 use super::salon_texte::actif_off;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::Relaxed};
 
 /// The whole frame (application, times).
 const FRAME: (usize, usize, u64) = (0x1_011e_3db4, 0x2a0, 0x79d5_f7b8_d004_107a);
+/// A step along a path (path, figure, three results, seconds): true at its end.
+const MOVE: (usize, usize, u64) = (0x1_0147_1394, 0x3f4, 0xa688_4169_515b_d4e3);
+/// The step of all fights and projectiles (view, heap).
+const FIGHTS: (usize, usize, u64) = (0x1_0145_32e0, 0x140, 0xe5e8_5c65_98f2_d011);
+/// In the view: its clock (f64) and the seconds since the last frame (f32).
+const VIEW_CLOCK: usize = 0x10;
+const VIEW_SECONDS: usize = 0x18;
 /// The queue of messages to Game Core: the number in work is in `+0x40`.
 const MESSAGES: usize = 0x1_0f09_b8b0;
 /// The queue of its events.
@@ -46,12 +64,19 @@ const RELEASE: usize = 0x8;
 const TURN_ACTIVE: usize = 0x38;
 /// In the application: the factor of the visuals' time, 1 in normal play.
 const TIME_FACTOR: usize = 0x67cc;
-/// More was not measured, and larger steps could skip animations.
-const MAX_SPEED: u32 = 8;
+const MAX_SPEED: u32 = 1000;
 
 static SLIDE: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
-static SPEED: AtomicU32 = AtomicU32::new(1);
+static ORIGINAL_MOVE: AtomicUsize = AtomicUsize::new(0);
+static ORIGINAL_FIGHTS: AtomicUsize = AtomicUsize::new(0);
+/// The settings.
+static MOVES: AtomicU32 = AtomicU32::new(1);
+static FIGHTS_SPEED: AtomicU32 = AtomicU32::new(1);
+/// This frame only waits for the visuals: the settings hold.
+static NOW: AtomicBool = AtomicBool::new(false);
+/// `event_diag=on`.
+static DIAG: AtomicBool = AtomicBool::new(false);
 
 fn image(a: usize) -> usize {
     a.wrapping_add(SLIDE.load(Relaxed))
@@ -124,30 +149,67 @@ fn only_visuals_awaited(core_idle: impl FnOnce() -> bool, event_held: impl FnOnc
     core_idle() && event_held() && !own_turn()
 }
 
-/// What the frame gets: the time since the last one, and the clock.
-#[repr(C)]
-struct Times {
-    seconds: f64,
-    clock: u64,
-}
-
-/// `speed` times more seconds, but only at the game's normal factor: a strike sped up by `wmd_accel` stays as it is.
-fn faster(times: &Times, factor: f32, speed: u32) -> Times {
-    let seconds = if factor == 1.0 { times.seconds * speed as f64 } else { times.seconds };
-    Times { seconds, clock: times.clock }
-}
-
-unsafe extern "C-unwind" fn frame(this: usize, times: *const Times) -> usize {
-    let original: unsafe extern "C-unwind" fn(usize, *const Times) -> usize = std::mem::transmute(ORIGINAL.load(Relaxed));
-    if !only_visuals_awaited(|| core_idle(), || event_held(), || own_turn()) {
-        return original(this, times);
+unsafe extern "C-unwind" fn frame(this: usize, times: usize) -> usize {
+    let original: unsafe extern "C-unwind" fn(usize, usize) -> usize = std::mem::transmute(ORIGINAL.load(Relaxed));
+    if DIAG.load(Relaxed) {
+        return frame_with_diag(this, times, original);
     }
-    let times = faster(&*times, read(this + TIME_FACTOR), SPEED.load(Relaxed));
-    original(this, &times)
+    // Only at the game's normal factor: a strike sped up by `wmd_accel` stays as it is.
+    NOW.store(read::<f32>(this + TIME_FACTOR) == 1.0 && only_visuals_awaited(|| core_idle(), || event_held(), || own_turn()), Relaxed);
+    let result = original(this, times);
+    NOW.store(false, Relaxed);
+    result
 }
 
-fn speed(cfg: &str) -> u32 {
-    cfg.lines().filter_map(|l| l.trim().strip_prefix("event_speed=")).last().and_then(|v| v.trim().parse().ok()).unwrap_or(1).clamp(1, MAX_SPEED)
+/// `frame`, with a record of what it waits for.
+unsafe fn frame_with_diag(this: usize, times: usize, original: unsafe extern "C-unwind" fn(usize, usize) -> usize) -> usize {
+    let (idle, held) = (core_idle(), event_held());
+    let own = (idle && held).then(|| own_turn());
+    let fast = own == Some(false) && read::<f32>(this + TIME_FACTOR) == 1.0;
+    let queue = if own.is_some() { diag::queue() } else { diag::Queue::default() };
+    diag::record(diag::Frame { wait: diag::wait(idle, held), own, queue, sped: fast });
+    NOW.store(fast, Relaxed);
+    let since = std::time::Instant::now();
+    let result = original(this, times);
+    diag::worked(since);
+    NOW.store(false, Relaxed);
+    result
+}
+
+fn factor(setting: &AtomicU32) -> f32 {
+    if NOW.load(Relaxed) { setting.load(Relaxed) as f32 } else { 1.0 }
+}
+
+unsafe extern "C-unwind" fn step_of_move(path: usize, figure: u32, place: usize, facing: usize, unused: usize, turn: usize, seconds: f32) -> u32 {
+    let original: unsafe extern "C-unwind" fn(usize, u32, usize, usize, usize, usize, f32) -> u32 = std::mem::transmute(ORIGINAL_MOVE.load(Relaxed));
+    let faster = seconds * factor(&MOVES);
+    diag::moved(faster);
+    original(path, figure, place, facing, unused, turn, faster)
+}
+
+unsafe extern "C-unwind" fn step_of_fights(view: usize, heap: usize) {
+    let original: unsafe extern "C-unwind" fn(usize, usize) = std::mem::transmute(ORIGINAL_FIGHTS.load(Relaxed));
+    diag::view_clock(read(view + VIEW_CLOCK));
+    let factor = factor(&FIGHTS_SPEED);
+    if factor == 1.0 {
+        return original(view, heap);
+    }
+    let seconds = (view + VIEW_SECONDS) as *mut f32;
+    let normal = seconds.read_volatile();
+    seconds.write_volatile(normal * factor);
+    original(view, heap);
+    seconds.write_volatile(normal);
+}
+
+fn diag_on(cfg: &str) -> bool {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("event_diag=")).last().map(str::trim) == Some("on")
+}
+
+/// Speed of the moves and of the fights.
+fn speeds(cfg: &str) -> (u32, u32) {
+    let of = |key: &str| cfg.lines().filter_map(|l| l.trim().strip_prefix(key)).last().map(|v| v.trim().parse().unwrap_or(1).clamp(1, MAX_SPEED));
+    let both = of("event_speed=").unwrap_or(1);
+    (of("event_speed_moves=").unwrap_or(both), of("event_speed_fights=").unwrap_or(both))
 }
 
 pub unsafe fn install(slide: isize) -> Result<(), String> {
@@ -155,21 +217,27 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     if actif_off(&cfg) {
         return Err("not installed (actif=off)".into());
     }
-    let speed = speed(&cfg);
-    if speed == 1 {
+    let (moves, fights) = speeds(&cfg);
+    if (moves, fights) == (1, 1) && !diag_on(&cfg) {
         return Ok(());
     }
     if !cfg!(target_arch = "aarch64") {
         return Err("not installed (only for Apple silicon)".into());
     }
     SLIDE.store(slide as usize, Relaxed);
-    SPEED.store(speed, Relaxed);
-    let (address, size, print) = FRAME;
-    if fnv(std::slice::from_raw_parts(image(address) as *const u8, size)) != print {
-        return Err("not installed, unknown version of the game".into());
+    MOVES.store(moves, Relaxed);
+    FIGHTS_SPEED.store(fights, Relaxed);
+    DIAG.store(diag_on(&cfg), Relaxed);
+    for (address, size, print) in [FRAME, MOVE, FIGHTS] {
+        if fnv(std::slice::from_raw_parts(image(address) as *const u8, size)) != print {
+            return Err("not installed, unknown version of the game".into());
+        }
     }
-    patch::hook_with_trampoline_publie(image(address), 16, frame as *const () as usize, &ORIGINAL)?;
-    log(&format!("animations that hold up a turn: {speed} times faster"));
+    // Without the frame's hook, the other two change nothing.
+    patch::hook_with_trampoline_publie(image(MOVE.0), 16, step_of_move as *const () as usize, &ORIGINAL_MOVE)?;
+    patch::hook_with_trampoline_publie(image(FIGHTS.0), 16, step_of_fights as *const () as usize, &ORIGINAL_FIGHTS)?;
+    patch::hook_with_trampoline_publie(image(FRAME.0), 16, frame as *const () as usize, &ORIGINAL)?;
+    log(&format!("between the player's turns: moves {moves} times faster, fights {fights} times"));
     Ok(())
 }
 
@@ -180,8 +248,18 @@ mod tests {
 
     #[test]
     fn setting() {
-        for (cfg, expected) in [("", 1), ("event_speed=8\n", 8), ("event_speed=0", 1), ("event_speed=9", 8), ("event_speed=999", 8), ("event_speed=fast", 1), ("event_speed=4\n event_speed= 2", 2)] {
-            assert_eq!(speed(cfg), expected, "{cfg}");
+        for (cfg, expected) in [
+            ("", (1, 1)),
+            ("event_speed=8\n", (8, 8)),
+            ("event_speed=0", (1, 1)),
+            ("event_speed=9999", (1000, 1000)),
+            ("event_speed=fast", (1, 1)),
+            ("event_speed=4\n event_speed= 2", (2, 2)),
+            ("event_speed=8\nevent_speed_fights=2", (8, 2)),
+            ("event_speed_moves=1000\nevent_speed=3", (1000, 3)),
+            ("event_speed_moves=5", (5, 1)),
+        ] {
+            assert_eq!(speeds(cfg), expected, "{cfg}");
         }
     }
 
@@ -242,12 +320,37 @@ mod tests {
         }
     }
 
+    /// More seconds for moves and fights in a frame that only waits, and the view's own seconds are back afterwards.
     #[test]
-    fn only_the_normal_factor_is_sped_up() {
-        for (factor, seconds) in [(1.0, 0.125), (20.0, 0.015625), (0.0, 0.015625)] {
-            let t = faster(&Times { seconds: 0.015625, clock: 42 }, factor, 8);
-            assert_eq!((t.seconds, t.clock), (seconds, 42), "factor {factor}");
+    fn only_moves_and_fights_get_more_time() {
+        use std::sync::Mutex;
+        static SEEN: Mutex<Vec<f32>> = Mutex::new(Vec::new());
+        unsafe extern "C-unwind" fn a_move(path: usize, figure: u32, place: usize, facing: usize, unused: usize, turn: usize, seconds: f32) -> u32 {
+            assert_eq!((path, figure, place, facing, unused, turn), (1, 2, 3, 4, 5, 6));
+            SEEN.lock().unwrap().push(seconds);
+            1
         }
+        unsafe extern "C-unwind" fn the_fights(view: usize, heap: usize) {
+            assert_eq!(heap, 7);
+            SEEN.lock().unwrap().push(read(view + VIEW_SECONDS));
+        }
+        ORIGINAL_MOVE.store(a_move as *const () as usize, Relaxed);
+        ORIGINAL_FIGHTS.store(the_fights as *const () as usize, Relaxed);
+        MOVES.store(8, Relaxed);
+        FIGHTS_SPEED.store(2, Relaxed);
+        let mut view = [0f64; 4];
+        let at = view.as_mut_ptr() as usize;
+        unsafe {
+            ((at + VIEW_SECONDS) as *mut f32).write(0.25);
+            for now in [false, true] {
+                NOW.store(now, Relaxed);
+                assert_eq!(step_of_move(1, 2, 3, 4, 5, 6, 0.25), 1);
+                step_of_fights(at, 7);
+                assert_eq!(read::<f32>(at + VIEW_SECONDS), 0.25);
+            }
+        }
+        NOW.store(false, Relaxed);
+        assert_eq!(*SEEN.lock().unwrap(), [0.25, 0.25, 2.0, 0.5]);
     }
 
     /// arm64 slice of a file of the installed game.
@@ -305,13 +408,20 @@ mod tests {
     fn installed_exe() {
         let Some(exe) = cibles::binaire("Civ6_Exe_Child") else { return };
         let t = slice(&exe);
-        let (address, size, print) = FRAME;
-        assert_eq!(fnv(&at(t, address)[..size]), print);
+        for (address, size, print) in [FRAME, MOVE, FIGHTS] {
+            assert_eq!(fnv(&at(t, address)[..size]), print, "{address:#x}");
+        }
+        let address = FRAME.0;
         assert_eq!((class(t, 0x1_01b1_a858).as_str(), pointer(t, 0x1_01b1_a858 + 0x30)), ("7Civ6App", address));
-        // The frame keeps `times` in x20 and reads the seconds once, the clock twice.
-        assert_eq!(word(t, 0x1_011e_3dd4), 0xaa01_03f4, "mov x20, x1");
-        assert_eq!(word(t, 0x1_011e_3e38), 0xfd40_0280, "ldr d0, [x20]");
-        assert_eq!((word(t, 0x1_011e_3e74), word(t, 0x1_011e_3f04)), (ldr(8, 20, 8), ldr(9, 20, 8)));
+        // All callers of a step along a path: the unit, its figures. Both hand on the view's seconds.
+        for (call, load) in [(0x1_0147_1230, (0x1_0147_1218, 19)), (0x1_0159_2d44, (0x1_0159_2d28, 8))] {
+            assert_eq!(patch::cible_branche(call, word(t, call)), Some(MOVE.0), "{call:#x}");
+            assert_eq!(word(t, load.0), 0xbd40_0000 | (VIEW_SECONDS as u32 / 4) << 10 | load.1 << 5, "ldr s0, [x, #0x18]");
+        }
+        // The one call of the fights, with the view that the units get next.
+        assert_eq!(patch::cible_branche(0x1_0139_0504, word(t, 0x1_0139_0504)), Some(FIGHTS.0));
+        // A fight reads clock and seconds from the view: ldr d0, [x20, #0x10]; ldr s1, [x20, #0x18].
+        assert_eq!((word(t, 0x1_0145_3b58), word(t, 0x1_0145_3bdc)), (0xfd40_0000 | 2 << 10 | 20 << 5, 0xbd40_0000 | 6 << 10 | 20 << 5 | 1));
         // The factor: ldr s1, [x21, #…], x21 = application + 0x2c40.
         assert_eq!(word(t, 0x1_011e_3e40), 0xbd40_0000 | ((TIME_FACTOR - 0x2c40) as u32 / 4) << 10 | 21 << 5 | 1);
         // The game's own functions for the local player and a player by number: the same object, the same entries.
