@@ -603,6 +603,7 @@ def play(turns=10, seed=1):
                     print("\n".join(different[:20]))
                     result = f"DESYNC at turn {turn}, {len(different)} lines differ"
                     break
+                print("state", turn, hashlib.sha256("\n".join(a).encode()).hexdigest()[:12], flush=True)
                 orders = both(lambda p: marked(p.lua("InGame", bot, 30)))
                 time.sleep(1)  # Orders travel and are carried out before the turn ends.
                 t0 = time.monotonic()

@@ -16,6 +16,7 @@ def out(*_): sys.exit("stopped: time is up or terminated")
 signal.signal(signal.SIGTERM, out); signal.signal(signal.SIGALRM, out)
 turns, build = int(sys.argv[1]), BED / "builds" / sys.argv[4]
 options = {A: sys.argv[2], B: sys.argv[3]}
+civ.quiet(ALL)   # Waiting for the runs of others does not count.
 if any(p.pid() for p in ALL): sys.exit("a or b already runs")
 signal.alarm(int(sys.argv[5]) if len(sys.argv) > 5 else 570)
 
@@ -60,7 +61,6 @@ def host_without(player, settings=""):
 civ.host = host_without
 
 old = {}
-civ.quiet(ALL)
 try:
     for p in ALL:
         cfg = p.bge / "rollover_proxy.cfg"; old[cfg] = cfg.read_bytes() if cfg.exists() else None
