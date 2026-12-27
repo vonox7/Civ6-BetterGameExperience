@@ -3,9 +3,26 @@
 Branch `testbed-bundle`, worktree `.worktrees/bundle`, build `bundle-1`. Mac arm64, Civ6 Aspyr 1.4.6. `gc` = GameCore_XP2, `exe` = Civ6_Exe_Child.
 **SHOWN** = read in the code, or measured. **INFERRED** = follows from the reading, not seen in the game.
 
-## Now (2026-12-27)
+## Now (2026-12-27, 12:30)
 
-Built (`proxy/src/batch_city_states_mac.rs`, off by default), unit tests pass. Runs: see below.
+Built (`proxy/src/batch_city_states_mac.rs`, off by default), unit tests pass. In the game: installed, one request computes all 9 city-states, the order of the players is unchanged.
+First numbers: the city-states take 0.12 instead of 0.29 s a turn. **End states not compared yet**: the two finished runs differ in length (4 and 5 turns).
+
+Running: `sp.sh s1 <save> <event_speed> 5 off on off on` for `ai_t49` and `late_t121`, `event_speed` 8, then 1 (16 runs, logs `perf/bundle_s1_*`). Each run is
+
+    python3 testbed/tools/human_turns.py ai_t49 5 event_speed=8,background_saves=on,quick_updates=on,parallel_saves=off,turn_log=on,batch_city_states=on bundle-1 batch-on-e8
+
+Next: the two-player runs (`mp_options.py` from `mp_calm_t76`, option on the host a only, then on b only or both, against off), 8 turns, then one of more than 20 turns.
+Not verified: end states, late saves, `event_speed=1`, two players, how it looks.
+
+## Runs, single player
+
+From the game's own log (`tools/batch_times.py <run folders>`), ms a turn, means. "block" = computing of the city-states. States are only comparable between runs of the same save and the same number of turns.
+
+| run | save | turns | event_speed | option | wait | city-states (block) | end state |
+|---|---|---|---|---|---|---|---|
+| 1227-120530 | ai_t49 | 4 | 8 | on | 736 | 117 (79) | ec157adfbc6b |
+| 1227-122006 | ai_t49 | 5 | 8 | off | 900 | 294 (82) | 6f23dede1a3a |
 
 ## How it works
 
@@ -18,9 +35,9 @@ Built (`proxy/src/batch_city_states_mac.rs`, off by default), unit tests pass. R
 
 ## Network games
 
-- SHOWN (logs of 9 matches): only the host sends `GameUpdate`; the client gets it from the host and never sends one. So the option acts on the host alone; a client needs neither the
+- SHOWN (logs of 16 matches): only the host sends `GameUpdate`; the client gets it from the host and never sends one. So the option acts on the host alone; a client needs neither the
   option nor BGE, as `Passes` is in the message. On the client alone it does nothing.
-- SHOWN: messages have one order for all. In 21 matches of the testbed every script operation was carried out at the same place on both machines, 0 exceptions.
+- SHOWN: messages have one order for all. In 16 matches of the testbed every script operation was carried out at the same place on both machines, 0 exceptions.
 - A batch cannot end early "as soon as something is visible": both machines must stop at the same step, and a machine without the option knows only the number.
 
 ## `EXECUTE_SCRIPT` between the players
