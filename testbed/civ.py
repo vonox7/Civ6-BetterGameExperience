@@ -44,6 +44,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from itertools import zip_longest
 from pathlib import Path
 
 import saves
@@ -154,6 +155,7 @@ class Player:
         (self.bge / "dylib/source").write_text(build_name(dylibs))
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
         (self.logs / "FiraxisLive.log").unlink(missing_ok=True)  # `ready` reads the one of this start.
+        for f in (BEFORE, AWAY): (self.logs / f).unlink(missing_ok=True)
         env = dict(os.environ, HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    SteamAppId="289070", SteamGameId="289070",
                    BGE_DYLIBS=str(self.bge / "dylib"), CIV_IDLE_QUIT=str(IDLE_QUIT), CIV_TUNER_OFFSET=str(self.offset),
@@ -294,9 +296,13 @@ def build_name(dylibs):
 
 
 def own_bbg():
-    """Folder with the files of BBG that differ from the installed one: builds/bbg-pr690, unless CIV_BBG names another or `none`."""
+    """Folder with the files of BBG that differ from the installed one: builds/bbg-pr690, unless CIV_BBG names another.
+    BBG as installed has a known cause of desyncs (camps drawn from numbers that are not synchronized), so CIV_BBG=none or a missing folder ends the run,
+    unless CIV_CONTROL=1 says that this is wanted."""
     folder = os.environ.get("CIV_BBG", str(BED / "builds/bbg-pr690"))
-    return Path(folder) if folder != "none" and Path(folder).exists() else None
+    if folder != "none" and Path(folder).is_dir() and any(Path(folder).iterdir()): return Path(folder)
+    if os.environ.get("CIV_CONTROL") == "1": return None
+    sys.exit(f"BBG without its fix #690 (CIV_BBG={folder}{'' if folder == 'none' else ', which is missing or empty'}): known desyncs. CIV_CONTROL=1 as well if that is the purpose")
 
 
 def build(name, source):
@@ -467,11 +473,16 @@ def rejoin(restart="none", away=0, dylibs=BASELINE, alone=None):
     """b leaves the match a is playing, over the main menu or by a restart of its game, and joins it again.
     Meanwhile a plays `away` turns alone, with an AI in b's place, or does what `alone` does."""
     name = A.ask("InGame", "GameConfiguration.GetValue('GAME_NAME')")
+    drawn, left, away_file = "", A.turn(), B.logs / AWAY
+    was_away = away_file.read_text() if away_file.exists() else ""
     if restart == "b":
         B.stop()
+        for f in (BEFORE, "RandCalls.csv"):  # The game empties it at its start.
+            if (B.logs / f).exists(): drawn += (B.logs / f).read_text(errors="replace") + "\nrestart\n"
     else:
         B.lua("InGame", "Events.ExitToMainMenu()")
     start(dylibs, [B])
+    if drawn: (B.logs / BEFORE).write_text(drawn)
     need(wait(lambda: A.ask("InGame", "Network.IsPlayerConnected(1)") == "false", 60), "a: b has left")
     if alone: alone()
     for _ in range(int(away)):
@@ -486,7 +497,8 @@ def rejoin(restart="none", away=0, dylibs=BASELINE, alone=None):
             B.lua("StagingRoom", "SetLocalReady(true)")
         return B.turn()
     need(wait(on_the_map, 150, 1), "b: back on the map")
-    print("rejoined, turn", need_turn(), flush=True)
+    print("rejoined, turn", back := need_turn(), flush=True)
+    away_file.write_text(was_away + "".join(f"{t}\n" for t in range(left or back, back + 1)))
     time.sleep(3)
 
 
@@ -508,6 +520,7 @@ def quiet(players):
     An idle game still uses 3 to 6 cores: those of others go to the background (efficiency cores), as some may be
     matches that must stay connected. They come out of it when their own run begins."""
     global LOCK
+    own_bbg()  # Ends a run without the fix before it waits.
     if not LOCK:
         LOCK = open(BED / "measuring.lock", "a")
         fcntl.flock(LOCK, fcntl.LOCK_EX)
@@ -548,6 +561,9 @@ def archive(run, players, began, dylibs):
     for r in reports_since(began):
         shutil.copy(r, run)
     print("run:", run)
+    if len(players) > 1:
+        (run / "random").write_text(random_summary([run / p.name / "Logs" for p in players], RANDOM.get(run, (0,))[0]) + "\n")
+        print((run / "random").read_text().strip(), flush=True)
     log_run(run, dylibs)
 
 
@@ -561,13 +577,14 @@ def log_run(run, dylibs):
     # Switches of BGE in the first game, if they are not the usual ones.
     cfgs = [(p.bge / "rollover_proxy.cfg").read_text().split() for p in EVERY if (run / p.name).exists()]
     cfg = "".join(f" {line}" for line in cfgs[0] if line not in ("maj_auto=off", "job_queue=on")) if cfgs else ""
+    note = os.environ.get("CIV_NOTE", "") + (f"; {(run / 'random').read_text().strip()}" if (run / "random").exists() else "")
     index = BED / "runs/RUNS.md"
     if not index.exists():
         index.write_text("One line per run, written by civ.py. `+`: with uncommitted changes. Others: games open beside it at the end.\n\n"
                          "| run | result | turns | mean s | load | others | harness | BGE | note |\n|---|---|---|---|---|---|---|---|---|\n")
     with open(index, "a") as f:
         f.write(f"| {run.name} | {(run / 'result').read_text().strip()} | {len(times)} | {mean} | {os.getloadavg()[0]:.0f} | {others} "
-                f"| {source} | {dylibs}{cfg} | {own_bbg().name if own_bbg() else 'BBG as installed'}; {os.environ.get('CIV_NOTE', '')} |\n")
+                f"| {source} | {dylibs}{cfg} | {own_bbg().name if own_bbg() else 'BBG as installed'}; {note} |\n")
 
 
 # The World Congress is a part of the turn of its own, which waits for the vote of every human. The bots submit an empty one, as the game's own
@@ -591,10 +608,98 @@ PLOTS = """
     print(table.concat(rows, '\\n'))"""
 
 
+BEFORE = "RandCalls.before.csv"  # What a game drew before `rejoin` restarted it.
+AWAY = "RandCalls.away"  # The turns a game missed at least in part, written by `rejoin`.
+
+
+def draws(logs):
+    """The synchronized random numbers a game drew, by turn. Only whole turns: not the last one, which goes on, nor the first one after a start of
+    the game or a load, nor those in which it was away. An older turn than the line before means that an older save was loaded: only what follows counts."""
+    text = "".join((logs / f).read_text(errors="replace") for f in (BEFORE, "RandCalls.csv") if (logs / f).exists())
+    away = {int(t) for t in (logs / AWAY).read_text().split()} if (logs / AWAY).exists() else set()
+    turns, partial, last = {}, set(), None
+    for line in text.split("\n")[:-1]:  # The last one may be half written.
+        row = tuple(x.strip() for x in line.split(","))
+        if line == "restart":
+            partial.add(last)
+            last = None
+        elif len(row) >= 6 and row[0].isdigit():
+            turn = int(row[0])
+            if turns and turn < max(turns): turns, partial, last = {}, set(), None
+            if last is None: partial.add(turn)
+            last = turn
+            turns.setdefault(turn, []).append(row[1:])
+    return {turn: rows for turn, rows in turns.items() if turn not in partial | away | {last}}
+
+
+def random_differs(logs):
+    """On which turns the games of a match drew different random numbers: the seed of most desyncs, turns before anybody sees one.
+    `logs`: the folder Logs of each game. Answers the turns compared, and those that differ as (turn, draw from 1, number of the other game, draw of the first game, of
+    the other one). The draw is None where one game drew more at the end of the turn."""
+    games = [draws(x) for x in logs]
+    compared, different = set(), {}
+    for i, other in enumerate(games[1:], 1):
+        for turn in sorted(set(games[0]) & set(other)):
+            compared.add(turn)
+            if games[0][turn] != other[turn] and turn not in different:
+                k, x, y = next((k, a, b) for k, (a, b) in enumerate(zip_longest(games[0][turn], other[turn]), 1) if a != b)
+                different[turn] = (turn, k, i, x, y)
+    return sorted(compared), [different[t] for t in sorted(different)]
+
+
+def random_line(found):
+    turn, k, i, x, y = found
+    show = lambda draw: f"{draw[4]} {draw[1]} of {draw[0]}" if draw else "nothing more"
+    return f"RANDOM DIFFERS at turn {turn}, draw {k}: {show(x)} / {show(y)} (game {i + 1})"
+
+
+def random_summary(logs, since=0):
+    compared, different = random_differs(logs)
+    compared, different = [t for t in compared if t >= since], [d for d in different if d[0] >= since]
+    return f"random numbers differ on {len(different)} of {len(compared)} turns" + (f", first {different[0][0]}" if different else "")
+
+
+def random_evidence(run, found, players):
+    """What it takes to find the cause of a first difference, kept at once in <run>/random-differs: the draws around it, the logs of all games, and
+    the autosaves of the turns around it (the game writes one a turn; those of older runs lie beside them)."""
+    turn, k, i, *_ = found
+    folder = run / "random-differs"
+    folder.mkdir(exist_ok=True)
+    text = [random_line(found)]
+    for p in (players[0], players[i]):
+        rows = draws(p.logs)[turn]
+        text += ["", f"{p.name}: turn {turn}, {len(rows)} draws (number, range, value, seed, kind, label)"]
+        text += [f"{'>' if n == k else ' '} {n}: {', '.join(row)}" for n, row in enumerate(rows, 1) if k - 15 <= n <= k + 10]
+    (folder / "first.txt").write_text("\n".join(text) + "\n")
+    for p in players:
+        (folder / p.name).mkdir(exist_ok=True)
+        saves = [p.saves("Multi") / f"auto/AutoSave_{t:04d}.Civ6Save" for t in (turn - 1, turn, turn + 1)]
+        for f in [p.logs / x for x in (BEFORE, AWAY, "RandCalls.csv", "net_message_debug.log", "net_connection_debug.log")] + [f for f in saves if f.exists() and f.stat().st_mtime > run.stat().st_birthtime]:
+            if f.exists(): shutil.copy2(f, folder / p.name)
+
+
+RANDOM = {}  # Of each run: its first turn, and the first turn with different random numbers.
+
+
+def random_check(run):
+    """Reports the first turn with different random numbers once a run, keeps the evidence, and answers the turn (None: none yet).
+    Turns before the run do not count: `play` may go on in games that have played before."""
+    since, first = RANDOM.setdefault(run, (A.turn() or 0, None))
+    if first is None:
+        different = [d for d in random_differs([p.logs for p in ALL])[1] if d[0] >= since]
+        if not different: return None
+        first = different[0][0]
+        RANDOM[run] = since, first
+        print(random_line(different[0]), flush=True)
+        random_evidence(run, different[0], ALL)
+    return first
+
+
 def compare(run, state):
     """The lines of state.lua that differ between the games of a match. If any do, the states and all tiles are kept in the run.
     Tiles count as the rules know them: the interface of an eliminated player may show a tile as it was (a harvested resource, runs 1227-112323 and -112613)."""
     ask = lambda code, where="InGame": both(lambda p: marked(p.lua(where, code, 30)))
+    random_check(run)
     differ = lambda answers: sorted({line for x in answers for line in set(x) ^ set(answers[0])})
     different = differ(states := ask(state))
     late = time.monotonic()  # One game may still be playing the turn of an AI: seen 3 s behind while other games used the cores (run 1227-122113).
@@ -622,7 +727,7 @@ def compare(run, state):
 
 
 def play(turns=10, seed=1):
-    """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
+    """Both games play `turns` turns with bot.lua. Stops at the first desync, different random number or lost game."""
     quiet(ALL)
     began, run = time.time(), new_run("play")
     bot, state = ((HERE / f).read_text() for f in ("bot.lua", "state.lua"))
@@ -638,7 +743,10 @@ def play(turns=10, seed=1):
                 different = compare(run, state)
                 if different:
                     print("\n".join(different[:20]))
-                    result = f"DESYNC at turn {turn}, {len(different)} lines differ"
+                    result = f"DESYNC at turn {turn}, {len(different)} lines differ" + (f"; RANDOM DIFFERS at turn {random_check(run)}" if random_check(run) else "")
+                    break
+                if random_check(run):  # Before anything else shows it.
+                    result = f"RANDOM DIFFERS at turn {random_check(run)}"
                     break
                 orders = both(lambda p: marked(p.lua("InGame", bot, 30)))
                 time.sleep(1)  # Orders travel and are carried out before the turn ends.
