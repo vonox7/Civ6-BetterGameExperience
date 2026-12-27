@@ -254,6 +254,7 @@ def one_turn(turn):
 def finish(turn, players):
     began, met, hurried = time.monotonic(), 0, 0
     while time.monotonic() - began < 90:
+        civ.network_check()
         now = [seg(p) for p in players]
         if not all(p.pid() for p in players): say("LOST a game"); return False
         if all(n and n[0] > turn for n in now): return True
@@ -266,7 +267,7 @@ def finish(turn, players):
             for p, n in zip(players, now):
                 if n and n[2]: p.lua("InGame", (SUBMIT if n[1] else "") + END)
         time.sleep(0.2)
-    say(f"STUCK at turn {turn}:", now); worst_is(f"STUCK at turn {turn}")
+    say(f"STUCK at turn {turn}:", now); worst_is(f"STUCK at turn {turn}"); civ.net_tail(run)
     for p in players:
         try: say(p.name, "screenshot", p.shot().rename(run / f"stuck.{p.name}.png"))
         except (Exception, SystemExit) as e: say(p.name, "no screenshot", e)
@@ -334,6 +335,7 @@ try:
         turn = civ.need_turn()
         if soon or trick("leave", turn - 1): time.sleep(1); congresses(turn, "results")
         modifiers(turn, "turn")
+except civ.NetworkChanged as e: say(f"NETWORK: {e}"); worst = f"NETWORK: {e}"
 except (OSError, civ.TunerError) as e:
     kind = "HARNESS error, the games run" if all(p.pid() for p in ALL) else "LOST a game"
     say(f"{kind}:", repr(e)); worst_is(f"{kind}: {e!r}"); time.sleep(5)
