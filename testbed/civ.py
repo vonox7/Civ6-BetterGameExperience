@@ -701,7 +701,8 @@ CLEAR_NOTIFICATIONS = """
 # Full screen scenes with a camera flight. The game has no setting for them, unlike for historic moments (see `settings`): their events are cut off.
 SCREENS = {"WonderBuiltPopup": ("WonderCompleted", "OnWonderCompleted"), "NaturalWonderPopup": ("NaturalWonderRevealed", "OnNaturalWonderRevealed"),
            "EraCompletePopup": ("LocalPlayerTurnBegin", "OnCheckGameEraChanged"), "ProjectBuiltPopup": ("CityProjectCompletedNarrative", "OnProjectComplete"),
-           "RockBandMoviePopup": ("PostTourismBomb", "OnRockBandConcert")}
+           "RockBandMoviePopup": ("PostTourismBomb", "OnRockBandConcert"),
+           "EspionagePopup": ("SpyMissionCompleted", "OnSpyMissionCompleted")}
 
 
 def no_screens(p):
