@@ -408,7 +408,21 @@ def launch(players=None):
         for p in reversed(players):
             if p.ask("StagingRoom", "PlayerConfigurations[Network.GetLocalPlayerID()]:GetReady()") == "false":
                 p.lua("StagingRoom", "SetLocalReady(true)")
-        return all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in players)
+        if all(p.ask("InGame", "Game.GetCurrentGameTurn()") for p in players):
+            return True
+        # After a change of seats the lobby may miss that everybody is ready, and then never starts: it is asked to look again.
+        if time.monotonic() - began > 12 * (nudged[0] + 1):
+            nudged[0] += 1
+            for p in players:
+                answer = p.ask("StagingRoom", """(function()
+                    if ContextPtr:IsHidden() or IsLaunchCountdownActive() then return nil end
+                    local me = PlayerConfigurations[Network.GetLocalPlayerID()]
+                    CheckGameAutoStart()
+                    return 'ready ' .. tostring(me:GetReady()) .. ', mods ready ' .. tostring(me:GetModReady()) .. ', countdown now ' .. tostring(IsLaunchCountdownActive())
+                end)()""")
+                if answer and answer != "nil":
+                    print(f"{p.name}: the lobby did not start, asked again: {answer}", flush=True)
+    began, nudged = time.monotonic(), [0]
     need(wait(on_the_map, 150, 1), "everybody on the map")
     speed = players[0].ask("InGame", "GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType")
     if speed and speed != "GAMESPEED_ONLINE":
@@ -578,6 +592,26 @@ VOTE = """
     end"""
 
 
+# What still holds the turn of a player when it does not end: named, a dedication is chosen, and the turn ended by force, as Shift+Enter does.
+# The bot answers only a few of the questions a large empire is asked.
+UNBLOCK = """
+    local me = Game.GetLocalPlayer()
+    if me >= 0 and Players[me]:IsTurnActive() then
+        local why = 'nothing'
+        local first = NotificationManager.GetFirstEndTurnBlocking(me)
+        for k, v in pairs(EndTurnBlockingTypes) do if v == first then why = k end end
+        if why == 'ENDTURN_BLOCKING_COMMEMORATION_AVAILABLE' then
+            local eras = Game.GetEras()
+            local choices = eras:GetPlayerCommemorateChoices(me)
+            for i = 1, math.min(#choices, eras:GetPlayerNumAllowedCommemorations(me)) do
+                UI.RequestPlayerOperation(me, PlayerOperations.COMMEMORATE, {[PlayerOperations.PARAM_COMMEMORATION_TYPE] = choices[i]})
+            end
+        end
+        UI.RequestAction(ActionTypes.ACTION_ENDTURN, {REASON = 'UserForced'})
+        print('@held by ' .. why)
+    end"""
+
+
 def play(turns=10, seed=1):
     """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
     quiet(ALL)
@@ -611,9 +645,15 @@ def play(turns=10, seed=1):
                 for _ in range(10):  # Asked only when a turn takes long, for a normal one to be timed undisturbed.
                     if wait(over, 5, 0.1): break
                     if any(both(lambda p: marked(p.lua("InGame", VOTE)))): print(f"turn {turn}: voted in the World Congress", flush=True)
+                    held = both(lambda p: marked(p.lua("InGame", UNBLOCK)))
+                    if any(held): print(f"turn {turn}: {held}", flush=True)
                 if not wait(over, 40, 0.1) \
                         or not all(p.pid() for p in ALL):
                     result = f"STUCK at turn {turn}" if all(p.pid() for p in ALL) else f"LOST a game at turn {turn}"
+                    for p in ALL:  # What it shows.
+                        try:
+                            if p.pid(): shutil.copy(p.shot(), run / f"stuck_{p.name}.png")
+                        except (SystemExit, OSError) as e: print("no picture:", e)
                     time.sleep(5)  # The crash report is written after the process ends.
                     break
                 took = time.monotonic() - t0

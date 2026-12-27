@@ -2,7 +2,7 @@
 """A whole match that AIs play alone in game e, with a save of every turn, and its saves as scenarios for 1 or 2 players.
 
     python3 testbed/tools/ai_game.py grow <name> [until] [KEY=value ...]   goes on from the newest saves/<name>_t<turn>, or hosts a new match,
-                                          until a victory, `until` or an error it cannot get past. Keys of a new match: size, script, seed
+                                          until a victory, `until` or an error it cannot get past. Keys of a new match: size, script, seed, majors (10)
     python3 testbed/tools/ai_game.py boot <save|scenario> <1|2> [turns] [seat of a] [seat of b]    STARTS GAME A (AND B)
     python3 testbed/tools/ai_game.py scenarios                             the list
     python3 testbed/tools/ai_game.py show <name> [every]                   the match so far, from saves/<name>.jsonl
@@ -57,7 +57,7 @@ STATS = """
         for _, o in ipairs(PlayerManager.GetAliveMajorIDs()) do if o ~= id and p:GetDiplomacy():IsAtWarWith(o) then war[#war + 1] = o end end
         for _, u in p:GetUnits():Members() do local k = GameInfo.Units[u:GetType()].UnitType if k == 'UNIT_TANK' or k == 'UNIT_MODERN_ARMOR' then tanks = tanks + 1 end end
         print(string.format('@{"id":%d,"cities":%d,"units":%d,"techs":%d,"civics":%d,"score":%d,"era":%d,"tanks":%d,"war":[%s]}', id, p:GetCities():GetCount(),
-            p:GetUnits():GetCount(), tech, civic, p:GetScore(), p:GetEras():GetEra(), tanks, table.concat(war, ',')))
+            p:GetUnits():GetCount(), tech, civic, p:GetScore(), p:GetEra(), tanks, table.concat(war, ',')))
     end"""
 WINNER = """
     local team, kind = Game.GetWinningTeam()
@@ -68,6 +68,24 @@ WINNER = """
         end
         print('@' .. table.concat(who, ', ') .. ' ' .. tostring(kind and GameInfo.Victories[kind] and GameInfo.Victories[kind].VictoryType or kind))
     end"""
+# The lobby fills only 8 seats, whatever the size of the map.
+MORE_AIS = """
+    local majors, open = 0, {}
+    for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
+        local c = PlayerConfigurations[i]
+        local status = c:GetSlotStatus()
+        if (status == SlotStatus.SS_COMPUTER or status == SlotStatus.SS_TAKEN) and c:GetCivilizationLevelTypeID() == CivilizationLevelTypes.CIVILIZATION_LEVEL_FULL_CIV then majors = majors + 1
+        elseif status == SlotStatus.SS_CLOSED or status == SlotStatus.SS_OPEN then open[#open + 1] = i end
+    end
+    table.sort(open)
+    for _, i in ipairs(open) do
+        if majors >= %d then break end
+        PlayerConfigurations[i]:SetSlotStatus(SlotStatus.SS_COMPUTER)
+        PlayerConfigurations[i]:SetMajorCiv()
+        Network.BroadcastPlayerInfo(i)
+        majors = majors + 1
+    end
+    print('@majors in the lobby: ' .. majors)"""
 CLOSE_TALKS = """
     for _, p in ipairs(PlayerManager.GetAliveMajors()) do
         local id = p:GetID() ~= Game.GetLocalPlayer() and DiplomacyManager.FindOpenSessionID(Game.GetLocalPlayer(), p:GetID())
@@ -116,12 +134,14 @@ def begin(p, name, settings):
     p.start(civ.BASELINE)
     civ.menu(p, civ.BASELINE)
     last = newest(name)
-    if last is None: host_new(p, **settings)
+    majors = settings.get("majors", 10)
+    if last is None: host_new(p, **{k: v for k, v in settings.items() if k != "majors"})
     else:
         civ.take_save(f"{name}_t{last}", p.saves("Multi"))
         p.lua("MainMenu", civ.LOAD_MATCH)
     need(wait(lambda: p.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 90), "e: hosting")
     time.sleep(2)
+    if last is None: print(*marked(p.lua("StagingRoom", MORE_AIS % int(majors))), flush=True)
     civ.launch([p])
     past_load_screen(p)
     time.sleep(5)
@@ -131,7 +151,7 @@ def begin(p, name, settings):
         facts = marked(p.lua("InGame", FACTS, 30))
         (SAVES / f"{name}.txt").write_text("\n".join([f"Game {name}, by ai_game.py grow, {time.strftime('%F %H:%M')}, {p.dylibs()}"] + facts) + "\n")
         print("\n  ".join(facts), flush=True)
-        if "GAMESPEED_ONLINE" not in facts[0] or not any("natural wonder plots 0 " in f for f in facts): sys.exit("failed: wrong setup")
+        if f"majors {majors} " not in " ".join(facts) or "GAMESPEED_ONLINE" not in facts[0] or not any("natural wonder plots 0 " in f for f in facts): sys.exit("wrong setup")
 
 
 def keep(p, name, turn):
