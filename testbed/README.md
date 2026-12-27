@@ -80,7 +80,8 @@ python3 testbed/civ.py stop
 | `ai10_t1` to `ai10_t225`, `ai10_end` | 10 AIs alone on a Large map, every turn, until seat 7 won on turn 225. No natural wonders, disasters 0 | 25, all installed |
 | `multi_t107` (moved to `never_use/`) | real match, **never use again**, for nothing: 13 mods missing, crashes at turn 109, its AI plays wrongly | 40, 13 not installed |
 
-**Scenarios** from `ai10`, one command, with 1 or 2 players in seats that AIs played: `python3 testbed/tools/ai_game.py boot <name> <1|2> [turns]`. `CIV_STAY=1` leaves the games open.
+**Scenarios** from `ai10`, one command, with 1 or 2 players in seats that AIs played: `python3 testbed/tools/ai_game.py boot <name> <1|2> [turns]`. `CIV_STAY=1` leaves the games open,
+`CIV_OFFLINE=1` boots one player without Steam's login, as a single player game that starts 2 to 3 turns later (for `end` use `boot ai10_t219 1 4 7`).
 What has been run and what not: [journal/ai_game.md](journal/ai_game.md).
 
 | name | turn | seats | what |
@@ -89,8 +90,8 @@ What has been run and what not: [journal/ai_game.md](journal/ai_game.md).
 | `mid` | 75 | 9, 5 | Middle Ages, 6 and 5 cities |
 | `congress` | 100 | 2, 9 | World Congress on turn 101, the two at war |
 | `war` | 210 | 2, 4 | 12 and 13 cities, the two at war |
-| `late` | 217 | 1, 5 | 35 and 42 units, tanks; **not yet run** |
-| `end` | 222 | 7, 2 | 3 turns before the victory of seat 7; **not yet run** |
+| `late` | 217 | 1, 5 | 35 and 42 units, tanks; **not yet run with 2 players** |
+| `end` | 222 | 7, 2 | 3 turns before the victory of seat 7; **not yet run with 2 players** |
 
 
 ## Which BGE runs
