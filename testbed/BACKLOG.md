@@ -30,8 +30,11 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    - Congress: the synchronized random numbers part 4 to 9 turns before the congress in 4 of 4 matches without #690 (first on turns 92, 93, 93, 97), in 0 of 3 with it. The congress is only a late symptom. Nothing to add
      to #690. From now on every multiplayer run compares the random numbers each turn (`testbed-congress`, being built).
    - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
-     A1 an effect of the whole game without its subject after a rejoin during the congress (1 of 2, stays for 22 turns; `testbed-congress`), A2 culture AI of one AI and A3 the barbarians' behaviour tree, which never
-     become equal again, C1 remembered roads and old improvements (`testbed-sync`). Rare: B1 BBG hooks counted per living player. Without a reload 0 archives differ, except 26 lines in 1227-114135 and `AI::Targets` in the player's match.
+     A1 an effect of the whole game without its subject after a rejoin during the congress (1 of 2, stays for 22 turns; `testbed-congress`, being traced).
+   - Causes found (`testbed-sync`, `journal/sync.md` there), fixes at the source being built on `testbed-sync-relays`, none tested yet: **the AI's rating of the Pyramids** depends on when a machine computes it; it reached the
+     price of an AI's order once (1227-185002), so it is not harmless. Culture AI: its reader resets four fields after reading (repair cannot fix it). Remembered roads and removed improvements are written at other
+     moments on a loaded game. `AI::Targets`: an open trade window teaches the AI on that player's machine only (fits all 24 differences in the player's match). Barbarians' behaviour tree: narrowed down.
+     Rare: B1 BBG hooks counted per living player.
    - Do not watch the clips (user).
 4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): about 0.2 s a turn in single player, end states equal 8 of 8 per save. **Next, after the 10-AI saves:**
    `mp_calm_t76`, option on the host only, 24 turns. Keep it if there is no desync and at least 0.2 s of 1.67 s are saved, else drop it.
@@ -52,7 +55,7 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
 
 - Relays (`8704156`), before they ship: `resynchro_volume` counts AI caches and visibility, and would probably have caused a needless reload on turn 60 of that match. Ignore `AI::*`, `BehaviorTree`,
   `Control::*`, `Visibility::*`; reload at once when units, map or cities differ.
-- Sync hash cache on an Apple Silicon host, 3 seats, `cache_synchro=verify`, no difference allowed. See 9.
+- Sync hash cache on Apple Silicon: works with 3 seats, 83,848 hashes compared, 0 wrong. Saves 30 ms a turn there; estimated 0.12 to 0.24 s with 6 to 10 players, up to 0.7 to 1.3 s late in a match. A provoked difference is still to be run.
 
 **Started, not finished**
 
