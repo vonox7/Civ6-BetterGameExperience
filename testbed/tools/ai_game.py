@@ -98,6 +98,8 @@ def say(*what): print(time.strftime("%H:%M:%S"), *what, flush=True)
 
 def calm(p):
     """Nothing opens over the map or asks a player."""
+    # Just after a load the game drops the connection once more.
+    need(wait(lambda: p.ask("NaturalDisasterPopup", "1") and p.ask("DiplomacyActionView", "1"), 60), f"{p.name}: the screens of the map")
     civ.no_screens(p)
     p.lua("DiplomacyActionView", CLOSE_TALKS)
     p.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
