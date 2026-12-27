@@ -69,6 +69,8 @@ STAGGER = 5
 # Seconds without any Lua request after which a game quits by itself, should whoever started it be gone.
 IDLE_QUIT = 600
 # Seconds a turn of bench may take before it counts as stuck. CIV_TURN_LIMIT raises it for slow, instrumented runs.
+# CIV_OFFLINE=1: Steam runs, but is not logged on, as while the player uses that login elsewhere. Single player only.
+OFFLINE = os.environ.get("CIV_OFFLINE") == "1"
 TURN_LIMIT = int(os.environ.get("CIV_TURN_LIMIT", 60))
 
 
@@ -217,7 +219,7 @@ class Player:
     def ready(self):
         """At the main menu with the online services logged on: hosting before that hangs. Then the game asks 2K what the
         player owns, for half a second. A load in that time ends with "One or more Mods has not been purchased"."""
-        if self.ask("MainMenu", "UI.IsInFrontEnd() and Network.IsInternetLobbyServiceAvailable()") != "true":
+        if self.ask("MainMenu", "UI.IsInFrontEnd()" + ("" if OFFLINE else " and Network.IsInternetLobbyServiceAvailable()")) != "true":
             self.menu = None
             return False
         self.menu = self.menu or time.monotonic()
@@ -314,7 +316,12 @@ def build_shim():
 
 
 def steam():
-    """The game exits at once unless Steam runs and is logged on. Uses the login Steam remembers."""
+    """The game exits at once unless Steam runs and is logged on. Uses the login Steam remembers. With CIV_OFFLINE=1 Steam only
+    has to run, and is never opened."""
+    if OFFLINE:
+        if subprocess.run(["pgrep", "-xq", "steam_osx"]).returncode:
+            sys.exit("failed: Steam does not run, and CIV_OFFLINE=1 does not start it")
+        return
     def logged_on():
         if subprocess.run(["pgrep", "-xq", "steam_osx"]).returncode:
             return False
@@ -358,6 +365,8 @@ def lobby(settings=""):
 
 def host(player, settings=""):
     """A new LAN match at Online speed. `settings`: more values of the game's configuration, `BARBS_SETTING=2,...`."""
+    if OFFLINE:
+        sys.exit("failed: a LAN match needs Steam's login, CIV_OFFLINE=1 is for single player")
     more = "".join(f"GameConfiguration.SetValue('{k}', {v})\n" for k, v in (s.split("=") for s in settings.split(",") if s))
     player.lua("MainMenu", f"""
         GameConfiguration.SetToDefaults(GameModeTypes.LAN)
