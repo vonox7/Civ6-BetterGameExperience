@@ -8,6 +8,7 @@
     save=cong_calm_t81   build=baseline (of builds/; x:y: x in a, y in b)   cfg=<lines,...> for BGE in both games
     seconds=42           how long the address stays changed; the game warns after about 36 s
     limit=420            the whole run ends after that many seconds
+    events=1             counts, while the address is changed, which events the interface of a still gets (who could show a message there)
     back=1               then the old address returns, and how long the match takes to go on is measured; 0: the run ends there
 
 Before each phase a normal turn is timed. In a phase both players end their turn; every 6 s each game says whom it still waits for.
@@ -55,6 +56,21 @@ def say(*what):
     with open(run / "net_move.log", "a") as f: f.write(line + "\n")
 
 
+def count_events():
+    """Event name: times in 10 s, in a's interface."""
+    ui = civ.SUPPORT / "Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/Assets"
+    names = sorted({n for f in ui.rglob("*.lua") if "UI" in f.parts for n in re.findall(r"\bEvents\.(\w+)\.Add", f.read_text(errors="replace"))})
+    A.lua("InGame", "TB_ev = {} for _, n in ipairs({'" + "','".join(names) + "'}) do local e = Events[n] if e then pcall(function() e.Add(function() TB_ev[n] = (TB_ev[n] or 0) + 1 end) end) end end", 30)
+    time.sleep(10)
+    say("  events in 10 s:", *marked(A.lua("InGame", "for n, c in pairs(TB_ev) do print('@' .. n .. '=' .. c) end")))
+
+
+def bge(p):
+    """What BGE wrote about the network in this run."""
+    log = p.bge / "RolloverProxy.log"
+    return [l for l in log.read_text(errors="replace").splitlines() if "network change" in l or "_NET_" in l] if log.exists() else []
+
+
 def end_turn(): both(lambda p: p.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"))
 def step(seconds, every=0.2):
     """Whether the turn ended. The World Congress waits for a vote of every player, also in the middle of a phase."""
@@ -98,6 +114,7 @@ try:
             time.sleep(0.5)
             t = time.monotonic()
             end_turn()
+            if "events" in opt and not step(8): count_events()
             while time.monotonic() - t < float(opt.get("seconds", 42)) and not step(5):
                 for p in ALL: say(f"  {time.monotonic() - t:4.0f} s, {p.name}: host's turn active, client's turn active, other connected: {p.ask('InGame', WAITS)}; "
                                   f"new warnings {warnings(p) - warned[p.name == 'b']}")
@@ -106,6 +123,8 @@ try:
             else:
                 result.append(f"{phase}: STUCK for {time.monotonic() - t:.0f} s")
             say(result[-1])
+            for p in ALL:
+                for line in bge(p)[-6:]: say("  ", p.name, line)
             move(None)
             if "STUCK" in result[-1] and opt.get("back", "1") == "1":
                 t = time.monotonic()
