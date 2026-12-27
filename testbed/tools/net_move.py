@@ -4,6 +4,7 @@
 
     phases   host, client: that game gets another address, the old one is dead        both: each gets one, as on two machines
              one: this machine, with both games, gets another address (they still reach each other over 127.0.0.1)
+             play: no change, turns=20 plain turns with all checks of `civ.py play`
              host_keep, client_keep: packets leave from another address, the old one still works (a second adapter took over)
     save=cong_calm_t81   build=baseline (of builds/; x:y: x in a, y in b)   cfg=<lines,...> for BGE in both games
     seconds=42           how long the address stays changed; the game warns after about 36 s
@@ -100,6 +101,11 @@ try:
         csv.write("turn,rollover_s\n")
         over = lambda: all((p.turn() or 0) > turn for p in ALL)
         for phase in phases:
+            if phase == "play":
+                result.append(f"play: {civ.play(opt.get('turns', 20))}")
+                for p in ALL:
+                    for line in bge(p): say("  ", p.name, line)
+                continue
             turn = civ.need_turn()
             both(lambda p: p.lua("InGame", bot, 30))
             time.sleep(1)
