@@ -370,10 +370,12 @@ def host(player, settings=""):
 
 
 def join():
-    """b joins the LAN game a is hosting."""
+    """The others (b, and d in a match of three) join the LAN game a is hosting."""
     need(wait(lambda: A.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "a: hosting")
-    find_and_join(A.ask("StagingRoom", "GameConfiguration.GetValue('GAME_NAME')"))
-    need(wait(lambda: B.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 40), "b: joining")
+    name = A.ask("StagingRoom", "GameConfiguration.GetValue('GAME_NAME')")
+    for p in ALL[1:]:
+        find_and_join(name, p)
+        need(wait(lambda: p.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 40), f"{p.name}: joining")
     print("\n".join(A.lua("StagingRoom", """
         for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
             local c = PlayerConfigurations[i]
@@ -383,8 +385,8 @@ def join():
         end""")))
 
 
-def find_and_join(name):
-    B.lua("Lobby", f"""
+def find_and_join(name, player=B):
+    player.lua("Lobby", f"""
         if TB_update then Events.MultiplayerGameListUpdated.Remove(TB_update) end
         TB_joined = false
         function TB_update(action, id)
@@ -461,9 +463,9 @@ def resume(name, restart="none", dylibs=BASELINE):
     time.sleep(3)  # The end of the load drops the connection of the tuner once more.
 
 
-def rejoin(restart="none", away=0, dylibs=BASELINE):
+def rejoin(restart="none", away=0, dylibs=BASELINE, alone=None):
     """b leaves the match a is playing, over the main menu or by a restart of its game, and joins it again.
-    Meanwhile a plays `away` turns alone, with an AI in b's place."""
+    Meanwhile a plays `away` turns alone, with an AI in b's place, or does what `alone` does."""
     name = A.ask("InGame", "GameConfiguration.GetValue('GAME_NAME')")
     if restart == "b":
         B.stop()
@@ -471,6 +473,7 @@ def rejoin(restart="none", away=0, dylibs=BASELINE):
         B.lua("InGame", "Events.ExitToMainMenu()")
     start(dylibs, [B])
     need(wait(lambda: A.ask("InGame", "Network.IsPlayerConnected(1)") == "false", 60), "a: b has left")
+    if alone: alone()
     for _ in range(int(away)):
         turn = A.turn()
         A.lua("InGame", (HERE / "bot.lua").read_text(), 30)
@@ -578,6 +581,34 @@ VOTE = """
     end"""
 
 
+# What the checksum `plots` of state.lua is made of, tile by tile.
+PLOTS = """
+    local rows = {'@local player ' .. tostring(Game.GetLocalPlayer())}
+    for i = 0, Map.GetPlotCount() - 1 do
+        local p = Map.GetPlotByIndex(i)
+        rows[#rows + 1] = string.format('@plot %d,%d improvement %d feature %d owner %d resource %d', p:GetX(), p:GetY(), p:GetImprovementType(), p:GetFeatureType(), p:GetOwner(), p:GetResourceType())
+    end
+    print(table.concat(rows, '\n'))"""
+
+
+def compare(run, state):
+    """The lines of state.lua that differ between the games of a match. If any do, the states and all tiles are kept in the run."""
+    ask = lambda code: both(lambda p: marked(p.lua("InGame", code, 30)))
+    states = ask(state)
+    if any(s != states[0] for s in states):  # Once more: one game may still have been handling the start of the turn.
+        time.sleep(3)
+        states = ask(state)
+    different = sorted({line for s in states for line in set(s) ^ set(states[0])})
+    if different:
+        plots = ask(PLOTS) if any(line.startswith("plots ") for line in different) else [[] for _ in ALL]
+        for p, s, tiles in zip(ALL, states, plots):
+            (run / f"{p.name}.state").write_text("\n".join(s))
+            if tiles: (run / f"{p.name}.plots").write_text("\n".join(tiles))
+        for p, tiles in zip(ALL, plots):
+            print(*(f"{p.name}: {line}" for line in [line for line in tiles if line not in set(plots[0]) or p is A and any(line not in t for t in plots)][:20]), sep="\n")
+    return different
+
+
 def play(turns=10, seed=1):
     """Both games play `turns` turns with bot.lua. Stops at the first desync or lost game."""
     quiet(ALL)
@@ -592,14 +623,8 @@ def play(turns=10, seed=1):
             need(wait(lambda: all(both(lambda p: p.ask("InGame", seeded))), 30), "Lua in both games")
             for _ in range(int(turns)):
                 turn = need_turn()
-                a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
-                if a != b:  # Once more: one game may still have been handling the start of the turn.
-                    time.sleep(3)
-                    a, b = both(lambda p: marked(p.lua("InGame", state, 30)))
-                if a != b:
-                    (run / "a.state").write_text("\n".join(a))
-                    (run / "b.state").write_text("\n".join(b))
-                    different = sorted(set(a) ^ set(b))
+                different = compare(run, state)
+                if different:
                     print("\n".join(different[:20]))
                     result = f"DESYNC at turn {turn}, {len(different)} lines differ"
                     break
@@ -632,7 +657,7 @@ def play(turns=10, seed=1):
 
 
 def need_turn():
-    turns = wait(lambda: (lambda t: t if t[0] and t[0] == t[1] else None)([p.turn() for p in ALL]), 60)
+    turns = wait(lambda: (lambda t: t if t[0] and len(set(t)) == 1 else None)([p.turn() for p in ALL]), 60)
     if not turns:
         raise TunerError("the games do not agree on the turn")
     return turns[0]
