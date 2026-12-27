@@ -5,9 +5,9 @@ Cause of the task: run 1227-190156 (wired adapter unplugged during a LAN match, 
 
 ## Now
 
-- The cause is read from the code, see "What the game does". Proposal below, **waiting for a review**. No product code written.
-- Test switch: `CIV_MOVED` in `shim.m`, driven by `tools/net_move.py`. Results of the runs: below.
-- Not verified: everything marked "guess"; Windows only read in an old exe (1.0.3.31).
+- Approved with changes: no broadcast in version 1 (two players who move at once get the message only). Built on `testbed-reconnect-fix` (from 5a2fe5d), worktree `.worktrees/reconnect-fix`.
+- The hang is reproduced with the switch for host, client and host_keep. Version 1 passes its offline tests and waits for its first run.
+- **Windows: not run.** Compiles; imports of 1.0.12.x still to be checked by the test `imports_in_the_exes` on a machine with the exes.
 
 ## What the game does (read in the code)
 
@@ -114,3 +114,7 @@ with the option on and no move, equal times. The switch does not know broadcasts
 
 ## Runs, newest first
 
+| run | what | result |
+|---|---|---|
+| 1227-201429 | baseline, 2 games, `net_move host+client+host_keep` | **every case hangs**: no turn in 46 s; with the old address back it takes another 25 to 27 s, as ENet repeats that late |
+| 1227-191950 | baseline, `host+host_keep` | no result, the harness's fault: turn 81 of `cong_calm_t81` ends with a World Congress that waits for votes, and net_move did not vote. The switch was not on yet. Fixed |
