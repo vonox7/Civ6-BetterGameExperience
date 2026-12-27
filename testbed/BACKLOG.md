@@ -2,26 +2,38 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-27, 14:00)
+## Now (2026-12-27, 18:10)
 
-Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They want few repeats, and one topic at a time to save tokens. The games of all agents wait for one another
-(lock in `civ.quiet`), so everything below goes on slowly at the same time. The user's focus: **desyncs and the speed of late turns.**
+Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also while they play in GeForce NOW. They want few repeats. The games of all agents wait for one another
+(lock in `civ.quiet`). The user's focus: **desyncs and the speed of late turns.**
+
+**While GeForce NOW is open** it holds the Steam login, and Steam on this Mac is offline. Never open, restart or sign in to Steam then. Single player works all the same with `CIV_OFFLINE=1`
+(commit cd7b0cf on `testbed-late-speed`, also on `testbed-ai-game`; not in `testbed` yet). Hosting a LAN match needs the login, so everything with 2 players waits for the user to sign in.
 
 **Being worked on**
 
-1. **Others' animations all at once** (idea of the user; branch `testbed-late-speed`, `journal/late_speed.md` there). `late_t136`, 6 turns without options (1226-233913): held animations add up to 2.6 s of
-   5.6 s a turn, the longest single unit takes 0.5 s, so about 2 s could go, at normal speed. An estimate: only the rest of an animation that held the game is known, not its full length.
-   Order: (a) does the game allow it at all (the request for the next player in `0x10138f850`, events that depend on a held one); (b) units that do not touch each other play at the same time, those that
-   share a unit or tile in order; (c) nothing holds the turn longer than about 0.35 s: each unit sped up only as much as it needs (apostle about 1.8 times); (d) several attacks on one target together, if
-   frequent. Fallback: do not wait for civilians of others (up to 1.1 s a turn, religious units most).
-2. **Log of everything that holds a turn longer than the limit** (wish of the user, same branch): one line per case with its cause, also "unknown", and a script that adds up all runs.
-3. **Congress differs between players** (`testbed-congress`, `journal/congress.md` there): equal in every normal match with 2 or 3 seats. It differs once an earlier desync is provoked (one random number too
-   many on one machine, 1227-131027), so an unnoticed desync before the congress is the likely cause. Which one is open; lead: after a rejoin during the vote one effect differs on nearly every turn.
-   The alarms of turn 97 (1227-105122) and turn 101 (1227-122113) were false. Do not watch the clips (user).
-4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): the message has a field `Passes`, only the host sends it. `ai_t49` 0.86 to 0.68 s,
-   `late_t121` 3.86 and 3.88 to 3.77 and 3.84 s, one or two runs each. Missing: equal end state, two players.
-5. **A game of 10 AIs until one wins, a save each turn** (`testbed-ai-game`, `tools/ai_game.py`, saves `ai10_t*`), then about 6 scenarios for 1 or 2 players. The seats of AIs can be taken when a save is
-   hosted: `ai_t49` with 2 players ok (4 turns), with 1 player stuck once, then ok (5 turns).
+1. **Limit for held animations: `event_limit=350`** (`testbed-late-speed`, `journal/late_speed.md` there, build `late-3`). Per block of one player: normal speed for the first 175 ms that the game is held, then
+   units 8 times faster; scenery, leaders and icons keep their time. 2 runs of each version, single player, end states all equal per save:
+
+   | version | `late_t136`, 6 turns | `late_t121`, 5 turns |
+   |---|---|---|
+   | normal | 5.22 and 5.23 s | 6.45 and 6.56 s |
+   | `event_limit=350` | 4.07 and 4.08 s | 4.42 and 4.42 s |
+   | units 8 times faster (`event_speed=8`) | 3.64 and 3.63 s | 3.87 and 3.80 s |
+   | whole picture 8 times faster (`early-ai-1`) | 3.69 and 3.67 s | 3.80 and 3.81 s |
+
+   **Missing: the user has not played it** (`tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 late-3`). Open: jumps on long routes, a leader talk while units are fast, wars, two players.
+   All animations of all players at once is not possible: the game starts none while Game Core computes.
+2. **`slow_log=350`** (same branch and build) writes every wait over the limit with its cause, `tools/slow_sum.py` adds up the runs. No "unknown" so far. Longest: fights between two apostles (0.85 s), an
+   apostle's walk (0.61 s), missionary (0.58 s). With the limit only the computing of one AI is above it (up to 0.48 s). Use it in all runs from now on; not tried with two players.
+3. **Congress differs between players** (`testbed-congress`, `journal/congress.md` there): **reproduced** with BBG as installed, without a provoked random number, in 1 of 4 runs (1227-140451, turn 101).
+   The random numbers had differed since earlier turns (17 of 48). With #690 one run was clean (1227-135942). **Next, needs Steam:** the setup of 1227-140451 with #690, seeds 19 and 20, commands in `Now` there.
+   If clean, ask the user before it is added to #690. Do not watch the clips (user).
+4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): about 0.2 s a turn in single player, end states equal 8 of 8 per save. **Next, needs Steam:**
+   `mp_calm_t76`, option on the host only, 24 turns. Keep it if there is no desync and at least 0.2 s of 1.67 s are saved, else drop it.
+5. **Game of 10 AIs** (`testbed-ai-game`, `journal/ai_game.md` there, saves `ai10_t*`, one a turn): finished, Canada won on turn 225 by diplomacy. Its scenarios load with 1 player (30, 75, 100, 210, 217,
+   and 219 instead of 222 for the end). In the older 1-player boots no unit moved on turns 76, 101 and 211: the bot ordered too early, repaired. **Next, needs Steam:** 2 players on `mid`, `congress`,
+   `war` (each had an alarm, two of them false), `late`, `end`.
 
 **Done since the morning**
 
@@ -41,7 +53,7 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They wan
 **Started, not finished**
 
 6. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`, nothing with two players. **Not to be shipped like this:** the user played it on 2026-12-27 (`tools/play.py`
-   on `testbed-early-ai`). It speeds up the whole picture, so leader talks, windmills and city icons race; their own moves were fine. Item 1 replaces it.
+   on `testbed-early-ai`). It speeds up the whole picture, so leader talks, windmills and city icons race; their own moves were fine. Item 1 replaces it; in `late-3` the option speeds up units only.
 7. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
    written, an independent review, a branch of its own on `main`.
 8. **Notification panel crash** (`77612a3`, branch `notification-panel-fix`, local): tested offline, **not in the game**. See "Crash" 4.
@@ -56,8 +68,8 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27). They wan
 - `quick_updates` (0.1 s or less) and `parallel_saves` (no gain, `background_saves` replaces it for autosaves): recommended to drop, the user has not objected.
 - `multi_t107` and its crash at turn 109: closed, the save lacked its mods.
 
-**Where the speed goal stands:** 5.62 s without options, 3.62 s with `event_speed=8`, `background_saves` and `quick_updates` (measured from outside; the game's own log says
-3.30 s for the latter, no such number for the former). About 1.85 s of it is computing, spread thin. 10 times faster is not in reach without less computing or AIs that play during the player's turn.
+**Where the speed goal stands:** `late_t136` 5.2 s without options, 4.1 s with `event_limit=350`, 3.6 s with units 8 times faster (all with `background_saves` and `quick_updates`). Of the 4.1 s, about 2.1 s are
+computing, 0.7 s animations, 0.65 s the handover between players. 10 times faster is not in reach without less computing or AIs that play during the player's turn.
 
 ## Pull requests already open
 
