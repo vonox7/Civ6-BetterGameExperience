@@ -13,6 +13,9 @@
  *
  * CIV_IDLE_QUIT=<seconds> ends the game after that long without a FireTuner client: nobody drives it any more.
  *
+ * The game is silent: every audio output gets volume 0 as it starts. The logo at the start plays its sound
+ * even with EnableAudio 0. The outputs still run, as the game may wait for them. CIV_SOUND=1 leaves the sound.
+ *
  * SIGUSR1 writes the game's window to $HOME/shot.png. A process may capture its own window without
  * the screen recording permission. */
 #include <string.h>
@@ -22,6 +25,7 @@
 #include <fcntl.h>
 #import <Cocoa/Cocoa.h>
 #import <ImageIO/ImageIO.h>
+#include <AudioToolbox/AudioToolbox.h>
 #include <dlfcn.h>
 #include <errno.h>
 #include <execinfo.h>
@@ -115,10 +119,51 @@ static FILE *shim_fopen(const char *path, const char *mode) {
     return fopen(mode && mode[0] == 'r' && !strchr(mode, '+') ? own_file(path, buffer) : path, mode);
 }
 
+__asm__(".linker_option \"-framework\", \"AudioToolbox\""); /* So that an older civ.py builds this too. */
+
+static void muted(const char *what, OSStatus error) {
+    if (error) fprintf(stderr, "shim: %s not silent, error %d\n", what, (int)error);
+    else fprintf(stderr, "shim: %s silent\n", what);
+}
+
+static void mute_unit(AudioUnit unit, const char *what) {
+    muted(what, AudioUnitSetParameter(unit, kHALOutputParam_Volume, kAudioUnitScope_Global, 0, 0, 0));
+}
+
+static OSStatus shim_queue_start(AudioQueueRef queue, const AudioTimeStamp *when) {
+    if (!getenv("CIV_SOUND")) muted("audio queue", AudioQueueSetParameter(queue, kAudioQueueParam_Volume, 0));
+    return AudioQueueStart(queue, when);
+}
+
+static OSStatus shim_unit_start(AudioUnit unit) {
+    if (!getenv("CIV_SOUND")) mute_unit(unit, "audio unit");
+    return AudioOutputUnitStart(unit);
+}
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static OSStatus shim_graph_start(AUGraph graph) {
+    UInt32 count = 0;
+    if (!getenv("CIV_SOUND") && !AUGraphGetNodeCount(graph, &count))
+        for (UInt32 i = 0; i < count; i++) {
+            AUNode node;
+            AudioComponentDescription kind;
+            AudioUnit unit;
+            if (!AUGraphGetIndNode(graph, i, &node) && !AUGraphNodeInfo(graph, node, &kind, &unit) && unit &&
+                kind.componentType == kAudioUnitType_Output)
+                mute_unit(unit, "audio graph");
+        }
+    return AUGraphStart(graph);
+}
+
 __attribute__((used, section("__DATA,__interpose"))) static struct {
     const void *replacement, *original;
 } interpose[] = {{(const void *)shim_bind, (const void *)bind}, {(const void *)shim_close, (const void *)close},
-               {(const void *)shim_open, (const void *)open}, {(const void *)shim_fopen, (const void *)fopen}};
+               {(const void *)shim_open, (const void *)open}, {(const void *)shim_fopen, (const void *)fopen},
+               {(const void *)shim_queue_start, (const void *)AudioQueueStart},
+               {(const void *)shim_unit_start, (const void *)AudioOutputUnitStart},
+               {(const void *)shim_graph_start, (const void *)AUGraphStart}};
+#pragma clang diagnostic pop
 
 static void place_window(int tries) {
     for (NSWindow *w in NSApp.windows) {

@@ -4,7 +4,7 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-26, 19:07. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
+As of 2026-12-27, 12:30. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
@@ -12,23 +12,23 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
 | 1a. No desync after resuming a saved match | yes | ~80 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested; also 3 of 3 clean with BBG #690 alone |
 | 1b. No desync when a player rejoins a running match | yes | ~70 % | BBG #690 passed 6 of 6 on one save, including 3 missed camp shuffles. Unpatched BBG desynced in all 6 controls. BGE reset alone regressed same-turn returns |
-| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~5 % | never played; the longest test match had 12 turns |
+| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~15 % | 40 and 60 turns with two bots and 124 turns with three seats without a desync; an open one on turn 101 after a restart of one game, see BACKLOG.md. Bots use little of the game: no governors, policies, religion or trade |
 | 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
 | 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
 | 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save (8 of 8 runs clean without its cause). The only crash known from real matches is probably fixed by BGE #44, not proven |
 | 1g. No desync with any leader, map, setting or rare event | in part | ~5 % | Camp tests cover one Small Pangaea save. The suspected Martyr handler appears inactive |
-| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open**; 2 times is likely | **~0 %** | no gain proven yet |
+| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open** | **~10 %** | about 36 % less waiting in the tank era with `event_speed=8`, `background_saves` and `quick_updates` (5.62 → 3.62 s, 1 and 2 runs, single player); in multiplayer no gain on turns 77 to 83 |
 | 2a. Know where the time goes | yes | ~40 % | Single player spent more than half the time waiting on one save. Multiplayer timing ends before the human can play. The sync check with many humans remains unmeasured here |
-| 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~10 % | `quick_updates`, `event_speed` built, not proven; hiding them completely not tried |
+| 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~40 % | `event_speed=8`: 28 % less waiting on one late save, one run each; `quick_updates` 3 %; hiding them completely not tried |
 | 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on this Mac it never ran before `8704156` |
-| 2d. Less computing, same results | partly | ~5 % | `parallel_saves` built, not proven; the rest is spread over many places |
-| 2e. The human plays while AIs and city-states still take their turns | unknown | 0 % | nothing in BGE or the game's settings does it; to be explored |
+| 2d. Less computing, same results | partly | ~5 % | `background_saves` takes 0.4 s a turn off the wait; the computing of the AIs (1.85 s) is spread over many places |
+| 2e. The human plays while AIs and city-states still take their turns | unknown | on hold | tried with one hook: three AIs played early, then a talk of an AI stopped the turn, 2 of 2 runs |
 | 2f. AIs think less often, results differ: only if all players have BGE, and as an option | probably | 0 % | allowed by the user, not started |
 | **3. A testbed that runs without anybody** | yes | **~70 %** | |
 | 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
-| 3d. Own saves up to the late game | yes | ~20 % | turn 49 of 250 |
+| 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a game of 10 AIs is on turn 40 (`ai10_*`) |
 | **4. One pull request for each distinct fix** (very closely related ones together) | yes | **2 open** | BBG #690 and BGE #44 await review. The macOS terrain reset regressed same-turn rejoins |
 
 ## Running games
@@ -75,6 +75,8 @@ python3 testbed/civ.py stop
 | `sync_t3`, `sync_t9` | a and b alone, turn 3 for barbarian camps | 25, all installed |
 | `sync_camps_t3` | Small Pangaea, turn 3, repeated camp draws around a rejoin | see [sync journal](journal/sync.md) |
 | `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
+| `late_t80`, `_t90`, `_t101`, `_t111`, `_t121`, `_t131`, `_t136` | `multi_t76` played on by the AI; tanks are common from `_t126` on. `_t131` starts an era: its dedication blocks a human's turn | as `multi_t76` |
+| `mp_calm_t26`, `_t51`, `_t76`, more to come | two bots and AIs over LAN, no natural wonders, disasters at 0 (none with BBG) | as installed on 2026-12-27 |
 | `multi_t107` (moved to `never_use/`) | real match, **never use again**, for nothing: 13 mods missing, crashes at turn 109, its AI plays wrongly | 40, 13 not installed |
 
 ## Which BGE runs
