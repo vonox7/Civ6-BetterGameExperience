@@ -132,7 +132,7 @@ pub fn sources() -> u32 {
 }
 
 fn actif(bit: u32) -> bool {
-    sources() & bit != 0 && pol::actifs()
+    sources() & bit != 0 && pol::sources() & bit != 0
 }
 
 /// Start of the post-load pass.

@@ -187,7 +187,7 @@ unsafe extern "C-unwind" fn sur_analyseurs(flux: usize, vecteur: usize) -> usize
 }
 
 fn fidele_au_chargement() -> bool {
-    SOURCES.load(Ordering::Relaxed) & sources::ANALYSEURS.1 != 0 && pol::actifs()
+    SOURCES.load(Ordering::Relaxed) & pol::sources() & sources::ANALYSEURS.1 != 0
 }
 
 /// `n` analyzers just read: counts them, and without the fix empties them as the game does.

@@ -304,6 +304,7 @@ unsafe extern "system-unwind" fn post_load_hook(game: usize) -> u64 {
         ));
     }
     lock(&PLAYER_MARKS).clear();
+    crate::relecture::summary();
     r
 }
 

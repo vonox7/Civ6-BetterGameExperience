@@ -42,7 +42,7 @@
 use crate::options::{hks, publish_natives, push_str, Natives};
 use crate::version::{NIVEAU_DEPARTS, VERSION};
 pub(crate) use crate::salon_texte::*;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 /// Correctifs POL actifs pour la partie en cours (voir l'en-tête). Désactivés tant que l'interface
@@ -57,6 +57,53 @@ pub fn pol_actifs() -> bool {
 /// les humains annoncent le même `NIVEAU_DEPARTS` (voir l'en-tête). Désactivée tant que l'interface
 /// n'a rien dit.
 static DEPARTS: AtomicBool = AtomicBool::new(false);
+
+/// The fixes of sources.rs in service for this game: those all its machines have (salon.lua).
+static SOURCES: AtomicU32 = AtomicU32::new(0);
+
+pub fn sources_actives() -> u32 {
+    SOURCES.load(Ordering::Relaxed)
+}
+
+/// The fixes of sources.rs this machine can apply: what the loaded GameCore proxy has in service,
+/// before that what the settings ask for.
+fn sources_locales() -> u32 {
+    let m = unsafe { crate::win::GetModuleHandleW(crate::win::wide(crate::noms::GAMECORE_PROXY).as_ptr()) };
+    if m.is_null() {
+        return crate::options::read_config().map_or(0, |(cfg, _)| crate::sources::demandes(&cfg));
+    }
+    unsafe {
+        let p = crate::win::GetProcAddress(m, b"BgdSources\0".as_ptr());
+        if p.is_null() { 0 } else { std::mem::transmute::<*mut std::ffi::c_void, extern "system" fn() -> u32>(p)() }
+    }
+}
+
+fn mettre_sources(bits: u32, raison: &str) {
+    if SOURCES.swap(bits, Ordering::Relaxed) != bits {
+        crate::log(&format!("sources: fixes in service for this game: {bits} ({raison})"));
+    }
+}
+
+/// `Civ6Proxy_FixerSources(bits, reason)`: never more than this machine has.
+unsafe extern "C-unwind" fn lua_fix_sources(l: *mut std::ffi::c_void) -> i32 {
+    let bits = arg_str(l, 1).and_then(|v| v.trim().parse::<f64>().ok()).map_or(0, |v| v as u32);
+    mettre_sources(bits & sources_locales(), &arg_str(l, 2).unwrap_or_default());
+    0
+}
+
+/// `Civ6Proxy_Sources()`: the fixes this machine can apply.
+unsafe extern "C-unwind" fn lua_sources(l: *mut std::ffi::c_void) -> i32 {
+    let Some(h) = hks() else { return 0 };
+    (h.push_integer)(l, sources_locales() as i32);
+    1
+}
+
+/// `Civ6Proxy_SourcesActives()`: the fixes in service for this game.
+unsafe extern "C-unwind" fn lua_sources_actives(l: *mut std::ffi::c_void) -> i32 {
+    let Some(h) = hks() else { return 0 };
+    (h.push_integer)(l, sources_actives() as i32);
+    1
+}
 
 pub fn departs_actifs() -> bool {
     DEPARTS.load(Ordering::Relaxed)
@@ -338,6 +385,7 @@ unsafe extern "C-unwind" fn lua_fix_pol(l: *mut std::ffi::c_void) -> i32 {
     crate::maths_communes::appliquer();
     // Gros morceaux réseau : jamais sans les correctifs POL.
     if !actif {
+        mettre_sources(0, "POL off");
         crate::debit_steam::pol_off();
     }
     0
@@ -432,6 +480,8 @@ pub(crate) unsafe extern "C-unwind" fn lua_log(l: *mut std::ffi::c_void) -> i32 
 }
 
 pub const NATIVES: Natives = &[
+    (lua_sources, b"Civ6Proxy_Sources\0"),
+    (lua_fix_sources, b"Civ6Proxy_FixerSources\0"),
     (lua_version, b"Civ6Proxy_Version\0"),
     (lua_token, b"Civ6Proxy_Jeton\0"),
     (lua_log, b"Civ6Proxy_Journal\0"),
@@ -445,6 +495,8 @@ pub const NATIVES: Natives = &[
 ];
 
 const CHARGEMENT_NATIVES: Natives = &[
+    (lua_sources, b"Civ6Proxy_Sources\0"),
+    (lua_fix_sources, b"Civ6Proxy_FixerSources\0"),
     (lua_log, b"Civ6Proxy_Journal\0"),
     (lua_fix_pol, b"Civ6Proxy_FixerPol\0"),
     (lua_fix_departs, b"Civ6Proxy_FixerDeparts\0"),
@@ -452,6 +504,7 @@ const CHARGEMENT_NATIVES: Natives = &[
     (lua_partie_reseau, b"Civ6Proxy_PartieReseau\0"),
 ];
 const PARTIE_NATIVES: Natives = &[
+    (lua_sources_actives, b"Civ6Proxy_SourcesActives\0"),
     (lua_log, b"Civ6Proxy_Journal\0"),
     (lua_pol_state, b"Civ6Proxy_PolActifs\0"),
     (lua_departs_state, b"Civ6Proxy_DepartsActifs\0"),

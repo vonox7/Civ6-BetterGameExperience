@@ -164,6 +164,12 @@ local function NewLobby(joueurs, options)
 				env.Civ6Proxy_FixerDeparts = function(actif) m.departs = (actif == 1); end
 				env.Civ6Proxy_DepartsActifs = function() return m.departs and 1 or 0; end
 			end
+			-- `sources`: the fixes at the source this machine has; nil: an older build.
+			if j.sources ~= nil then
+				env.Civ6Proxy_Sources = function() return j.sources; end
+				env.Civ6Proxy_FixerSources = function(bits) m.sources = bits; end
+				env.Civ6Proxy_SourcesActives = function() return m.sources or 0; end
+			end
 			env.Civ6Proxy_Jeton = function() lobby.tokens = lobby.tokens + 1; return "j" .. lobby.tokens; end
 			env.Civ6Proxy_Journal = function(t) m.log = (m.log or "") .. t .. "\n"; end
 			env.Civ6Proxy_VersionInstallee = function() return j.version or "0.1.0"; end
@@ -435,6 +441,44 @@ do
 	o.host = 1;
 	b.events.MultiplayerHostMigrated.Fire(1);
 	check(tostring(b.values[1].BGD_VERDICT):find(":0:", 1, true) ~= nil and b.pol ~= true, "POL off at launch: taken over as off");
+end
+
+-- 13a2. Fixes at the source (proxy/src/sources.rs): the bits every human has, only with POL on.
+do
+	local function Lobby(a, b, c, version)
+		local l = NewLobby({ { nom = "Hôte", sources = a }, { nom = "Bob", sources = b }, { nom = "Zoé", sources = c, version = version } });
+		l.open();
+		l.countdown();
+		return l, l.machines;
+	end
+	local _, m = Lobby(7, 7, 7);
+	check(m[0].sources == 7 and m[1].sources == 7 and m[2].sources == 7, "three Macs: all fixes");
+	_, m = Lobby(7, 1, 7);
+	check(m[0].sources == 1 and m[1].sources == 1 and m[2].sources == 1, "one Windows: only the fix it has, on every machine");
+	check(m[0].pol and m[1].pol and m[2].pol, "one Windows: POL stays on");
+	_, m = Lobby(1, 7, 7);
+	check(m[0].sources == 1 and m[1].sources == 1, "the host has fewer: only its own");
+	_, m = Lobby(6, 1, 7);
+	check(m[0].sources == 0 and m[1].sources == 0 and m[2].sources == 0, "nothing in common: none");
+	_, m = Lobby(7, 7, nil);
+	check(m[0].sources == 0 and m[1].sources == 0 and m[0].pol, "a build without them: none, POL on");
+	_, m = Lobby(nil, 7, 7);
+	check((m[1].sources or 0) == 0 and (m[2].sources or 0) == 0, "a host without them: none");
+	_, m = Lobby(7, 7, 7, "0.2.0");
+	check(m[0].sources == 0 and m[1].sources == 0 and m[2].sources == 0, "another version: POL off, none");
+
+	-- The host leaves in game: the new one keeps the bits, and who joins finds them.
+	local l = Lobby(7, 3, 7);
+	Lancer(l);
+	local bob = l.machines[1];
+	bob.env.Civ6Proxy_PolActifs = function() return bob.pol and 1 or 0; end
+	assert(load(PARTIE, "=partie.lua", "t", bob.env))();
+	l.host = 1;
+	for _, x in pairs(l.machines) do x.events.MultiplayerHostMigrated.Fire(1); end
+	local z = l.machines[2];
+	z.cache = false;
+	z.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+	check(z.pol and z.sources == 3, "joins after the migration: the same fixes (" .. tostring(z.sources) .. ")");
 end
 
 -- 13b. The host's final verdict reaches a client after its lobby was hidden for the launch (too late

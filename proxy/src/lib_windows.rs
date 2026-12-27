@@ -42,6 +42,7 @@ mod production_modifiers;
 mod progression_unites;
 mod progression_unites_regle;
 mod relecture;
+mod sources;
 mod rendements;
 mod rendements_empire;
 mod spectateurs;
@@ -107,6 +108,12 @@ static MARQUE_VERSION: [u8; LONGUEUR_MARQUE] = {
 #[no_mangle]
 pub extern "system" fn BgdVersion() -> *const u8 {
     MARQUE_VERSION[version::MARQUE.len()..].as_ptr()
+}
+
+/// Bits of sources.rs in service, read by the startup proxy, which announces them (salon.rs).
+#[no_mangle]
+pub extern "system" fn BgdSources() -> u32 {
+    relecture::sources()
 }
 
 /// Export de test : charge l'originale et pose les détours sans appeler aucune fonction du jeu.
@@ -322,6 +329,7 @@ pub(crate) fn read_config() {
             depart::set_signaux(v.trim() == "on");
         }
     }
+    relecture::set_loaded(sources::demandes(&text) & sources::ANALYSEURS.1 != 0);
     let coupees = nouveautes_coupees(&text);
     if !coupees.is_empty() {
         for (_, couper) in &coupees {

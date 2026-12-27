@@ -2,16 +2,25 @@
 //! with what the machines in play have, instead of the host sending the difference again. The rules
 //! and names shared by the GameCore proxy and the startup proxy, without an address of the game.
 //!
-//! **POL, and only among equals.** Each fix changes what a loaded game holds, so all machines must
-//! run the same ones. `pol::actifs()` guards that: it is on only when all humans announce the same
-//! version, and a machine with one of these fixes announces `<version>+s<bits>` (`suffixe`). A
-//! machine without them (Windows, where they are not ported, or with one switched off) announces
-//! something else, so the POL fixes, these included, are off for the whole match.
+//! **Only the fixes every machine has.** Each fix changes what a loaded game holds, so all machines
+//! must run the same ones. In the lobby (startup_proxy/src/salon.lua) each machine announces the bits
+//! it can apply, the host writes the bits common to all humans into its verdict, and only those are
+//! in service (`pol::sources`), only while the POL fixes are. A machine that announces none (an
+//! older build, a fix not ported there or switched off) keeps that fix off for everybody, and the
+//! other POL fixes on.
 //!
-//! **Windows.** Not ported. Known there (partie_chargee.rs, relecture.rs): post-load pass
-//! `18063def0`, improvement setter `18035de10` and getter `18035b4a0`, reset of an analyzer
-//! `180411781`. Missing: route setter and getter, the function that makes or removes a route, the
-//! event of a removed improvement.
+//! **Windows** (never run): `analyseurs_charges` is in relecture.rs, whose sites are known. The other
+//! two are not announced there (`PORTES`). What they need of GameCore_XP2 1.0.12.72:
+//! - `routes_memorisees`: the setter and the getter of a player's remembered route
+//!   (`Map::Player::Visibility::Manager::SetRevealedRouteType` and `GetRevealedRouteType`, next to
+//!   the ones of the improvements, `18035de10` and `18035b4a0`); the pass is known (`18063def0`);
+//! - `couche_commune`: that route setter, the event of a removed improvement (called by
+//!   `Map::Improvement::Builder::SetImprovementType` once the tile is empty), the function that sets
+//!   the route of a tile, the visibility manager in the map, and in a tile the improvement, the
+//!   route, the column and the row.
+//! The writers can be found by the display messages they send: 0x5d0f4014 and 0x33d8725a (route),
+//! 0xe5b20b82 and 0xf391d7b3 (improvement), 0xb1a27578 (improvement removed), 0xc197426a (route
+//! removed).
 
 /// (setting, bit): each on unless `<setting>=off`, the last line counts.
 pub const ANALYSEURS: (&str, u32) = ("analyseurs_charges", 1);
@@ -30,6 +39,9 @@ pub const RIEN: i32 = -1;
 pub fn a_effacer(avant: i32, apres: i32) -> bool {
     avant != RIEN && apres == RIEN
 }
+
+/// The fixes this platform has the sites for.
+pub const PORTES: u32 = if cfg!(windows) { ANALYSEURS.1 } else { ANALYSEURS.1 | ROUTES.1 | COUCHE_COMMUNE.1 };
 
 /// The layer all players share in the visibility manager, next to one per player.
 #[allow(dead_code)]
@@ -66,15 +78,9 @@ fn demande(cfg: &str, nom: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix(nom)?.strip_prefix('=')).last().map(str::trim) != Some("off")
 }
 
-/// The fixes the settings ask for.
+/// The fixes of this platform that the settings ask for.
 pub fn demandes(cfg: &str) -> u32 {
-    TOUS.iter().filter(|(nom, _)| demande(cfg, nom)).map(|(_, bit)| bit).sum()
-}
-
-/// What follows the version in the lobby; nothing without a fix, like a machine that has none.
-#[allow(dead_code)]
-pub fn suffixe(bits: u32) -> String {
-    if bits == 0 { String::new() } else { format!("+s{bits}") }
+    TOUS.iter().filter(|(nom, _)| demande(cfg, nom)).map(|(_, bit)| bit).sum::<u32>() & PORTES
 }
 
 #[cfg(test)]
@@ -102,15 +108,13 @@ mod tests {
     }
 
     #[test]
-    fn reglages_et_suffixe() {
+    fn reglages() {
         let tous = demandes("");
-        assert_eq!(tous, TOUS.iter().map(|t| t.1).sum::<u32>());
-        assert_eq!(TOUS.iter().fold(0, |b, t| b | t.1), tous, "a bit each");
+        assert_eq!(tous, PORTES);
+        assert_eq!(TOUS.iter().fold(0, |b, t| b + t.1), 7, "a bit each");
         for (nom, bit) in TOUS {
             assert_eq!(demandes(&format!("{nom}=on\n {nom}=off \n")), tous & !bit);
             assert_eq!(demandes(&format!("{nom}=off\n{nom}=on\n")), tous);
         }
-        assert_eq!(suffixe(0), "");
-        assert_eq!(suffixe(3), "+s3");
     }
 }

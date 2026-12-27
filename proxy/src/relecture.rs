@@ -40,12 +40,17 @@
 //! relit rien. Ce n'est donc pas un correctif POL : un client qui a ce proxy converge vers l'hôte,
 //! que les autres joueurs l'aient ou non.
 //!
+//! Except the analyzers, a POL fix of its own (`analyseurs_charges`, sources.rs): the game empties
+//! the last four fields also while it loads a save, so the player who comes back has 0, -1, 0, 0
+//! where the host still has its values. They are kept while loading too. Measured on macOS
+//! (relecture_mac.rs), never run on Windows.
+//!
 //! Réglage : `relecture_fidele=on|off` (on par défaut). Les sites sont vérifiés avant d'en poser un
 //! seul.
 
 use crate::exe::rd;
 use crate::patch::{self, Site};
-use crate::{log, win};
+use crate::{log, pol, sources, win};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 // ------------------------------------------------------------------ sites (GameCore_XP2 1.0.12.72)
@@ -111,6 +116,10 @@ const ANALYZERS_COUNT: usize = 0x10;
 // ------------------------------------------------------------------ état
 
 static ON: AtomicBool = AtomicBool::new(true);
+/// The fix of a loaded game, asked for by the settings.
+static LOADED: AtomicBool = AtomicBool::new(true);
+/// Lists and analyzers read with it since the game began to load.
+static KEPT: [AtomicU32; 2] = [const { AtomicU32::new(0) }; 2];
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static TRAMPS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
 /// Octet de décision du relais de la remise à zéro : non nul pendant la relecture d'un vecteur
@@ -122,6 +131,23 @@ const MAX_LINES: u32 = 200;
 
 pub fn set_enabled(on: bool) {
     ON.store(on, Ordering::Relaxed);
+}
+
+pub fn set_loaded(on: bool) {
+    LOADED.store(on, Ordering::Relaxed);
+}
+
+/// The bits of sources.rs in service: the hooks are in place.
+pub fn sources() -> u32 {
+    if BASE.load(Ordering::Relaxed) != 0 && LOADED.load(Ordering::Relaxed) { sources::ANALYSEURS.1 } else { 0 }
+}
+
+/// End of the load (partie_chargee.rs).
+pub fn summary() {
+    let [lists, n] = [0, 1].map(|i| KEPT[i].swap(0, Ordering::Relaxed));
+    if lists != 0 {
+        log(&format!("loaded game: m_resolutionAnalyzers of {lists} player(s), {n} analyzer(s): kept"));
+    }
 }
 
 fn say(msg: String) {
@@ -177,10 +203,16 @@ unsafe extern "system-unwind" fn analyzers_read_hook(stream: usize, vec: usize) 
     let orig: ReadFn = std::mem::transmute(tramp(2));
     let n: u32 = if vec != 0 { rd(vec + ANALYZERS_COUNT) } else { 0 };
     let keep = ON.load(Ordering::Relaxed) && n != 0;
+    // An empty list: a game that loads.
+    let loading = vec != 0 && n == 0 && sources() & pol::sources() & sources::ANALYSEURS.1 != 0;
     let flag = KEEP.load(Ordering::Relaxed) as *mut u8;
-    *flag = keep as u8;
+    *flag = (keep || loading) as u8;
     let r = orig(stream, vec);
     *flag = 0;
+    if loading {
+        KEPT[0].fetch_add(1, Ordering::Relaxed);
+        KEPT[1].fetch_add(rd::<u32>(vec + ANALYZERS_COUNT), Ordering::Relaxed);
+    }
     if keep {
         say(format!("re-read: {} resolution analyzer(s) kept the values they read", rd::<u32>(vec + ANALYZERS_COUNT)));
     }
@@ -215,8 +247,8 @@ unsafe fn build_relay(page: usize, tramp: usize, resume: usize) {
 // ------------------------------------------------------------------ pose
 
 pub unsafe fn on_gamecore_loaded(base: usize) {
-    if !ON.load(Ordering::Relaxed) {
-        log("re-read: off (relecture_fidele=off), no hooks");
+    if !ON.load(Ordering::Relaxed) && !LOADED.load(Ordering::Relaxed) {
+        log("re-read: off (relecture_fidele=off, analyseurs_charges=off), no hooks");
         return;
     }
     if let Err(e) = patch::check(base, &SITES).and_then(|_| patch::check(base, &[OPS_RELEASE])) {

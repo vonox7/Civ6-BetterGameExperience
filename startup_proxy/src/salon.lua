@@ -43,6 +43,10 @@
 -- token>:<1|0>": 1 if every connected human announces its level with its token, whatever their
 -- version. A machine of that level turns the protection on if the host's token list (BGD_VERDICT)
 -- has its token, as for POL (BGD_DepartsActifs). With POL on, it is on.
+-- Fixes at the source of a sync difference (proxy/src/sources.rs): each machine writes the ones it
+-- can apply next to its announcement, BGD_SOURCES = "<bits>#<its personal token>". The host adds the
+-- bits all humans have to its token list, as "sources=<bits>": only those are in service, only with
+-- POL on (Civ6Proxy_Sources, Civ6Proxy_FixerSources). An older build ignores that entry.
 -- Au démarrage du compte à rebours de lancement, un message dans le chat, pour tous, commençant
 -- par « BGD - » :
 -- - l'hôte : en rouge les joueurs sans le proxy ou d'une autre version, sinon en vert la
@@ -81,6 +85,7 @@ local BGD_CLE_VERSION = "BGD_VERSION";
 local BGD_CLE_VERDICT = "BGD_VERDICT";
 local BGD_CLE_MEDIAS = "BGD_MEDIAS";
 local BGD_CLE_DEPARTS = "BGD_DEPARTS";
+local BGD_CLE_SOURCES = "BGD_SOURCES";
 local BGD_CLE_VERDICT_DEPARTS = "BGD_VERDICT_DEPARTS";
 
 local BGD = {
@@ -215,6 +220,20 @@ local function BGD_FixerDeparts(actif, raison)
 	end
 end
 
+local function BGD_SourcesIci()
+	return Civ6Proxy_Sources ~= nil and Civ6Proxy_Sources() or 0;
+end
+
+-- The bits in both numbers.
+local function BGD_Communs(a, b)
+	local r, p = 0, 1;
+	while a > 0 and b > 0 do
+		if a % 2 == 1 and b % 2 == 1 then r = r + p; end
+		a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2;
+	end
+	return r;
+end
+
 local function BGD_JetonDeLHote()
 	if Network.IsGameHost() then
 		if BGD.jeton == nil then
@@ -295,6 +314,32 @@ local function BGD_DepartsPourTous()
 	return true;
 end
 
+-- Host: the fixes at the source that every connected human announces with this lobby's token.
+local function BGD_SourcesPourTous()
+	local bits = BGD_SourcesIci();
+	local occurrences = BGD_Occurrences();
+	for _, id in ipairs(BGD_AutresHumains()) do
+		local version, jeton, perso = BGD_AnnonceDe(id, occurrences);
+		local b, p = string.match(tostring((BGD_Valeur(id, BGD_CLE_SOURCES))), "^(%d+)#([^@#:,]*)$");
+		if version == nil or jeton ~= BGD.jeton or b == nil or p ~= perso then return 0; end
+		bits = BGD_Communs(bits, tonumber(b));
+	end
+	return bits;
+end
+
+-- The fixes at the source in service for this game: of the host's verdict, with POL.
+local function BGD_SourcesActives()
+	if not BGD_PolActifs() then return 0; end
+	local verdict = tostring((BGD_Valeur(Network.GetGameHostPlayerID(), BGD_CLE_VERDICT)));
+	return tonumber(string.match(verdict, "[:,]sources=(%d+)")) or 0;
+end
+
+local function BGD_FixerSources(raison)
+	if Civ6Proxy_FixerSources ~= nil then
+		Civ6Proxy_FixerSources(BGD_SourcesActives(), raison);
+	end
+end
+
 -- Is the drop protection on for this game? With POL; otherwise from the host's drop verdict, if it is
 -- of our level and of this lobby, and the host sees us (BGD_HoteNousVoit).
 local function BGD_DepartsActifs()
@@ -358,8 +403,17 @@ local function BGD_Publier()
 		cfg:SetValue(BGD_CLE_DEPARTS, departs);
 		change = true;
 	end
+	local sources = string.format("%d", BGD_SourcesIci()) .. "#" .. BGD.perso;
+	if cfg:GetValue(BGD_CLE_SOURCES) ~= sources then
+		cfg:SetValue(BGD_CLE_SOURCES, sources);
+		change = true;
+	end
 	if Network.IsGameHost() then
 		local sans, autres, jetons = BGD_Bilan();
+		local communes = BGD_SourcesPourTous();
+		if communes > 0 then
+			table.insert(jetons, "sources=" .. string.format("%d", communes));
+		end
 		local verdict = BGD.version .. "@" .. jetonHote .. ":"
 			.. ((#sans == 0 and #autres == 0) and "1" or "0") .. ":" .. table.concat(jetons, ",");
 		if cfg:GetValue(BGD_CLE_VERDICT) ~= verdict then
@@ -380,6 +434,7 @@ local function BGD_Publier()
 	-- L'état lu par le proxy de GameCore suit le verdict jusqu'au lancement.
 	Civ6Proxy_FixerPol(BGD_PolActifs() and 1 or 0, "verdict de l'hôte");
 	BGD_FixerDeparts(BGD_DepartsActifs() and 1 or 0, "host verdict");
+	BGD_FixerSources("host verdict");
 	BGD_ActualiserOptions();
 end
 
@@ -1251,6 +1306,7 @@ else
 		else
 			if BGD_PolActifs() then
 				Civ6Proxy_FixerPol(1, "host verdict after the countdown");
+				BGD_FixerSources("host verdict after the countdown");
 			end
 			if BGD_DepartsActifs() then
 				BGD_FixerDeparts(1, "host verdict after the countdown");

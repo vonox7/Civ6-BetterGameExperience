@@ -5,6 +5,7 @@
 --   Civ6Proxy_PolActifs()     -> 1 si les correctifs POL sont actifs sur cette machine, sinon 0
 --   Civ6Proxy_DepartsActifs() -> 1 if the drop protection is on on this machine (salon.lua)
 --   Civ6Proxy_NiveauDeparts() -> this proxy's drop protection level
+--   Civ6Proxy_SourcesActives() -> the fixes at the source in service for this game (salon.lua)
 --   Civ6Proxy_Journal(texte)  -> écrit dans RolloverProxy.log
 --   Civ6Proxy_GardeMessages() -> reads fixed by the network message guard since the last call
 --                                (see below)
@@ -68,6 +69,8 @@ local function BGD_PartieRelais()
 			return;  -- pas d'annonce de notre salon : partie lancée sans notre proxy
 		end
 		version, jeton, liste = vAnnonce, jetonAnnonce, "";
+		local sources = Civ6Proxy_SourcesActives ~= nil and Civ6Proxy_SourcesActives() or 0;
+		if sources > 0 then liste = "sources=" .. string.format("%d", sources); end
 		actif = (Civ6Proxy_PolActifs() == 1) and "1" or "0";
 		verdict = version .. "@" .. jeton .. ":" .. actif .. ":";
 		repris = true;

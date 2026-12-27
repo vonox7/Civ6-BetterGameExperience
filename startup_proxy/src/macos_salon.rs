@@ -52,28 +52,27 @@ extern "C" {
 
 /// La version que cette machine annonce, d'après le fichier de réglages (`version_pour`).
 pub fn annonce() -> String {
-    let cfg = lire().unwrap_or_default();
-    version_pour(&cfg, sources_en_service().unwrap_or_else(|| sources::demandes(&cfg)))
+    version_pour(&lire().unwrap_or_default())
 }
 
-/// The fixes of sources.rs that the loaded GameCore proxy has in service; None before it is loaded.
-fn sources_en_service() -> Option<u32> {
+/// The fixes of sources.rs this machine can apply: what the loaded GameCore proxy has in service,
+/// before that what the settings ask for.
+pub(crate) fn sources_locales() -> u32 {
     let h = PROXY.load(Ordering::Relaxed) as *mut c_void;
     if h.is_null() {
-        return None;
+        return sources::demandes(&lire().unwrap_or_default());
     }
     unsafe {
         let p = dlsym(h, c"BgdSources".as_ptr());
-        Some(if p.is_null() { 0 } else { std::mem::transmute::<*mut c_void, extern "C" fn() -> u32>(p)() })
+        if p.is_null() { 0 } else { std::mem::transmute::<*mut c_void, extern "C" fn() -> u32>(p)() }
     }
 }
 
 /// La version annoncée avec ce fichier de réglages : `VERSION`, suivie de `-macos-partiel` si
-/// `macos_pol=off`, des correctifs de sources.rs (pas sous Windows : la partie entre PC et Mac garde
-/// alors les correctifs POL coupés), puis du suffixe du débit.
-fn version_pour(cfg: &str, bits: u32) -> String {
+/// `macos_pol=off`, puis du suffixe du débit.
+fn version_pour(cfg: &str) -> String {
     let partiel = if pol_mac(cfg) { "" } else { PARTIEL };
-    format!("{VERSION}{partiel}{}{}", sources::suffixe(bits), super::debit::announced_suffix())
+    format!("{VERSION}{partiel}{}", super::debit::announced_suffix())
 }
 
 /// `macos_pol` : on par défaut ; seul `macos_pol=off` le coupe.
@@ -161,7 +160,9 @@ pub(crate) unsafe extern "C-unwind" fn journal(l: *mut c_void) -> c_int {
     0
 }
 
-const NATIVES_SALON: [(LuaCFn, &str); 8] = [
+const NATIVES_SALON: [(LuaCFn, &str); 10] = [
+    (super::pol::sources_ici, "Civ6Proxy_MacSources\0"),
+    (super::pol::fixer_sources, "Civ6Proxy_FixerSources\0"),
     (super::remap::mac_oublier, "Civ6Proxy_RemapOublier\0"),
     (mac_version, "Civ6Proxy_MacVersion\0"),
     (jeton, "Civ6Proxy_Jeton\0"),
@@ -171,7 +172,8 @@ const NATIVES_SALON: [(LuaCFn, &str); 8] = [
     (super::pol::niveau_departs, "Civ6Proxy_MacNiveauDeparts\0"),
     (version_installee, "Civ6Proxy_VersionInstallee\0"),
 ];
-const NATIVES_PARTIE: [(LuaCFn, &str); 20] = [
+const NATIVES_PARTIE: [(LuaCFn, &str); 21] = [
+    (super::pol::sources_actives, "Civ6Proxy_MacSourcesActives\0"),
     (journal, "Civ6Proxy_Journal\0"),
     (pol_actifs, "Civ6Proxy_MacPolActifs\0"),
     (super::pol::departs_actifs, "Civ6Proxy_MacDepartsActifs\0"),
@@ -306,15 +308,11 @@ mod tests {
 
     #[test]
     fn version_annoncee() {
-        let complete = version_pour("", 0);
-        let partielle = version_pour("macos_pol=off\n", 0);
+        let complete = version_pour("");
+        let partielle = version_pour("macos_pol=off\n");
         assert!(complete.starts_with(VERSION) && !complete.contains(PARTIEL), "{complete}");
         assert!(partielle.starts_with(&format!("{VERSION}{PARTIEL}")), "{partielle}");
-        // With a fix that Windows does not have, never equal to what a PC announces.
-        let sources = version_pour("macos_pol=off\n", 7);
-        assert!(sources.starts_with(&format!("{VERSION}{PARTIEL}+s7")), "{sources}");
-        assert_ne!(version_pour("", 1), complete);
-        for v in [complete, partielle, sources, annonce()] {
+        for v in [complete, partielle, annonce()] {
             assert_eq!(version_valide(v.as_bytes()).as_deref(), Some(v.as_str()), "lisible par le BGE Check");
             assert!(!v.contains(['@', '#', ':', ',']), "{v}");
         }

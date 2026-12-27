@@ -4,6 +4,7 @@
 --   Civ6Proxy_FixerPol(actif, raison)  -> état lu par le proxy de GameCore (1 ou 0)
 --   Civ6Proxy_FixerDeparts(actif, raison) -> the same for the drop protection (salon.lua)
 --   Civ6Proxy_NiveauDeparts()          -> this proxy's drop protection level
+--   Civ6Proxy_Sources(), Civ6Proxy_FixerSources(bits, reason) -> the fixes at the source (salon.lua)
 --   Civ6Proxy_Journal(texte)           -> écrit dans RolloverProxy.log
 --   Civ6Proxy_PartieReseau(actif)      -> 1 pour une partie en réseau en direct (ni solo, ni hotseat,
 --                                         ni PlayByCloud), lu par le proxy de GameCore
@@ -70,9 +71,16 @@ if Civ6Proxy_FixerPol ~= nil then
 			end
 			if not GameConfiguration.IsNetworkMultiplayer() then
 				Civ6Proxy_FixerPol(1, GameConfiguration.IsHotseat() and "hotseat" or "partie solo");
+				if Civ6Proxy_Sources ~= nil then
+					Civ6Proxy_FixerSources(Civ6Proxy_Sources(), "local game");
+				end
 			elseif not GameConfiguration.IsPlayByCloud() then
 				if BGD_PolAuLancement() then
 					Civ6Proxy_FixerPol(1, "launch data");
+					if Civ6Proxy_FixerSources ~= nil then
+						local verdict = tostring((PlayerConfigurations[Network.GetGameHostPlayerID()]:GetValue("BGD_VERDICT")));
+						Civ6Proxy_FixerSources(tonumber(string.match(verdict, "[:,]sources=(%d+)")) or 0, "launch data");
+					end
 					if Civ6Proxy_Journal ~= nil and not dit then
 						dit = true;
 						Civ6Proxy_Journal("load: POL fixes on (launch data)");

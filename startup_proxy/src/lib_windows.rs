@@ -67,6 +67,8 @@ mod presets_texte;
 #[cfg(feature = "diag")]
 mod zones;
 mod debit_steam;
+#[path = "../../proxy/src/sources.rs"]
+mod sources;
 #[path = "../../proxy/src/version.rs"]
 mod version;
 
@@ -88,6 +90,12 @@ pub extern "system" fn StartupProxyStatus() -> u32 {
 #[no_mangle]
 pub extern "system" fn BgdPolActifs() -> u32 {
     salon::pol_actifs() as u32
+}
+
+/// Read by the GameCore proxy (`pol::sources`): the fixes of sources.rs in service for this game.
+#[no_mangle]
+pub extern "system" fn BgdSourcesActifs() -> u32 {
+    salon::sources_actives()
 }
 
 /// Export lu par le proxy de GameCore avant `drop_slot` et `absent_reactivation` : 1 si la protection

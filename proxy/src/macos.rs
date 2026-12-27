@@ -148,7 +148,7 @@ static MARQUE_VERSION: [u8; LONGUEUR_MARQUE] = {
     out
 };
 
-/// Bits of sources.rs in service, read by the loader for the version it announces (macos_salon.rs).
+/// Bits of sources.rs in service, read by the loader, which announces them (macos_salon.rs).
 #[no_mangle]
 pub extern "C" fn BgdSources() -> u32 {
     relecture::sources() | carte_memorisee::sources()

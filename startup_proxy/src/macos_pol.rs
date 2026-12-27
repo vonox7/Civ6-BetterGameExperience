@@ -15,7 +15,7 @@ use super::journal::log;
 use super::options::{argument_n, publier, rendre, LuaCFn};
 use super::version::NIVEAU_DEPARTS;
 use std::ffi::{c_int, c_void};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 pub(crate) use super::salon_texte::SCRIPT_CHARGEMENT;
 use super::salon_texte::CHARGEMENT_BLOCK;
@@ -24,6 +24,37 @@ static POL: AtomicBool = AtomicBool::new(false);
 /// Protection des départs active pour la partie en cours (salon.lua, `BGD_DepartsActifs`).
 /// Désactivée tant que l'interface n'a rien dit.
 static DEPARTS: AtomicBool = AtomicBool::new(false);
+/// The fixes of sources.rs in service for this game: those all its machines have (salon.lua).
+static SOURCES: AtomicU32 = AtomicU32::new(0);
+
+/// Read by the GameCore proxy (`pol::sources`).
+#[no_mangle]
+pub extern "C" fn BgdSourcesActifs() -> u32 {
+    SOURCES.load(Ordering::Relaxed)
+}
+
+fn mettre_sources(bits: u32, raison: &str) {
+    if SOURCES.swap(bits, Ordering::Relaxed) != bits {
+        log(&format!("sources: fixes in service for this game: {bits} ({raison})"));
+    }
+}
+
+/// `Civ6Proxy_FixerSources(bits, reason)`: never more than this machine has.
+pub(crate) unsafe extern "C-unwind" fn fixer_sources(l: *mut c_void) -> c_int {
+    let bits = argument_n(l, 1).trim().parse::<f64>().map_or(0, |v| v as u32);
+    mettre_sources(bits & super::salon::sources_locales(), &argument_n(l, 2));
+    0
+}
+
+/// `Civ6Proxy_MacSources()`: the fixes this machine can apply, as text.
+pub(crate) unsafe extern "C-unwind" fn sources_ici(l: *mut c_void) -> c_int {
+    rendre(l, &super::salon::sources_locales().to_string())
+}
+
+/// `Civ6Proxy_MacSourcesActives()`: the fixes in service for this game, as text.
+pub(crate) unsafe extern "C-unwind" fn sources_actives(l: *mut c_void) -> c_int {
+    rendre(l, &BgdSourcesActifs().to_string())
+}
 
 /// Lu par le proxy de GameCore avant chaque correctif POL : 1 s'ils sont actifs pour la partie en
 /// cours.
@@ -54,6 +85,7 @@ pub(crate) unsafe extern "C-unwind" fn fixer_pol(l: *mut c_void) -> c_int {
     }
     // Gros morceaux réseau : jamais sans les correctifs POL (macos_debit.rs).
     if !actif {
+        mettre_sources(0, "POL off");
         super::debit::pol_off();
     }
     0
@@ -88,12 +120,20 @@ pub(crate) const CALE_DEPARTS: &str = r#"
 if Civ6Proxy_MacNiveauDeparts ~= nil then
 	Civ6Proxy_NiveauDeparts = function() return tonumber(Civ6Proxy_MacNiveauDeparts()) or 0; end
 end
+if Civ6Proxy_MacSources ~= nil then
+	Civ6Proxy_Sources = function() return tonumber(Civ6Proxy_MacSources()) or 0; end
+end
+if Civ6Proxy_MacSourcesActives ~= nil then
+	Civ6Proxy_SourcesActives = function() return tonumber(Civ6Proxy_MacSourcesActives()) or 0; end
+end
 if Civ6Proxy_MacDepartsActifs ~= nil then
 	Civ6Proxy_DepartsActifs = function() return tonumber(Civ6Proxy_MacDepartsActifs()) or 0; end
 end
 "#;
 
-const NATIVES: [(LuaCFn, &str); 5] = [
+const NATIVES: [(LuaCFn, &str); 7] = [
+    (sources_ici, "Civ6Proxy_MacSources\0"),
+    (fixer_sources, "Civ6Proxy_FixerSources\0"),
     (super::salon::journal, "Civ6Proxy_Journal\0"),
     (fixer_pol, "Civ6Proxy_FixerPol\0"),
     (fixer_departs, "Civ6Proxy_FixerDeparts\0"),

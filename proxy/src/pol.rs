@@ -108,3 +108,26 @@ pub fn partie_reseau() -> bool {
     let f: extern "system" fn() -> u32 = unsafe { std::mem::transmute(p) };
     f() != 0
 }
+
+/// The fixes of sources.rs in service for this game: those all its machines have, only with the POL
+/// fixes (export `BgdSourcesActifs` of the startup proxy). Without that export: none.
+pub fn sources() -> u32 {
+    static EXPORT: AtomicUsize = AtomicUsize::new(0);
+    if !actifs() {
+        return 0;
+    }
+    let mut p = EXPORT.load(Ordering::Relaxed);
+    if p == 0 {
+        let f = unsafe {
+            let m = startup_module();
+            if m.is_null() { std::ptr::null_mut() } else { win::GetProcAddress(m, b"BgdSourcesActifs\0".as_ptr()) }
+        };
+        p = if f.is_null() { 1 } else { f as usize };
+        EXPORT.store(p, Ordering::Relaxed);
+    }
+    if p == 1 {
+        return 0;
+    }
+    let f: extern "system" fn() -> u32 = unsafe { std::mem::transmute(p) };
+    f()
+}
