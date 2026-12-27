@@ -171,7 +171,10 @@ Speed the same way: a result counts once it holds on at least two different late
 5. **World congress differs between players** (seen by the user in real matches). Leads 1 to 3 in journal/streams.md. Not reproduced, cause unknown.
 6. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing. See 7, possibly the same cause: same ENet warning. macOS no longer has the network log of that hour.
 7. **A match hangs for good when a player's network address changes** (1227-190156, the user unplugged the wired adapter). LAN matches only: ENet drops packets from a new address without a word and never gives a player up; Steam matches
-   drop the player after 20 s. Turn 59 of the user's match was a LAN match and fits too (guess). Fix approved: BGE takes over the new address with a key for each link, and says so after 20 s of silence. Being built, `testbed-reconnect`.
+   drop the player after 20 s. Turn 59 of the user's match was a LAN match and fits too (guess). Fix approved: BGE takes over the new address with a key for each link, and says so after 20 s of silence. **Paused, nearly done**
+   (2026-12-27, 21:10): code `testbed-reconnect-fix` 9b0c841, build `reconnect-6`. All 5 simulated changes with 2 games on one Mac heal in 3 to 4 s (1227-210102); the old build hung in the 3 it was tried with (1227-201429).
+   One player without the fix: as today, plus the message (1227-205123). **Missing before a pull request:** 20 plain turns, review; never tried: 3 games, two real machines, a move while a save is sent. Windows: compiles, not run.
+   Next command: `journal/reconnect.md`, "Now".
 
 **Crash**
 1. (Closed: the crash at turn 109.)
