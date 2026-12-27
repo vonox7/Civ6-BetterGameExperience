@@ -295,3 +295,17 @@ Both processes start fresh on `main-fed7526`, play from turn 3 to 4, then b retu
 - The host ended turn 59 at 14:31:53 and waited in `StartGameSyncCheck`. The client still played turn 59 until 14:32:30.
 - Before, 50 minutes without traffic, then "timeoutTime > ENET_PEER_TIMEOUT_MINIMUM / 2 … send_reliable" at 14:30:39 and 14:31:18.
 - Guess: after the pause the link worked only from client to host. No log of the client to prove it. Not a rule of the game.
+
+## 22:15 Host crash after removing the absent player from a save: BGE, not the harness
+
+- Saves for the pull requests: `bge_culture_ai_t81` (BGE main), slot 0 removed in the lobby, host SIGSEGV while loading, GameCore+0x83754
+  = `Game.GetCurrentGameTurn()` with no game object (global 0x1391220 is null).
+- Build with a journal line before every such call in BGE's Lua: the last ones are `partie.lua:577` (host ends the turn of an
+  absent player), then `:520` (`Volume`), then the crash. So `Civ6Proxy_EndTurnFor(0)` very likely ran while the match was still loading
+  and set off a nested `GameCoreEventPublishComplete`. Our tuner had no command in flight (last socket closed 14 s before).
+- With BGE: 3 of 3 crashed (2 `congress.py`, 1 traced) when started 2 s after the removal with the instant countdown; 1 of 1 fine
+  with the normal 10 s countdown and no commands. Why the delay matters is not known.
+- Without BGE: 0 of 5 crashed (2 culture save, 3 camps save), same quick way.
+- Way out for the culture save: host takes seat 1 of the list (swap), client seat 2, then remove "Human", now on a seat of the AI. 1 of 1 with
+  BGE, 1 of 1 without (camps save). Tried with the normal countdown only.
+- Fix idea, not written: `Check` in `partie.lua` does nothing until `LoadScreenClose`. The Windows module has the same shared Lua.
