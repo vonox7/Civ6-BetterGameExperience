@@ -1,15 +1,50 @@
 # Journal: desyncs and stuck turns
 
-## Now (2026-12-26, 19:07)
+## Now (2026-12-27, 18:49)
 
-- Both games closed. BBG #690 alone passed 3/3 resumes and 3/3 rejoins with a missed camp shuffle.
-  Without it the matched runs desynced 5/5 and 3/3. **Hold the BGE terrain reset**. It introduced a same-turn rejoin failure.
-- Next, after merging `testbed` and only when a and b are free, repeat with b restarted instead of returning through the menu.
-  In the commands below change `none 2 1 5 3` to `b 2 1 5 3`. Use the pre-rejoin archive for b's earlier history.
-  Civilized, mixed builds, Windows, x86_64 at runtime and the real match remain untested. Relay fix `8704156` has only two short runs.
-  `tools/bot_next.lua` has never run. No 50-turn match yet.
+- Order: remove the causes of the differences, not repair them. Every run with BBG #690. The causes are below, class by class. **No product code yet:** the proposals wait for the coordinator.
+- Cache: one run in `verify` with 3 seats is clean (84,000 hashes compared, 0 wrong). `on` against `off`, one more reload and the provoked differences are queued (scratchpad `series2.sh`).
+- **Not verified:** which field of the barbarians' BehaviorTree differs; that `m_resolutionAnalyzers` is the variable in AI::CultureAi; where removed improvements should reach the shared visibility; every Windows address.
+- Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
 
-## 19:07 Rejoin during a camp shuffle
+## 2026-12-27, 18:47 Causes of the differences
+
+Read from the arm64 GameCore and from the logs of the player's own match (12-26, turns 1-58, no reload in between, before BBG #690) and of our runs.
+
+| class | what differs | cause | how sure |
+|---|---|---|---|
+| AI::Targets `m_knowledgeBase` | an AI knows a city on one machine only | trade screen | data and code |
+| AI::CityBuild `m_buildingEvaluations` | the rating of the **Pyramids** only | read at a moment that depends on the machine | which building: certain. Moment: guessed |
+| Visibility, players | road layer, few tiles | the pass after a load shows today's roads | data and code, field name inferred |
+| Visibility 1000 | improvement layer | removed improvements stay on the running host | data; removal path not found |
+| AI::CultureAi | city-state, constant hashes, for ever | the read of an analyser resets its last four fields | guessed from the docs |
+| BehaviorTree of the barbarians | `m_definitions`, every turn, same text | a field that the text does not print | open |
+
+- **AI::Targets.** 24 differences on 11 turns, all in the player's match. On each of these turns the owner of the differing archive is an AI with which one of the two humans had a trade open,
+  and the surplus cities belong to that human and exist on his machine only (turn 30: host talks to 2, 3, 4, 5, and just their archives have the city of player 0).
+  `SendWorkingDeal` lets the AI rate the deal on the machine of the human: `0x768c9c`, `0x427eec`, `0x428350`, `0x4a9dbc`, `0x4a5804`, `0x4a5974`, and there `0x3653e0` adds every city of the partner that the AI does not know yet.
+  Proposal: take the entries out again after a rating that came from the interface, and put entries that were only refreshed back as they were. The human still sees the same offer.
+- **AI::CityBuild.** The table has 37 tiles by 138 buildings. All 30 differing numbers of the player's match are in column 50, `BUILDING_PYRAMIDS`; the same in our runs with BBG #690 (120633, 114135, 144352, 184132).
+  Its effect is one more charge for builders. `AdjustUnitChargesEffect` (`0x6a3dc0`) adds, per builder with charges left, the rating of the best improvement still to make in any city (`m_bestImprovementToMake`, `+0x258`). That rating changes while the turn runs.
+  The task `0x335308` that recalculates hangs on the same event as `m_conversionInfo`, which BGE's `conversions` already treats. Skipping humans as there is not enough: the cities of AI 5 differ too (4 of 22).
+  Proposal: let this one effect use the value from the start of the turn. It changes how an AI rates the Pyramids by a little.
+- **Roads.** The pass after a load (`0x82eae8`) also runs `0xac9cc8`, which calls the setter `0xa84dc8` for every player who sees the tile. The running host writes only when a road is made.
+  Proposal: `partie_chargee` undoes it for players other than 1000, as it does for improvements.
+- **Visibility 1000.** `0x737e8c` returns early at a tile without improvement, so a removal is never written there. Part of it comes from our cleared camps. Proposal: write "none" at the removal.
+- **AI::CultureAi.** Proposal: skip the reset (`0x3ea5f8`) in the load of a game too, as BGE does in the re-read in place.
+- **BehaviorTree.** The text printer (`0x86c788`) knows 2 kinds of node, the hash (`0x868920`) about 70. Next: log the hashed fields on both machines and compare.
+- All of them change what the archives hold, so they belong under POL and must be the same on Windows and Mac.
+- Failed idea: the table `+0x4e8` as the per-tile table; it was not needed to find the column.
+
+## 2026-12-27, 18:46 Hash cache in verify, 3 seats, turns 81 to 101
+
+`python3 -u testbed/tools/congress.py 102 save=cong3_t81 seats=3 build=sync-relays-1 go=1 seed=31 cfg=cache_synchro=verify,sync_notes=debug`, run 1227-184132-congress, BBG #690.
+
+- Result ok, no desync, no reload of everyone. 20 checks with 83,848 hashes compared, 0 wrong. In `verify` "reused" is always 0; "checked" shows what `on` would reuse.
+- The host takes 33 ms (median, 40 at most) per client at 3,900 to 4,600 archives.
+- The log still names each difference before the repair: 7 lines, all the Pyramids.
+
+## 2026-12-26, 19:07 Rejoin during a camp shuffle
 
 Same save and players as 18:36. Two LAN clients on one Mac, no process restart during the rejoin.
 Testbed-sync `1311895`, no BGE terrain reset. Logs in `queue/{C2,B2}_rejoin_turn6.log`.
