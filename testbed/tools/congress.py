@@ -28,6 +28,7 @@
         race_a    b takes its turn back just when a, the last one, ends its own: a hangs meanwhile and gets both at once. race_b: b hangs
         kill_a    a loses all units and cities at the start of that turn, by the same cheat in every game. kill_b: b
         conquer   the first AI takes the city of a city-state, by the same cheat in every game: something to call a special session about
+        raze      a takes a city of an AI it has met (not the capital), by the same cheat in every game, and razes it by the game's own command
         rng       b alone draws one random number of the game too many: what a desync of another cause does to the congress (use go=1)
         terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
         plots     writes every tile as the interface and as the rules of each game know it
@@ -168,6 +169,31 @@ CONQUER = """
         end
     end
 """
+RAZE = """
+    local city, best = nil, 0
+    for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+        local others = {}
+        for _, c in Players[id]:GetCities():Members() do if c ~= Players[id]:GetCities():GetCapitalCity() and c:GetID() ~= Players[id]:GetCities():GetCapitalCity():GetID() then others[#others + 1] = c end end
+        local value = #others + (#others > 0 and Players[0]:GetDiplomacy():IsAtWarWith(id) and 100 or 0)  -- the second time the same AI again
+        if not Players[id]:IsHuman() and Players[0]:GetDiplomacy():HasMet(id) and value > best then city, best = others[1], value end
+    end
+    if not city then print('@raze: no city') return end
+    local owner, name = city:GetOwner(), city:GetName()
+    Players[0]:GetDiplomacy():DeclareWarOn(owner, WarTypes.SURPRISE_WAR, true)
+    local ok, e = pcall(CityManager.TransferCity, city, 0, CityTransferTypes.BY_COMBAT)
+    print('@0 takes ' .. name .. ' of ' .. owner .. ', one of ' .. best .. ' ' .. tostring(ok) .. ' ' .. tostring(e))
+"""
+RAZE_IT = """
+    local how = {[UnitOperationTypes.PARAM_FLAGS] = CityDestroyDirectives.RAZE}
+    for _, c in Players[Game.GetLocalPlayer()]:GetCities():Members() do
+        if c:GetOriginalOwner() ~= Game.GetLocalPlayer() and CityManager.CanStartCommand(c, CityCommandTypes.DESTROY, how) then
+            print('@razes ' .. c:GetName())
+            CityManager.RequestCommand(c, CityCommandTypes.DESTROY, how)
+            return
+        end
+    end
+    print('@nothing to raze')
+"""
 # Asks for a special session about everything the player could propose, as the tab "available proposals" of the popup does.
 PROPOSE = """
     local me = Game.GetLocalPlayer()
@@ -233,6 +259,7 @@ def one_turn(turn):
             if trick("leave", turn):
                 A.lua("InGame", END); finish(turn, [A])
         civ.rejoin("b" if trick("reboot", turn) else "none", 0, build, alone); prepare([B]); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
+        modifiers(turn, "rejoined")
         if trick("leave", turn): return True
     if trick("edge", turn): B.lua("InGame", EDGE % "true")
     if trick("early", turn):
@@ -315,6 +342,9 @@ try:
         before = left and int(left[0])
         for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)")):
             if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
+        if trick("raze", turn):
+            say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", RAZE)))); time.sleep(1.5)
+            say("  ", marked(A.lua("InGame", RAZE_IT))); time.sleep(1.5); modifiers(turn, "razed")
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
         for i, p in enumerate((A, B)):
