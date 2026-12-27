@@ -29,6 +29,7 @@
         kill_a    a loses all units and cities at the start of that turn, by the same cheat in every game. kill_b: b
         conquer   the first AI takes the city of a city-state, by the same cheat in every game: something to call a special session about
         rng       b alone draws one random number of the game too many: what a desync of another cause does to the congress (use go=1)
+        ban       the congress' ban on clearing a feature applies to all players, by the same cheat in every game
         trade     b puts a deal together with every AI it knows, a city for gold, as the trade screen does, and drops it: only b's game rates it
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
@@ -351,6 +352,7 @@ try:
         before = left and int(left[0])
         for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)"), ("hurt", HURT)):
             if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
+        if trick("ban", turn): say(f"turn {turn}: ban on clearing", both(lambda q: marked(q.lua("GameCore_Tuner", "Players[0]:AttachModifierByID('WC_RES_DEFORESTATION_BAN') print('@done')"))))
         if trick("trade", turn): say(f"turn {turn}: b trades:", " / ".join(marked(B.lua("InGame", TRADE))))
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
