@@ -467,6 +467,12 @@ do
 	_, m = Lobby(7, 7, 7, "0.2.0");
 	check(m[0].sources == 0 and m[1].sources == 0 and m[2].sources == 0, "another version: POL off, none");
 
+	-- One human: one machine needs none (some change what the AI computes).
+	local seul = NewLobby({ { nom = "Hôte", sources = 7 } });
+	seul.open();
+	seul.countdown();
+	check((seul.machines[0].sources or 0) == 0, "alone in a network game: none");
+
 	-- The host leaves in game: the new one keeps the bits, and who joins finds them.
 	local l = Lobby(7, 3, 7);
 	Lancer(l);
@@ -685,7 +691,7 @@ do
 		{ reseau = true, attendu = false, direct = 1 },
 		{ reseau = true, cloud = true, attendu = false, direct = 0 },
 	}) do
-		local etat, direct = false, nil;
+		local etat, direct, sources = false, nil, nil;
 		local ev = NewEvent();
 		local env = setmetatable({
 			Events = { LoadScreenContentReady = ev, LoadScreenClose = NewEvent() },
@@ -698,11 +704,14 @@ do
 			PlayerConfigurations = {},
 			Civ6Proxy_FixerPol = function(a) etat = (a == 1); end,
 			Civ6Proxy_PartieReseau = function(a) direct = a; end,
+			Civ6Proxy_Sources = function() return 7; end,
+			Civ6Proxy_FixerSources = function(a) sources = a; end,
 			Civ6Proxy_Journal = function() end,
 		}, { __index = _G });
 		assert(load(CHARGEMENT, "=chargement.lua", "t", env))();
 		ev.Fire();
 		check(etat == cas.attendu, "chargement, réseau " .. tostring(cas.reseau));
+		if not cas.reseau then check(sources == 0, "one machine: no fix at the source"); end
 		check(direct == cas.direct, "partie en réseau en direct, réseau " .. tostring(cas.reseau) .. ", hotseat "
 			.. tostring(cas.hotseat) .. ", cloud " .. tostring(cas.cloud) .. " : " .. tostring(direct));
 	end
