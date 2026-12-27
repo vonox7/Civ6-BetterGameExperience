@@ -32,7 +32,7 @@
 
 ## 2026-12-27, 21:25 The pull request branch for the culture AI
 
-Branch `culture-ai-after-load` (a452a19, on origin/main fed7526), not pushed. The fix is a fourth part of `partie_chargee`, always on with POL, no setting, no announcement per machine. Windows: `cargo check` only, not run.
+Branch `culture-ai-after-load` (first a452a19, now 522a1ff, on origin/main fed7526), not pushed. The fix is a fourth part of `partie_chargee`, always on with POL, no setting, no announcement per machine. Windows: `cargo check` only, not run.
 
 | run | build | match | archives that differed |
 |---|---|---|---|
@@ -44,7 +44,10 @@ Branch `culture-ai-after-load` (a452a19, on origin/main fed7526), not pushed. Th
 - Congress on the loaded turn 81: AIs without a choice 72 of 378 lines on origin/main, 0 with the branch.
 - Without the fix, every completed run of `cong_calm_t81` in which a player came back (82, 83 or 90) had 16 CultureAi at the first check: 15 of 15. With it 0 of 3 (192158, 203735, 210809).
 - "Repair off" checked: the log of these two builds has no line `sync repair: installed`; sync-src-4 has it.
-- Not run: `relecture_fidele=off` with the new code, x86_64, any run without BBG.
+- After a review the commit was amended (522a1ff): a machine without the hooks of `relecture` no longer announces POL. macOS: they count for `ST_POL`. Windows: `relecture` is installed after `vision_guerre`, the last module that sets the bit, and clears it if it fails. A diagnostic `ecouteurs_charges=off` no longer turns the fix off.
+- Last check of 522a1ff, run 1227-213047-congress (pr-cult-n2, normal build): `84 save=cong_calm_t81 seed=20 cfg=relecture_fidele=off,sync_notes=debug do=reboot@82`: no CultureAi on 82 and 83, 5 Visibility on 82, ok. So with the fix 0 of 4.
+- Final text for the pull request: `testbed/upload/pr-culture-ai.md` in the data folder.
+- Not run: missing hooks, x86_64, Windows, any run without BBG.
 
 ## 2026-12-27, 21:10 After a load the AIs do not choose in a congress of the same turn
 
