@@ -6,6 +6,11 @@
 //! that: Game Core idle, an event held, and the local player's turn not active (it has ended, or not begun).
 //! `event_speed_moves=N` and `event_speed_fights=N` set one of the two apart.
 //!
+//! `event_limit=350` (ms, 0 by default: off) keeps the normal speed at first: only what holds a player's end of turn for
+//! more than half of this runs faster, 8 times or as set above, so that it ends within the limit in almost all turns. The
+//! time counts anew after each time Game Core has computed with nothing held: a unit's moves of one turn come one after the
+//! other, so that a limit for a single move would not do.
+//!
 //! **Only these two get more time**, where the frame hands it on. Scenery, water, icons, leaders, interface and sound keep
 //! the game's own time:
 //! - moves: `0x101471394` (path, seconds) moves a unit, or one of its figures, along its path. The seconds only go into
@@ -23,7 +28,7 @@
 //! strike, and then nothing is added.
 //!
 //! What Game Core computes, and in which order, stays the same. Measurement and limits: startup_proxy/README.md,
-//! "Faster moves and fights between the player's turns".
+//! "Faster animations between the player's turns" (still describes the version that sped up the whole frame).
 //!
 //! Only arm64: the addresses are not known for x86_64. The functions are checked whole (FNV-1a) at the start.
 
@@ -37,6 +42,7 @@ use super::options::lire;
 use super::patch;
 use super::salon_texte::actif_off;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering::Relaxed};
+use std::time::Instant;
 
 /// The whole frame (application, times).
 const FRAME: (usize, usize, u64) = (0x1_011e_3db4, 0x2a0, 0x79d5_f7b8_d004_107a);
@@ -44,12 +50,6 @@ const FRAME: (usize, usize, u64) = (0x1_011e_3db4, 0x2a0, 0x79d5_f7b8_d004_107a)
 const MOVE: (usize, usize, u64) = (0x1_0147_1394, 0x3f4, 0xa688_4169_515b_d4e3);
 /// The step of all fights and projectiles (view, heap).
 const FIGHTS: (usize, usize, u64) = (0x1_0145_32e0, 0x140, 0xe5e8_5c65_98f2_d011);
-/// Once Game Core is idle and all its events are played: renews the interface's copy, or asks for the next player
-/// (state in the game, seconds). Checked without its first 16 bytes: `quick_updates` checks the whole and detours those before.
-const NEXT: usize = 0x1_0138_f850;
-const NEXT_REST: (usize, usize, u64) = (NEXT + 16, 0x600, 0x38ab_08e9_537e_df24);
-/// In the state: the copy is still to be renewed.
-const COPY_IS_OLD: usize = 0x11f9;
 /// Game Core's manager, and in it: asked already, Game Core has just finished.
 const MANAGER: usize = 0x1_0e42_9150;
 const ASKED: usize = 0x6;
@@ -83,12 +83,16 @@ static SLIDE: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL_MOVE: AtomicUsize = AtomicUsize::new(0);
 static ORIGINAL_FIGHTS: AtomicUsize = AtomicUsize::new(0);
-static ORIGINAL_NEXT: AtomicUsize = AtomicUsize::new(0);
 /// The settings.
 static MOVES: AtomicU32 = AtomicU32::new(1);
 static FIGHTS_SPEED: AtomicU32 = AtomicU32::new(1);
 /// This frame only waits for the visuals: the settings hold.
 static NOW: AtomicBool = AtomicBool::new(false);
+/// `event_limit`, and since when this player's events hold the game.
+static LIMIT_MS: AtomicU32 = AtomicU32::new(0);
+static HELD_SINCE: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+/// The factor that `event_limit` uses if no other is set.
+const LIMIT_SPEED: u32 = 8;
 /// `event_diag=on`.
 static DIAG: AtomicBool = AtomicBool::new(false);
 
@@ -181,6 +185,21 @@ fn only_visuals_awaited(core_idle: impl FnOnce() -> bool, event_held: impl FnOnc
     core_idle() && event_held() && !own_turn()
 }
 
+/// Whether the events have held the game for more than half of the limit. `since`: when they began to, renewed here.
+fn over_limit(since: &mut Option<Instant>, now: Instant, (idle, held): (bool, bool), waits: bool, limit: u32) -> bool {
+    if !idle && !held {
+        *since = None;
+    }
+    if limit == 0 {
+        return waits;
+    }
+    waits && now.duration_since(*since.get_or_insert(now)).as_secs_f64() * 2e3 >= limit as f64
+}
+
+fn faster_now(idle: bool, held: bool, waits: bool) -> bool {
+    HELD_SINCE.lock().is_ok_and(|mut since| over_limit(&mut since, Instant::now(), (idle, held), waits, LIMIT_MS.load(Relaxed)))
+}
+
 unsafe extern "C-unwind" fn frame(this: usize, times: usize) -> usize {
     let original: unsafe extern "C-unwind" fn(usize, usize) -> usize = std::mem::transmute(ORIGINAL.load(Relaxed));
     if slow_log::on() {
@@ -190,8 +209,10 @@ unsafe extern "C-unwind" fn frame(this: usize, times: usize) -> usize {
         return frame_with_diag(this, times, original);
     }
     // Only at the game's normal factor: a strike sped up by `wmd_accel` stays as it is.
-    NOW.store(read::<f32>(this + TIME_FACTOR) == 1.0 && only_visuals_awaited(|| core_idle(), || event_held(), || own_turn()), Relaxed);
-    let since = slow_log::on().then(std::time::Instant::now);
+    let (idle, held) = (core_idle(), event_held());
+    let waits = read::<f32>(this + TIME_FACTOR) == 1.0 && only_visuals_awaited(|| idle, || held, || own_turn());
+    NOW.store(faster_now(idle, held, waits), Relaxed);
+    let since = slow_log::on().then(Instant::now);
     let result = original(this, times);
     NOW.store(false, Relaxed);
     since.into_iter().for_each(diag::worked);
@@ -202,12 +223,12 @@ unsafe extern "C-unwind" fn frame(this: usize, times: usize) -> usize {
 unsafe fn frame_with_diag(this: usize, times: usize, original: unsafe extern "C-unwind" fn(usize, usize) -> usize) -> usize {
     let (idle, held) = (core_idle(), event_held());
     let own = (idle && held).then(|| own_turn());
-    let fast = own == Some(false) && read::<f32>(this + TIME_FACTOR) == 1.0;
+    let fast = faster_now(idle, held, own == Some(false) && read::<f32>(this + TIME_FACTOR) == 1.0);
     let queue = diag::queue(half(true));
     diag::lives(&queue.held);
     diag::record(diag::Frame { wait: diag::wait(idle, held), own, queue, sped: fast });
     NOW.store(fast, Relaxed);
-    let since = std::time::Instant::now();
+    let since = Instant::now();
     let result = original(this, times);
     diag::worked(since);
     NOW.store(false, Relaxed);
@@ -243,41 +264,19 @@ unsafe extern "C-unwind" fn step_of_fights(view: usize, heap: usize) {
     seconds.write_volatile(normal);
 }
 
-/// Asks for the next player while animations still run (`event_overlap=on`). To the game's function, the main thread's half
-/// of the queue looks empty and the copy renewed: it then decides itself whether to ask. Afterwards both are as before, so
-/// the copy is renewed as always: once all events are played.
-unsafe extern "C-unwind" fn next_player(state: usize, seconds: f32) {
-    let original: unsafe extern "C-unwind" fn(usize, f32) = std::mem::transmute(ORIGINAL_NEXT.load(Relaxed));
-    let manager: usize = read(image(MANAGER));
-    let ready = manager != 0 && read::<u8>(manager + ASKED) == 0 && read::<u8>(manager + FINISHED) == 0;
-    if !ready || !only_visuals_awaited(|| core_idle(), || event_held(), || own_turn()) {
-        return original(state, seconds);
-    }
-    let (bytes, old) = ((half(true) + 0x10) as *mut u32, (state + COPY_IS_OLD) as *mut u8);
-    let before = (bytes.read_volatile(), old.read_volatile());
-    let seen = DIAG.load(Relaxed).then(|| (diag::queue(half(true)), diag::queue(half(false))));
-    bytes.write_volatile(0);
-    old.write_volatile(0);
-    original(state, seconds);
-    bytes.write_volatile(before.0);
-    old.write_volatile(before.1);
-    if let Some((ours, waiting)) = seen {
-        diag::asked(read::<u8>(manager + ASKED) != 0, &ours, &waiting);
-    }
-}
-
-fn overlap_on(cfg: &str) -> bool {
-    cfg.lines().filter_map(|l| l.trim().strip_prefix("event_overlap=")).last().map(str::trim) == Some("on")
-}
-
 fn diag_on(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("event_diag=")).last().map(str::trim) == Some("on")
+}
+
+/// `event_limit=<ms>`, 0 by default: off.
+fn limit(cfg: &str) -> u32 {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("event_limit=")).last().and_then(|v| v.trim().parse().ok()).unwrap_or(0)
 }
 
 /// Speed of the moves and of the fights.
 fn speeds(cfg: &str) -> (u32, u32) {
     let of = |key: &str| cfg.lines().filter_map(|l| l.trim().strip_prefix(key)).last().map(|v| v.trim().parse().unwrap_or(1).clamp(1, MAX_SPEED));
-    let both = of("event_speed=").unwrap_or(1);
+    let both = of("event_speed=").unwrap_or(if limit(cfg) == 0 { 1 } else { LIMIT_SPEED });
     (of("event_speed_moves=").unwrap_or(both), of("event_speed_fights=").unwrap_or(both))
 }
 
@@ -287,9 +286,8 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
         return Err("not installed (actif=off)".into());
     }
     let (moves, fights) = speeds(&cfg);
-    let overlap = overlap_on(&cfg);
     let slow = slow_log::limit(&cfg);
-    if (moves, fights) == (1, 1) && slow == 0 && !overlap && !diag_on(&cfg) {
+    if (moves, fights) == (1, 1) && slow == 0 && !diag_on(&cfg) {
         return Ok(());
     }
     if !cfg!(target_arch = "aarch64") {
@@ -298,9 +296,10 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     SLIDE.store(slide as usize, Relaxed);
     MOVES.store(moves, Relaxed);
     FIGHTS_SPEED.store(fights, Relaxed);
+    LIMIT_MS.store(limit(&cfg), Relaxed);
     DIAG.store(diag_on(&cfg), Relaxed);
     slow_log::set_limit(slow);
-    for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT_REST] {
+    for (address, size, print) in [FRAME, MOVE, FIGHTS] {
         if fnv(std::slice::from_raw_parts(image(address) as *const u8, size)) != print {
             return Err("not installed, unknown version of the game".into());
         }
@@ -312,11 +311,11 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     if slow != 0 {
         log(&format!("slow_log: what holds the end of a turn for {slow} ms or more"));
     }
-    if overlap {
-        patch::hook_with_trampoline_publie(image(NEXT), 16, next_player as *const () as usize, &ORIGINAL_NEXT)?;
-        log("the next player computes while units still move");
-    }
-    log(&format!("between the player's turns: moves {moves} times faster, fights {fights} times"));
+    let after = match limit(&cfg) {
+        0 => String::new(),
+        ms => format!(", once they hold a turn for {} ms", ms / 2),
+    };
+    log(&format!("between the player's turns: moves {moves} times faster, fights {fights} times{after}"));
     Ok(())
 }
 
@@ -337,6 +336,8 @@ mod tests {
             ("event_speed=8\nevent_speed_fights=2", (8, 2)),
             ("event_speed_moves=1000\nevent_speed=3", (1000, 3)),
             ("event_speed_moves=5", (5, 1)),
+            ("event_limit=350", (8, 8)),
+            ("event_limit=350\nevent_speed=4\nevent_speed_fights=2", (4, 2)),
         ] {
             assert_eq!(speeds(cfg), expected, "{cfg}");
         }
@@ -396,6 +397,23 @@ mod tests {
             ACTIVE.store(active, Relaxed);
             assert_eq!(unsafe { turn_active_in(object) }, expected, "{game:#x} {player:#x} {active}");
             assert_eq!(HELD.load(Relaxed), 0, "all released");
+        }
+    }
+
+    #[test]
+    fn faster_only_after_half_of_the_limit() {
+        let t = Instant::now();
+        let at = |ms| t + std::time::Duration::from_millis(ms);
+        let (mut since, held, computes) = (None, (true, true), (false, false));
+        assert!(over_limit(&mut since, at(0), held, true, 0), "no limit: at once");
+        since = None;
+        for (ms, core, waits, fast) in [
+            (0, held, true, false), (170, held, true, false), (175, held, true, true),
+            (200, (false, true), false, false), // Game Core computes beside a held event: the same player.
+            (210, held, true, true), (220, held, false, false), // Not in the own turn.
+            (230, computes, false, false), (240, held, true, false), (420, held, true, true),
+        ] {
+            assert_eq!(over_limit(&mut since, at(ms), core, waits, 350), fast, "{ms}");
         }
     }
 
@@ -487,7 +505,7 @@ mod tests {
     fn installed_exe() {
         let Some(exe) = cibles::binaire("Civ6_Exe_Child") else { return };
         let t = slice(&exe);
-        for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT_REST] {
+        for (address, size, print) in [FRAME, MOVE, FIGHTS] {
             assert_eq!(fnv(&at(t, address)[..size]), print, "{address:#x}");
         }
         let address = FRAME.0;

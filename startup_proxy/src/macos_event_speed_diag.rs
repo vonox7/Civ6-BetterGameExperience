@@ -389,23 +389,6 @@ pub fn worked(since: Instant) {
     WORK.store(since.elapsed().as_micros() as u64, Relaxed);
 }
 
-/// After a try to ask for the next player while events are in play: whether it went out, what is in play and what waits.
-/// One line for each request, and for each change of a wait.
-pub fn asked(out: bool, ours: &Queue, waiting: &Queue) {
-    static LAST: Mutex<String> = Mutex::new(String::new());
-    let Ok(mut last) = LAST.try_lock() else { return };
-    let brief = |e: &Event| {
-        let units: Vec<String> = e.objects.iter().filter(|o| o.owner != 0xffff).map(|o| format!("{}:{}:{:x}", o.owner, o.kind, o.number)).collect();
-        format!("{:#x}/{:#x}/{}", e.kind, e.flags, units.join("+"))
-    };
-    let held: Vec<String> = ours.held.iter().map(brief).collect();
-    let l = format!("evdiag asked={} held={} waiting={}:{}", out as u8, held.join(","), waiting.events, waiting.held.first().or(waiting.first.as_ref()).map_or("-".into(), brief));
-    if out || *last != l {
-        log(&l);
-    }
-    *last = l;
-}
-
 /// Events in play: since when. One line for each at its end, with its whole length.
 #[derive(Default)]
 struct Lives(Vec<(Event, Instant)>);
