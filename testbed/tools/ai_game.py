@@ -9,6 +9,7 @@
 
 Online speed, no natural wonders, disasters 0, victories on. `grow` lets other runs go first after every 300 s of play, frozen meanwhile. Stop it with
 kill -TERM; the same command goes on later. CIV_STAY=1 leaves the games of `boot` open for a person, who then closes them.
+CIV_OFFLINE=1, while Steam is not logged on: `boot` with 1 player as a single player game, always in the seat of the save's human (0 in ai10).
 """
 import json, os, re, shutil, signal, sys, time
 from pathlib import Path
@@ -321,10 +322,31 @@ def take_seat(p, seat):
     return here() == str(seat)
 
 
+def enter_match(save, players, seats):
+    """Through the lobby of a LAN match, everybody to the seat wanted."""
+    civ.take_save(save, A.saves("Multi"))
+    A.lua("MainMenu", civ.LOAD_MATCH)
+    need(wait(lambda: A.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "a: hosting")
+    time.sleep(2)
+    print("loaded:", *marked(A.lua("StagingRoom", SEATS)), sep="\n  ", flush=True)
+    ok = not seats or take_seat(A, seats[0])
+    if players == 2:
+        civ.join()
+        time.sleep(1)
+        ok = (len(seats) < 2 or take_seat(B, seats[1])) and ok
+    time.sleep(2)
+    for line in marked(A.lua("StagingRoom", LEFT_SEATS)): print(line, flush=True)
+    time.sleep(1)
+    print("seats:", *marked(A.lua("StagingRoom", SEATS)), sep="\n  ", flush=True)
+    if not ok: sys.exit("failed: a seat was not given")
+    civ.launch()
+
+
 def boot(save, players=2, turns=5, *seats):
     players = int(players)
+    if civ.OFFLINE and players != 1: sys.exit("failed: two players need Steam's login")
     if save in SCENARIOS: save, *default, _ = SCENARIOS[save]; seats = seats or default
-    seats = [int(s) for s in seats][:players]
+    seats = ["of the save's human, single player"] if civ.OFFLINE else [int(s) for s in seats][:players]
     civ.ALL = [A, B][:players]
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("terminated"))
     os.environ.setdefault("CIV_NOTE", f"ai_game.py boot {save} {players} players, seats {seats}")
@@ -333,22 +355,8 @@ def boot(save, players=2, turns=5, *seats):
     if stay: civ.IDLE_QUIT = 6 * 3600  # A person plays: no script asks the games anything.
     try:
         civ.start()
-        civ.take_save(save, A.saves("Multi"))
-        A.lua("MainMenu", civ.LOAD_MATCH)
-        need(wait(lambda: A.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "a: hosting")
-        time.sleep(2)
-        print("loaded:", *marked(A.lua("StagingRoom", SEATS)), sep="\n  ", flush=True)
-        ok = not seats or take_seat(A, seats[0])
-        if players == 2:
-            civ.join()
-            time.sleep(1)
-            ok = (len(seats) < 2 or take_seat(B, seats[1])) and ok
-        time.sleep(2)
-        for line in marked(A.lua("StagingRoom", LEFT_SEATS)): print(line, flush=True)
-        time.sleep(1)
-        print("seats:", *marked(A.lua("StagingRoom", SEATS)), sep="\n  ", flush=True)
-        if not ok: sys.exit("failed: a seat was not given")
-        civ.launch()
+        if civ.OFFLINE: civ.load(save, "a")  # Without a lobby: always the seat of the save's human.
+        else: enter_match(save, players, seats)
         time.sleep(3)
         for p in civ.ALL:
             past_load_screen(p)
@@ -360,6 +368,8 @@ def boot(save, players=2, turns=5, *seats):
                       .. ', cities ' .. Players[me]:GetCities():GetCount() .. ' units ' .. Players[me]:GetUnits():GetCount() .. ', human seats ' .. table.concat(humans, ',')
                       .. ', ' .. GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType)""")), flush=True)
         result = civ.play(turns) if int(turns) else "ok"
+        for p in civ.ALL:
+            if p.pid(): print(p.name, "turn", p.turn(), "won by:", *(marked(p.lua("InGame", WINNER)) or ["nobody"]), flush=True)
         if stay: say("the games stay open"); return
     finally:
         if not stay or sys.exc_info()[0]:
