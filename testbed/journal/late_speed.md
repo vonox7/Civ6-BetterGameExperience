@@ -4,12 +4,13 @@ Branch `testbed-late-speed`, worktree `.worktrees/late-speed`, game c. Goal: les
 
 ## Now
 
-- Built, unit tests pass, **not yet seen in the game**: `event_limit`, `event_speed` for units only, `slow_log`. Build `late-2`.
-- No launch until the coordinator allows it (2026-12-27: the player's GeForce NOW holds the Steam login).
-- **Next step**: `bash testbed/tools/late_speed_runs.sh first`, then read the `slow:` lines (unit names there? `unknown`?), compare
-  `scenery_ms` with `total` in the `evdiag turn` lines, look at the pictures. Then `... series` and `slow_sum.py -late-`.
-- After that: a build for the player, to be opened with `play.py`: `event_limit=350,background_saves=on,slow_log=350`.
-- Not verified: all gains below except where a run is named (they are computed), the look, late_t121, multiplayer.
+- `event_limit=350` works on late_t136: **5.20 -> 4.06 and 4.11 s a turn** (6 turns each, one control run, same hour), final state the same
+  (5d001b4e7ea4). No animation holds a turn above 350 ms any more. Scenery keeps its time: 7198 ms of it in 7199 ms (turn 137).
+- Build `late-3` (`late-2` has the wrong turn and player in the `slow_log` lines, otherwise the same).
+- The player tries it: `CIV_OFFLINE=1 python3 testbed/tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 late-3`.
+- **Next step**, once the coordinator says so: `bash testbed/tools/late_speed_runs.sh series`, then `slow_sum.py -late-`.
+- What is left in 4.1 s: computing 2.1, animations 0.7, handover 0.65. AI 2 and AI 4 are the longest, up to 0.47 s each.
+- Not verified: late_t121, the look in motion, wars with many fights, a leader's talk during it, multiplayer. The control ran once.
 
 ## Options (rollover_proxy.cfg, all off by default)
 
@@ -51,6 +52,9 @@ The rows are upper limits. The third and fourth need events to begin while Game 
 
 ## Entries
 
+- **2026-12-27 16:40** Offline runs (`CIV_OFFLINE=1`), build late-2 then late-3: 1227-163118-late-control-d 5.20 s, 1227-163335-late-limit-d
+  4.06 s, 1227-163544-late-limit-d 4.11 s. Held by animations: 1.91 s a turn in the control, 0.73 s with the limit. The model said 3.41 instead of 4.73:
+  1.32 s less, measured 1.1.
 - **2026-12-27 15:30** `event_overlap` removed, `event_limit` built, `slow_log` finished.
 - **2026-12-27 14:17** 1227-141739-overlap-d2: 5.10 s a turn, state 5d001b4e7ea4. The request never went out: 0 of 248 tries. The function
   also wants Game Core's half of the queue empty, and there the same player's later events waited (245 of 248: the next move of a unit that still
@@ -65,6 +69,7 @@ The rows are upper limits. The third and fourth need events to begin while Game 
 
 ## Lessons
 
+- While the events of a player play, Game Core has already activated the next one. The turn's number is at +0xc8 of the live state, not +0xe0.
 - `quick_updates` detours `0x10138f850` first: a second hook there must not check the first 16 bytes. The log says "not installed", so read
   the lines of the start before the times.
 - A run without the expected effect: first count how often the option acted.
