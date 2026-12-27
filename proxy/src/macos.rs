@@ -113,6 +113,10 @@ mod interdiction_recolte;
 mod charges_batisseurs;
 #[path = "charges_batisseurs_mac.rs"]
 mod charges_batisseurs_mac;
+#[path = "accord_essai.rs"]
+mod accord_essai;
+#[path = "accord_essai_mac.rs"]
+mod accord_essai_mac;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 #[cfg(test)]
@@ -157,7 +161,7 @@ static MARQUE_VERSION: [u8; LONGUEUR_MARQUE] = {
 /// Bits of sources.rs in service, read by the loader, which announces them (macos_salon.rs).
 #[no_mangle]
 pub extern "C" fn BgdSources() -> u32 {
-    relecture::sources() | carte_memorisee::sources() | interdiction_recolte::sources() | charges_batisseurs_mac::sources()
+    relecture::sources() | carte_memorisee::sources() | interdiction_recolte::sources() | charges_batisseurs_mac::sources() | accord_essai_mac::sources()
 }
 
 /// Lu par le chargeur pour les écrans du congrès : bit 0, détours des spectateurs posés ; bit 1,
@@ -366,6 +370,10 @@ unsafe fn poser_correctifs() {
     match charges_batisseurs_mac::installer(base, &cfg) {
         Ok(m) => log(&format!("more charges for builders: {m}")),
         Err(e) => log(&format!("more charges for builders: {e}")),
+    }
+    match accord_essai_mac::installer(base, &cfg) {
+        Ok(m) => log(&format!("open trade: {m}")),
+        Err(e) => log(&format!("open trade: {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {
