@@ -2,7 +2,8 @@
 
 ## Now (2026-12-27, 12:35)
 
-- **A difference between the congresses of two machines is not reproduced.** 17 congresses compared (table below): resolutions, targets, votes, results equal for every player id.
+- **The symptom is reproduced, but only by a provoked desync** (131027, see 13:13): one random number too many on one machine in the turn before the congress, and the two players vote on
+  different resolutions. Without that, 20 congresses were equal, whatever the players did. Which real cause draws that number is open.
 - Tool: `tools/congress.py` (its head lists every option), with `congress.lua` (everything the congress answers, for every player id) and `vote.lua` (real votes).
   Saves just before a congress: `cong_calm_t81`, `_t101`, `cong_weak_t101` (2 seats), `cong3_t61`, `_t81`, `_t101`, `_t121` (3 seats: `seats=3`).
 - The alarm of 122113 (turn 101) is false, see 12:35.
@@ -44,9 +45,25 @@
 | 123005-congress | `cong_calm_t81`, seed 13, `edge@81`, `slow_a@101` | equal |
 | 123729-congress | as 122113, same seed: `restart@81`, `leave@101` (b is away during the congress and comes back on 102) | equal |
 | 124733-congress | control without the restart: `leave@101` | equal |
+| 130310-congress | `cong3_t101`, 3 seats, `during@101`, all effects (about 2600) compared until 105 | equal |
+| 131027-congress | `cong_calm_t100`, `rng@101` | **other resolutions on b**, equal again on 102 |
 
 - A third client joins without trouble; about 4 s a turn, comparisons included. The first congress was on turn 61, then every 20 turns.
 - While the host hangs, the vote and the end of the turn of b do not take effect in b's own game either (`slow_a`, turn 121: b still active): the host decides.
+
+## 13:13 One random number too many, and the players see different congresses
+
+`python3 -u testbed/tools/congress.py 104 save=cong_calm_t100 seed=18 go=1 do=rng@101` (1227-131027, 2 seats, 4 AI, baseline-1, BBG 7.5.1 with #690). At the start of turn 101 b alone calls
+`Game.GetRandNum(100)` once, in the same turn the congress opens:
+
+| | a (host) | b |
+|---|---|---|
+| resolutions | Migration Treaty, World Ideology, Diplomatic Victory | World Ideology, **Border Control**, Diplomatic Victory |
+| before the vote | favor and votes of the AIs differ too (769 lines) | |
+| turn 102 | results equal: b's game was silently put right to those of the host | b's vote on Border Control counted nowhere |
+
+- So the resolutions are drawn from the game's synchronized random numbers when the congress opens, and the game compares the machines too late, after the vote.
+- No desync of the state was reported on turns 102 to 104: afterwards nothing shows it but the screens the players saw.
 
 ## 12:35 The alarm of 1227-122113 (turn 101, 22 lines): one game was behind, no desync
 
