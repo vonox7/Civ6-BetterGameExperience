@@ -185,6 +185,13 @@ def collect(p, name, stats):
     return sorted(done)
 
 
+def turns_of(p, turns):
+    """Autoplay for so many turns, 0: without an end."""
+    p.lua("InGame", f"""local me = Game.GetLocalPlayer() if me < 0 then me = 0 end
+        AutoplayManager.SetTurns({turns}) AutoplayManager.SetReturnAsPlayer(me)
+        AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
+
+
 def grow(name, until=251, *settings):
     p, until, settings = civ.Player(os.environ.get("CIV_GROW", "e")), int(until), dict(s.split("=") for s in settings)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("terminated"))
