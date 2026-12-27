@@ -20,16 +20,29 @@ CLOSE_TALKS = """
     end"""
 def close_talks():
     for line in civ.marked(C.lua("DiplomacyActionView", CLOSE_TALKS)): print(line, flush=True)
+# The World Congress waits for the vote of the human: an empty one, without its screens. Such a turn is no fair time and is left out of the mean.
+CONGRESS = ("(Game.GetCurrentTurnSegment() == DB.MakeHash('TURNSEG_WORLDCONGRESS_1') or "
+            "Game.GetCurrentTurnSegment() == DB.MakeHash('TURNSEG_WORLDCONGRESS_2'))")
+def no_congress():
+    C.lua("WorldCongressIntro", "function OnOpen() end")
+    C.lua("WorldCongressPopup", "function ShowPopup() end")
+def status():
+    """Turn, whether the human can play, whether the congress waits, in one question: each one takes 0.3 s."""
+    now = (C.ask("InGame", f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine}) .. ' ' .. tostring({CONGRESS})") or "").split()
+    if len(now) == 3 and now[2] == "true":
+        if turn not in voted: print(f"turn {turn}: voted in the World Congress", flush=True)
+        voted.add(turn); C.lua("InGame", civ.VOTE); return None
+    return (int(now[0]), now[1] == "true") if len(now) == 3 else None
 save, turns, options = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 think = float(os.environ.get("CIV_THINK") or 1.5)
 name = sys.argv[5] if len(sys.argv) > 5 else "human"
 build = BED / "builds" / sys.argv[4]; cfg = C.bge / "rollover_proxy.cfg"; old = cfg.read_bytes() if cfg.exists() else None
-civ.quiet([C]); began = time.time(); C.stop(); run = civ.new_run(f"{name}-{save}"); times, windows, result = [], [], "ok"
+civ.quiet([C]); began = time.time(); C.stop(); run = civ.new_run(f"{name}-{save}"); times, windows, voted, result = [], [], set(), "ok"
 try:
     cfg.write_text(f"maj_auto=off\njob_queue=on\n" + options.replace(",", "\n") + "\n")
     civ.build_shim(), civ.steam(), civ.keep_preference()
     C.start(build); civ.menu(C, build); civ.load(save, "c"); time.sleep(3)
-    civ.no_screens(C); close_talks(); C.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
+    civ.no_screens(C); no_congress(); close_talks(); C.lua("NotificationPanel", civ.CLEAR_NOTIFICATIONS)
     mine = "Players[Game.GetLocalPlayer()]:IsTurnActive()"
     print("local player", C.ask("InGame", "Game.GetLocalPlayer()"), "turn", C.turn(), "active", C.ask("InGame", mine), flush=True)
     # How long an answer of the game takes: a part of every time below that no player has.
@@ -37,19 +50,20 @@ try:
     for _ in range(9): t = time.monotonic(); C.ask("InGame", "1"); asked.append(time.monotonic() - t)
     print("an answer takes", " ".join(f"{t * 1000:.0f}" for t in sorted(asked)), "ms", flush=True)
     if os.environ.get("CIV_PROFILE"): os.kill(C.pid(), signal.SIGUSR2)
+    can_play = lambda now: now and now[0] > turn and now[1]
     for _ in range(turns):
-        turn = C.turn(); time.sleep(think); close_talks(); state = f"Game.GetCurrentGameTurn() .. ' ' .. tostring({mine})"
+        turn = C.turn(); time.sleep(think); close_talks()
         # Shift+Enter, again each second while the turn has not ended; the time counts from the one that worked.
         first = time.monotonic()
         for _ in range(8):
             t0 = time.monotonic()
             C.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN, {REASON = 'UserForced'})")
-            if wait(lambda: C.ask("InGame", state) != f"{turn} true", 1, 0.05): break
+            if wait(lambda: status() != (turn, True), 1, 0.05): break
         else:
             print("blocked by", C.ask("InGame", "(function() local b = NotificationManager.GetFirstEndTurnBlocking(Game.GetLocalPlayer()) "
                   "for k, v in pairs(EndTurnBlockingTypes) do if v == b then return k end end return tostring(b) end)()"), flush=True)
             result = f"BLOCKED at turn {turn}"; civ.look(run); break
-        if not wait(lambda: not C.pid() or C.ask("InGame", f"Game.GetCurrentGameTurn() > {turn} and {mine}") == "true", 45, 0.05) or not C.pid():
+        if not wait(lambda: not C.pid() or can_play(status()), 45, 0.05) or not C.pid():
             result = f"STUCK at turn {turn}" if C.pid() else "LOST"; civ.look(run); break
         windows.append((turn, t0, time.monotonic())); times.append(windows[-1][2] - t0); print(f"turn {turn}: {times[-1]:.2f} s, from the first press {windows[-1][2] - first:.2f} s", flush=True)
     if os.environ.get("CIV_PROFILE") and windows and C.pid():
@@ -65,4 +79,5 @@ finally:
     if old is None: cfg.unlink(missing_ok=True)
     else: cfg.write_bytes(old)
     civ.restore_preference()
-    print(f"{name} {options}: {result}, mean {sum(times)/max(len(times),1):.2f} s", [r.name for r in civ.reports_since(began)], flush=True)
+    fair = [t for (n, _, _), t in zip(windows, times) if n not in voted]
+    print(f"{name} {options}: {result}, mean {sum(fair)/max(len(fair),1):.2f} s of {len(fair)} turns, congress on {sorted(voted)}", [r.name for r in civ.reports_since(began)], flush=True)
