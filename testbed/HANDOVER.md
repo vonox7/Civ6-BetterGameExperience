@@ -24,10 +24,12 @@ journals to `testbed` at every review, so the newest version is on the branch:
 
 | journal | branch | worktree | read the newest with |
 |---|---|---|---|
-| [sync](journal/sync.md): desyncs, stuck turns | `testbed-sync` | `.worktrees/sync` | `git show testbed-sync:testbed/journal/sync.md` |
+| [sync](journal/sync.md): desyncs, stuck turns, fixes at the source (code: `testbed-sync-relays`) | `testbed-sync` | `.worktrees/sync` | `git show testbed-sync:testbed/journal/sync.md` |
 | [crash](journal/crash.md) | `testbed-crash` | `.worktrees/crash` | `git show testbed-crash:testbed/journal/crash.md` |
 | [perf](journal/perf.md): turn times | `testbed-perf` | `.worktrees/perf` | `git show testbed-perf:testbed/journal/perf.md` |
 | congress: the World Congress in matches, open desync of turn 101 | `testbed-congress` | `.worktrees/congress` | `git show testbed-congress:testbed/journal/congress.md` |
+| causes: what can differ between players, read from the scripts | `testbed-causes` | `.worktrees/causes` | `git show testbed-causes:testbed/journal/causes.md` |
+| reconnect: a match survives a changed network address (code: `testbed-reconnect-fix`) | `testbed-reconnect` | `.worktrees/reconnect` | `git show testbed-reconnect:testbed/journal/reconnect.md` |
 | bundle: city-states in one batch | `testbed-bundle` | `.worktrees/bundle` | `git show testbed-bundle:testbed/journal/bundle.md` |
 | ai_game: 10 AIs until one wins, scenarios | `testbed-ai-game` | `.worktrees/ai-game` | `git show testbed-ai-game:testbed/journal/ai_game.md` |
 | [early_ai](journal/early_ai.md): AIs during the player's turn, on hold; tools for the wait of a human | `testbed-early-ai` | `.worktrees/early-ai` | |

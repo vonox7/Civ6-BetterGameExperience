@@ -2,7 +2,11 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-27, 18:15)
+## Now (2026-12-27, 21:05)
+
+**Fewer things at once** (user, 21:00). Only one topic is active: **a pull request with the culture AI fix** (`analyseurs_charges`, branch `culture-ai-after-load`, worktree `.worktrees/pr-culture-ai`): build it alone on
+`origin/main`, prove it with the repair really off, independent review, then the pull request on `fork`. Everything else below is **paused**, also where it says "being worked on" or "next". Take up one topic at a time.
+Order after the pull request (suggestion): remembered roads and Pyramids, changed network address, the user plays `event_limit=350`, lost AI opinion (A1), 10-AI saves with 2 players, city-state batches.
 
 Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also while they play in GeForce NOW. They want few repeats. The games of all agents wait for one another
 (lock in `civ.quiet`). The user's focus: **desyncs and the speed of late turns.**
