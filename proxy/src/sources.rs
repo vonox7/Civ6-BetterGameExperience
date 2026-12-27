@@ -10,11 +10,15 @@
 //! other POL fixes on.
 //!
 //! **Windows** (never run): `analyseurs_charges` is in relecture.rs, whose sites are known. The other
-//! three are not announced there (`PORTES`). What they need of GameCore_XP2 1.0.12.72:
+//! four are not announced there (`PORTES`). What they need of GameCore_XP2 1.0.12.72:
 //! - `interdiction_recolte`: the function that adds an entry to `Player.m_aChopBehaviors` (player,
 //!   feature, ban, yield, amount), called by the effects EFFECT_ADJUST_PLAYER_BAN_CHOP and
 //!   EFFECT_ADJUST_PLAYER_ADD_CHOP_YIELD; first to check that the PC compiler also skips yield and
 //!   amount for a ban;
+//! - `charges_batisseurs`: the effect `AdjustUnitChargesEffect`, the job that rates the buildings of a
+//!   tile, the two functions that prepare a city before its jobs, the tile of the best improvement,
+//!   its rating, the value over the turns (sites of macOS in charges_batisseurs_mac.rs); the rule is
+//!   in charges_batisseurs.rs;
 //! - `routes_memorisees`: the setter and the getter of a player's remembered route
 //!   (`Map::Player::Visibility::Manager::SetRevealedRouteType` and `GetRevealedRouteType`, next to
 //!   the ones of the improvements, `18035de10` and `18035b4a0`); the pass is known (`18063def0`);
@@ -31,8 +35,9 @@ pub const ANALYSEURS: (&str, u32) = ("analyseurs_charges", 1);
 pub const ROUTES: (&str, u32) = ("routes_memorisees", 2);
 pub const COUCHE_COMMUNE: (&str, u32) = ("couche_commune", 4);
 pub const INTERDICTION: (&str, u32) = ("interdiction_recolte", 8);
+pub const CHARGES: (&str, u32) = ("charges_batisseurs", 16);
 
-const TOUS: &[(&str, u32)] = &[ANALYSEURS, ROUTES, COUCHE_COMMUNE, INTERDICTION];
+const TOUS: &[(&str, u32)] = &[ANALYSEURS, ROUTES, COUCHE_COMMUNE, INTERDICTION, CHARGES];
 
 /// No improvement, no route.
 #[allow(dead_code)]
@@ -46,7 +51,7 @@ pub fn a_effacer(avant: i32, apres: i32) -> bool {
 }
 
 /// The fixes this platform has the sites for.
-pub const PORTES: u32 = if cfg!(windows) { ANALYSEURS.1 } else { ANALYSEURS.1 | ROUTES.1 | COUCHE_COMMUNE.1 | INTERDICTION.1 };
+pub const PORTES: u32 = if cfg!(windows) { ANALYSEURS.1 } else { ANALYSEURS.1 | ROUTES.1 | COUCHE_COMMUNE.1 | INTERDICTION.1 | CHARGES.1 };
 
 /// The layer all players share in the visibility manager, next to one per player.
 #[allow(dead_code)]
@@ -116,7 +121,7 @@ mod tests {
     fn reglages() {
         let tous = demandes("");
         assert_eq!(tous, PORTES);
-        assert_eq!(TOUS.iter().fold(0, |b, t| b + t.1), 15, "a bit each");
+        assert_eq!(TOUS.iter().fold(0, |b, t| b + t.1), 31, "a bit each");
         for (nom, bit) in TOUS {
             assert_eq!(demandes(&format!("{nom}=on\n {nom}=off \n")), tous & !bit);
             assert_eq!(demandes(&format!("{nom}=off\n{nom}=on\n")), tous);
