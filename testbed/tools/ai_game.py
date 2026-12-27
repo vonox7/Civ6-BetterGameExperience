@@ -139,13 +139,13 @@ def begin(p, name, settings):
     else:
         civ.take_save(f"{name}_t{last}", p.saves("Multi"))
         p.lua("MainMenu", civ.LOAD_MATCH)
-    need(wait(lambda: p.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 90), "e: hosting")
+    need(wait(lambda: p.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 90), "hosting")
     time.sleep(2)
     if last is None: print(*marked(p.lua("StagingRoom", MORE_AIS % int(majors))), flush=True)
     civ.launch([p])
     past_load_screen(p)
     time.sleep(5)
-    need(wait(p.turn, 60), "e: an answer")
+    need(wait(p.turn, 60), "an answer")
     calm(p)
     if last is None:
         facts = marked(p.lua("InGame", FACTS, 30))
@@ -154,24 +154,39 @@ def begin(p, name, settings):
         if f"majors {majors} " not in " ".join(facts) or "GAMESPEED_ONLINE" not in facts[0] or not any("natural wonder plots 0 " in f for f in facts): sys.exit("wrong setup")
 
 
-def keep(p, name, turn):
-    """The save of this turn and a line about every major. A lost save is reported and does not end the match."""
-    try: civ.save(f"{name}_t{turn}", p)
-    except SystemExit as e: say(f"GAP: no save of turn {turn}: {e}")
-    stats = [json.loads(line) for line in marked(p.lua("InGame", STATS, 30))]
-    with open(SAVES / f"{name}.jsonl", "a") as f: f.write(json.dumps(dict(turn=turn, time=round(time.time()), majors=stats)) + "\n")
-    return stats
+# Saves and counts at every start of a turn, inside the game, while autoplay goes on. It used to run one turn at a time: then the AI of the seat on
+# autoplay never chose a civic and hardly any research (one city and one civic on turn 49, all others 5 to 11).
+EVERY_TURN = """
+    TB_stats = {}
+    if not TB_every then
+        TB_every = function(turn)
+            Network.SaveGame({Name = 'grow_t' .. turn, Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.NETWORK_MULTIPLAYER, IsAutosave = false, IsQuicksave = false})
+            local lines, print = {}, function(text) TB_line(text) end
+            TB_line = function(text) lines[#lines + 1] = text:sub(2) end
+            local ok, e = pcall(function() %s end)
+            TB_stats[#TB_stats + 1] = '@' .. turn .. ' [' .. (ok and table.concat(lines, ',') or '') .. ']'
+            if not ok then TB_error = tostring(e) end
+        end
+        Events.TurnBegin.Add(function(turn) TB_every(turn) end)
+    end""" % STATS
 
 
-def turns_of(p, turns):
-    me = "local me = Game.GetLocalPlayer() if me < 0 then me = 0 end"
-    p.lua("InGame", f"""{me}
-        AutoplayManager.SetTurns({turns}) AutoplayManager.SetReturnAsPlayer(me)
-        AutoplayManager.SetObserveAsPlayer(me) AutoplayManager.SetActive(true)""")
+def collect(p, name, stats):
+    """Takes over what the game wrote since the last time; the newest turn that has its save."""
+    for line in marked(p.lua("InGame", "for _, line in ipairs(TB_stats) do print(line) end TB_stats = {}", 30)):
+        turn, majors = line.split(" ", 1)
+        stats[int(turn)] = json.loads(majors)
+        with open(SAVES / f"{name}.jsonl", "a") as f: f.write(json.dumps(dict(turn=int(turn), time=round(time.time()), majors=stats[int(turn)])) + "\n")
+    done = []
+    for file in p.saves("Multi").glob("grow_t*.Civ6Save"):
+        if file.stat().st_size and time.time() - file.stat().st_mtime > 1.5:  # Written.
+            done.append(int(file.stem[6:]))
+            shutil.move(file, SAVES / f"{name}_t{done[-1]}.Civ6Save")
+    return sorted(done)
 
 
 def grow(name, until=251, *settings):
-    p, until, settings = civ.Player("e"), int(until), dict(s.split("=") for s in settings)
+    p, until, settings = civ.Player(os.environ.get("CIV_GROW", "e")), int(until), dict(s.split("=") for s in settings)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit("terminated"))
     os.environ.setdefault("CIV_NOTE", f"ai_game.py grow {name}")
     civ.quiet([p])
@@ -185,7 +200,7 @@ def grow(name, until=251, *settings):
                 say(f"FAILED at turn {newest(name)}: {e!r}, game {'open' if p.pid() else 'GONE'}")
                 evidence = run / f"failed-{time.strftime('%H%M%S')}"; evidence.mkdir()
                 try:
-                    if p.pid(): civ.subprocess.run(["sample", str(p.pid()), "2", "-file", str(evidence / "e.sample")], capture_output=True, timeout=60); shutil.copy(p.shot(), evidence)
+                    if p.pid(): civ.subprocess.run(["sample", str(p.pid()), "2", "-file", str(evidence / "game.sample")], capture_output=True, timeout=60); shutil.copy(p.shot(), evidence)
                 except (Exception, SystemExit) as more: say("no picture:", repr(more))
                 shutil.copytree(p.logs, evidence / "Logs", dirs_exist_ok=True); shutil.copy(p.home / "stdout.log", evidence)
                 failed = 0 if newest(name) != first else failed + 1
@@ -202,41 +217,47 @@ def grow(name, until=251, *settings):
 
 def session(p, name, until, settings, times):
     begin(p, name, settings)
-    turn = need(wait(p.turn, 60), "e: an answer")
-    if newest(name) is None: keep(p, name, turn)
+    for old in p.saves("Multi").glob("grow_t*.Civ6Save"): old.unlink()
+    first = turn = need(wait(p.turn, 60), "an answer")
+    if newest(name) is None: civ.save(f"{name}_t{turn}", p)
     say(f"in the match, turn {turn}")
-    since = time.monotonic()
-    while turn < until:
-        t0 = time.monotonic()
-        turns_of(p, 1)
-        # Autoplay is over and the seat has its turn, or somebody has won.
-        done = lambda: not p.pid() or p.ask("InGame", f"Game.GetCurrentGameTurn() > {turn} and not AutoplayManager.IsActive()") == "true" or marked(p.lua("InGame", WINNER))
-        for _ in range(8):
-            if wait(done, 30, 0.2): break
-            voted = marked(p.lua("InGame", civ.VOTE)); say(f"turn {turn}: slow", *voted)
-        else: raise TunerError(f"turn {turn} does not end")
+    p.lua("InGame", EVERY_TURN)
+    turns_of(p, 0)
+    since = moved = time.monotonic()
+    stats, saved = {}, turn
+    while True:
+        time.sleep(1)
         if not p.pid(): raise TunerError(f"the game was gone in turn {turn}")
-        t1 = time.monotonic()
-        now, won = need(wait(p.turn, 60), "e: an answer"), marked(p.lua("InGame", WINNER))
-        if now > turn or won: stats = keep(p, name, now)
-        t2 = time.monotonic()
-        times.append((now, t1 - t0))
-        say(f"turn {now}: {t1 - t0:.1f} s, save {t2 - t1:.1f} s, cities/units " + " ".join(f"{s['id']}:{s['cities']}/{s['units']}" for s in stats))
-        if won: return f"WON at turn {now}: {won[0]}"
-        turn = now
+        for t in collect(p, name, stats):
+            if t > saved + 1: say(f"GAP: no save of turn {saved + 1}" + (f" to {t - 1}" if t > saved + 2 else ""))
+            saved = max(saved, t)
+        now, won = p.turn() or turn, marked(p.lua("InGame", WINNER))
+        if now > turn:
+            took = (time.monotonic() - moved) / (now - turn)
+            times.append((now, took))
+            last = stats.get(now) or stats.get(now - 1) or []
+            say(f"turn {now}: {took:.1f} s, saved {saved}, cities/units/civics " + " ".join(f"{m['id']}:{m['cities']}/{m['units']}/{m['civics']}" for m in last))
+            turn, moved = now, time.monotonic()
+        if won or turn >= until:
+            time.sleep(5); collect(p, name, stats); civ.save(f"{name}_end", p)
+            return f"WON at turn {now}: {won[0]}" if won else f"no victory up to turn {turn}"
+        if time.monotonic() - moved > 60 and p.ask("InGame", "AutoplayManager.IsActive()") == "false":
+            say(f"turn {turn}: autoplay had ended, on again"); turns_of(p, 0)
+        if time.monotonic() - moved > 90: say(f"turn {turn}: slow", *marked(p.lua("InGame", civ.VOTE))); time.sleep(15)
+        if time.monotonic() - moved > 300: raise TunerError(f"turn {turn} does not end")
         if time.monotonic() - since > YIELD:  # Others first, with this game frozen: it has no other player who would notice.
             os.kill(p.pid(), signal.SIGSTOP)
+            frozen = time.monotonic()
             try: civ.loud(); civ.quiet([p])
             finally: os.kill(p.pid(), signal.SIGCONT)
-            since = time.monotonic()
-    return f"no victory up to turn {turn}"
+            since = time.monotonic(); moved += since - frozen
 
 
 def show(name, every=10):
-    for line in (SAVES / f"{name}.jsonl").read_text().splitlines():
-        row = json.loads(line)
+    rows = {(row := json.loads(line))["turn"]: row for line in (SAVES / f"{name}.jsonl").read_text().splitlines()}  # After a crash some twice.
+    for row in rows.values():
         if row["turn"] % int(every) == 0:
-            print(row["turn"], " ".join(f"{m['id']}:{m['cities']}c{m['units']}u{m['techs']}t{m['score']}s" + (f"!{m['war']}" if m["war"] else "") for m in row["majors"]))
+            print(row["turn"], " ".join(f"{m['id']}:{m['cities']}c{m['units']}u{m['techs']}t{m['civics']}k{m['score']}s" + (f"!{m['war']}" if m["war"] else "") for m in row["majors"]))
 
 
 # --- its saves as scenarios
