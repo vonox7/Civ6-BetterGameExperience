@@ -29,5 +29,5 @@ try:
 finally:
     cfg.write_bytes(old)  # The game has read it at its start.
     civ.restore_preference()
-    run = civ.new_run(f"play-{save}"); civ.archive(run, [F], began, F.dylibs())
+    run = civ.new_run(f"play-{save}"); (run / "turns.csv").write_text("turn,seconds\n"); (run / "result").write_text("played by a person"); civ.archive(run, [F], began, F.dylibs())
     print([r.name for r in civ.reports_since(began)], flush=True)
