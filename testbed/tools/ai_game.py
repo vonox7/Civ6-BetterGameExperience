@@ -343,11 +343,15 @@ def enter_match(save, players, seats):
 
 
 def leave_autoplay(p, seat):
-    """The saves were written during autoplay, which goes on after a single player load: nobody plays then, the turns run by themselves."""
-    say("autoplay after the load:", p.ask("InGame", "AutoplayManager.IsActive()"), "local player", p.ask("InGame", "Game.GetLocalPlayer()"))
-    p.lua("InGame", f"AutoplayManager.SetReturnAsPlayer({seat}) AutoplayManager.SetActive(false)")
-    need(wait(lambda: p.ask("InGame", f"not AutoplayManager.IsActive() and Game.GetLocalPlayer() == {seat} and Players[{seat}]:IsHuman() and Players[{seat}]:IsTurnActive()") == "true", 60),
-         f"{p.name}: seat {seat} in the hands of the player")
+    """The saves were written during autoplay: no seat in them is a human's, and after a single player load the turns run by themselves, although
+    autoplay says it is off. One turn of autoplay that returns as `seat` puts that seat into the player's hands."""
+    ask = lambda: p.ask("InGame", f"(function() local q = Players[{seat}] return 'turn ' .. Game.GetCurrentGameTurn() .. ' autoplay ' .. tostring(AutoplayManager.IsActive()) .. ' local ' "
+                        f".. Game.GetLocalPlayer() .. ' human ' .. tostring(q:IsHuman()) .. ' active ' .. tostring(q:IsTurnActive()) end)()") or ""
+    say("after the load:", ask())
+    p.lua("InGame", f"AutoplayManager.SetTurns(1) AutoplayManager.SetReturnAsPlayer({seat}) AutoplayManager.SetObserveAsPlayer({seat}) AutoplayManager.SetActive(true)")
+    ready = wait(lambda: ask().endswith(f"autoplay false local {seat} human true active true"), 40)
+    say("then:", ask())
+    need(ready, f"{p.name}: seat {seat} in the hands of the player")
 
 
 def boot(save, players=2, turns=5, *seats):
