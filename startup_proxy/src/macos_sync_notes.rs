@@ -144,12 +144,14 @@ unsafe extern "C" fn sur_controle(sync: usize, message: usize) -> u64 {
     if notes {
         avec_notes(|n| n.begin(joueur));
     }
+    let debut = std::time::Instant::now();
     let r = orig(sync, message);
+    let duree = debut.elapsed();
     super::reparation_synchro::fin(r as u8 != 0);
     // Hors du verrou des notes : un rechargement de tout le monde peut partir d'ici.
     if let Some((joueur, archives, octets)) = notes.then(|| avec_notes(|n| n.end(r as u8 != 0))).flatten() {
         if DEBUG.load(Ordering::Relaxed) {
-            log(&format!("sync notes: check of player {joueur}: {archives} archives repaired, {octets} bytes"));
+            log(&format!("sync notes: check of player {joueur}: {archives} archives repaired, {octets} bytes, handled in {:.2} ms", duree.as_secs_f64() * 1000.0));
         }
         super::resynchro_volume::apres_controle(joueur, archives, octets);
     }
