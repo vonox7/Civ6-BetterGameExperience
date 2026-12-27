@@ -13,6 +13,9 @@ For the session that leads. Read [HANDOVER.md](HANDOVER.md) first (goals, rules,
    python3 testbed/civ.py stop
    ```
 3. Read `Now` in BACKLOG.md and in each journal. Work not committed: `git -C .worktrees/<topic> status`.
+- **Check for progress, not for running processes**: keep `python3 testbed/heartbeat.py 12` running in the background while anything plays, and start it again each time it ends. It wakes you with exit
+  code 1 if nothing finishes, a lock is held long or the AI match crawls. On 2026-12-27 a match stood still for 60 s in every turn for 25 minutes, and the user noticed it first. Agents that wait for a long run
+  look at its log at least every 10 minutes themselves.
 4. Tell the user in a few lines where things stand, start the agents with the briefs below, and start `watch.py 15`.
 
 On another Mac: fetch the branches `testbed*` from `fork`. Saves, builds and runs are only on the first Mac, in
