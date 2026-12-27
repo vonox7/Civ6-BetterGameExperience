@@ -89,7 +89,7 @@ Read once a second or so, and other games ran beside it at times: rough numbers,
 ## The three alarms with two players (checked from the logs, 15:25)
 
 The comparison asked twice, 3 s apart. It now asks for up to 20 s (`compare`, from `testbed-congress`). In all three the logs of the simulation (RandCalls, UnitOperations, CombatLog, City_BuildQueue,
-Player_Stats, 15 AI logs) hold the same lines in the same order up to where one ends.
+Player_Stats, 16 AI logs) hold the same lines in the same order up to where one ends.
 
 | run | who was behind | logs | what differs in the state |
 |---|---|---|---|

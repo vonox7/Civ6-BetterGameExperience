@@ -330,6 +330,7 @@ def boot(save, players=2, turns=5, *seats):
     os.environ.setdefault("CIV_NOTE", f"ai_game.py boot {save} {players} players, seats {seats}")
     civ.quiet(civ.ALL)
     stay = os.environ.get("CIV_STAY")
+    if stay: civ.IDLE_QUIT = 6 * 3600  # A person plays: no script asks the games anything.
     try:
         civ.start()
         civ.take_save(save, A.saves("Multi"))
