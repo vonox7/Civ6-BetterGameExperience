@@ -26,6 +26,8 @@ SCENARIOS = {
     "mid": ("ai10_t75", 9, 5, "Middle Ages, 6 and 5 cities, many units"),
     "congress": ("ai10_t100", 2, 9, "the World Congress meets on turn 101; the two are at war"),
     "war": ("ai10_t210", 2, 4, "the two are at war, 12 and 13 cities"),
+    "late": ("ai10_t217", 1, 5, "tanks, 35 and 42 units, seat 5 at war"),
+    "end": ("ai10_t222", 7, 2, "seat 7 won on turn 225 (diplomatic); the two are at war"),
 }
 
 SETUP = """
