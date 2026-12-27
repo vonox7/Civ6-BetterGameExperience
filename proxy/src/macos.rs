@@ -93,6 +93,8 @@ mod tours;
 mod coalesce;
 #[path = "early_ai_mac.rs"]
 mod early_ai;
+#[path = "batch_city_states_mac.rs"]
+mod batch_city_states;
 #[path = "rendements_empire_mac.rs"]
 mod rendements_empire;
 #[path = "wmd_mac.rs"]
@@ -329,6 +331,11 @@ unsafe fn poser_correctifs() {
     match early_ai::install(base, &cfg) {
         Ok(m) => log(&format!("early_ai: {m}")),
         Err(e) => log(&format!("early_ai: {e}")),
+    }
+    // Testbed: city-states computed several per request (batch_city_states), off by default.
+    match batch_city_states::install(base, &cfg) {
+        Ok(m) => log(&format!("batch_city_states: {m}")),
+        Err(e) => log(&format!("batch_city_states: {e}")),
     }
     // Affichage : visualisation d'une frappe WMD accélérée (wmd_accel), exe et GameCore.
     match wmd::installer(base, &cfg) {

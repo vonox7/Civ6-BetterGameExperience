@@ -24,33 +24,33 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::Instant;
 
-struct Function {
-    name: &'static str,
-    at: usize,
-    size: usize,
+pub(super) struct Function {
+    pub(super) name: &'static str,
+    pub(super) at: usize,
+    pub(super) size: usize,
     fingerprint: u64,
 }
 
-const fn f(name: &'static str, at: usize, size: usize, fingerprint: u64) -> Function {
+pub(super) const fn f(name: &'static str, at: usize, size: usize, fingerprint: u64) -> Function {
     Function { name, at, size, fingerprint }
 }
 
 /// Without its first 16 bytes, which `coalesce_mac` may have detoured.
-const UPDATE: Function = f("Update", 0x642e9c + PROLOGUE, 0x914 - PROLOGUE, 0x4182_5e35_cd69_d5d9);
+pub(super) const UPDATE: Function = f("Update", 0x642e9c + PROLOGUE, 0x914 - PROLOGUE, 0x4182_5e35_cd69_d5d9);
 const UPDATE_START: Function = f("start of Update", 0x642e9c, PROLOGUE, 0xc5f6_4bf8_9289_3f8b);
-const COUNT: Function = f("number of active players", 0x9f6504, 0xc, 0x0075_a566_2a2b_2624);
-const ELIGIBLE: Function = f("may be activated", 0x9f5f34, 0x50, 0xcd7f_42d4_7e2b_8709);
+pub(super) const COUNT: Function = f("number of active players", 0x9f6504, 0xc, 0x0075_a566_2a2b_2624);
+pub(super) const ELIGIBLE: Function = f("may be activated", 0x9f5f34, 0x50, 0xcd7f_42d4_7e2b_8709);
 const PENDING_LEFT: Function = f("a player still waits", 0x9f6754, 0x6c, 0xe36b_10d9_9c80_a0e3);
-const IS_HUMAN: Function = f("is human", 0x9bed74, 0x28, 0x9c90_d851_28b5_9cbf);
+pub(super) const IS_HUMAN: Function = f("is human", 0x9bed74, 0x28, 0x9c90_d851_28b5_9cbf);
 const NOT_SINGLE: Function = f("not single player", 0x382f7c, 0x78, 0x61b6_6851_59f4_5dfd);
-const PLAYERS: Function = f("player manager", 0x9ebaa8, 0xc, 0xa17b_1a8a_f825_0832);
+pub(super) const PLAYERS: Function = f("player manager", 0x9ebaa8, 0xc, 0xa17b_1a8a_f825_0832);
 const PROCESS: Function = f("process a player", 0x9f6578, 0x1dc, 0x3d50_9baa_d3a3_c23b);
 const START_WORK: Function = f("start of a player's turn", 0xa5a1d8, 0x50c, 0xaa47_e4bc_5ad7_3745);
 const SET_ACTIVE: Function = f("set active", 0x9f50dc, 0x3f0, 0x1c47_eede_7845_81bc);
 const END_RECEIVED: Function = f("turn complete", 0x9f5ab0, 0x84, 0x45d1_9165_7624_a08a);
 /// Read only, not called: what `active_players` relies on.
-const ACTIVATE_NEXT: Function = f("activate the next player", 0x641d28, 0x158, 0xd3ed_c40c_44fe_3254);
-const SIMULTANEOUS: Function = f("plays simultaneously", 0x9bf1e4, 0x6c, 0x74f7_eb40_f9e2_432d);
+pub(super) const ACTIVATE_NEXT: Function = f("activate the next player", 0x641d28, 0x158, 0xd3ed_c40c_44fe_3254);
+pub(super) const SIMULTANEOUS: Function = f("plays simultaneously", 0x9bf1e4, 0x6c, 0x74f7_eb40_f9e2_432d);
 const TO_PROCESS: Function = f("players to process", 0x641e80, 0x234, 0x7b43_33b2_5b5e_6c48);
 const FINISHED: Function = f("finished players", 0x6421b4, 0x14c, 0x60a1_f443_eb84_2339);
 const SEGMENT_NOW: Function = f("segment", 0x8ae5c0, 0xc, 0xe23b_5d2a_aff0_6b60);
@@ -63,14 +63,14 @@ const USED: [&Function; 16] = [
 const PROLOGUE: usize = 16;
 /// `bl 0x9f6504` in `Update`, before the activation of the next player.
 const SITE: usize = 0x6430f0;
-const START_TO_DO: usize = 0x1394150;
+pub(super) const START_TO_DO: usize = 0x1394150;
 const PENDING: usize = 0x13941d0;
-const ENDED: usize = 0x1394250;
-const TO_END: usize = 0x1394290;
+pub(super) const ENDED: usize = 0x1394250;
+pub(super) const TO_END: usize = 0x1394290;
 const SEGMENT: usize = 0x138e460;
-const ORDER: usize = 0x13935e4;
+pub(super) const ORDER: usize = 0x13935e4;
 /// A new turn is due if the first two are set, or the third.
-const NEW_TURN: usize = 0x13936e4;
+pub(super) const NEW_TURN: usize = 0x13936e4;
 const GAME: usize = 0x1390218;
 const CONFIGURATION: usize = 0x1390240;
 const GAME_TURN: usize = 0xc8;
@@ -129,26 +129,26 @@ fn decide(t: &Turns) -> Option<u32> {
         .then_some(next)
 }
 
-unsafe fn read<T: Copy>(at: usize) -> T {
+pub(super) unsafe fn read<T: Copy>(at: usize) -> T {
     *(at as *const T)
 }
 
-unsafe fn call(base: usize, function: &Function, a: usize) -> usize {
+pub(super) unsafe fn call(base: usize, function: &Function, a: usize) -> usize {
     let f: unsafe extern "C" fn(usize) -> usize = std::mem::transmute(base + function.at);
     f(a)
 }
 
 /// `call`, for a function that answers a bool in `w0`.
-unsafe fn ask(base: usize, function: &Function, a: usize) -> bool {
+pub(super) unsafe fn ask(base: usize, function: &Function, a: usize) -> bool {
     call(base, function, a) & 0xff != 0
 }
 
-unsafe fn flags(at: usize) -> u64 {
+pub(super) unsafe fn flags(at: usize) -> u64 {
     (0..64).filter(|&i| read::<u8>(at + i) != 0).fold(0, |m, i| m | 1 << i)
 }
 
 /// The players by id, as in the game's own passes: the list at `+0x50..+0x58` of the manager.
-unsafe fn players(base: usize) -> Option<[usize; 64]> {
+pub(super) unsafe fn players(base: usize) -> Option<[usize; 64]> {
     let manager = call(base, &PLAYERS, 0);
     if manager == 0 {
         return None;
@@ -173,7 +173,7 @@ unsafe fn players(base: usize) -> Option<[usize; 64]> {
     Some(found)
 }
 
-unsafe fn players_with(players: &[usize; 64], test: impl Fn(usize) -> bool) -> u64 {
+pub(super) unsafe fn players_with(players: &[usize; 64], test: impl Fn(usize) -> bool) -> u64 {
     (0..64).filter(|&i| players[i] != 0 && test(players[i])).fold(0, |m, i| m | 1 << i)
 }
 
@@ -263,7 +263,7 @@ impl Starts {
     }
 }
 
-fn logging() -> bool {
+pub(super) fn logging() -> bool {
     LOGGING.load(Ordering::Relaxed) != 0
 }
 
@@ -294,7 +294,7 @@ unsafe fn waiting(base: usize) -> String {
 }
 
 /// `text` gets the turn and the time.
-unsafe fn line(base: usize, text: impl FnOnce(i32, f64) -> String) {
+pub(super) unsafe fn line(base: usize, text: impl FnOnce(i32, f64) -> String) {
     let t = now();
     let n = {
         let mut log = log_state();
@@ -379,7 +379,7 @@ fn fnv(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
 }
 
-unsafe fn known(base: usize, f: &Function) -> bool {
+pub(super) unsafe fn known(base: usize, f: &Function) -> bool {
     fnv(std::slice::from_raw_parts((base + f.at) as *const u8, f.size)) == f.fingerprint
 }
 
