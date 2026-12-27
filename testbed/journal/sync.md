@@ -14,7 +14,7 @@
 
 | fix | cause | commit | shown | missing, next command |
 |---|---|---|---|---|
-| `analyseurs_charges` (1), macOS and Windows | the game empties four fields of `AI::CultureAi.m_resolutionAnalyzers` after reading them, also from a save | 6a7e5f5, c3c499c | below, 21:10 | the pull request |
+| `analyseurs_charges` (1), macOS and Windows | the game empties four fields of `AI::CultureAi.m_resolutionAnalyzers` after reading them, also from a save | 6a7e5f5, c3c499c | below, 21:25 and 21:10 | review, then the pull request |
 | `routes_memorisees` (2), macOS | a loaded game rebuilds the routes players remember | c9ebb80 | 192158 (sync-src-3): 0 after the restart; without it 191308 | with 4 and all others: `103 save=cong_calm_t81 seed=21 build=sync-src-6d C do=reboot@90` |
 | `couche_commune` (4), macOS | the shared map layer is told what is built, not what disappears | e59eea2 | same runs; 192825: rejoin@85, 0 on b and d | same command |
 | `interdiction_recolte` (8), macOS | a ban on clearing stores no yield and amount, the entry keeps stack memory | 2c5169f | cause read in the code and seen in 192158; **the fix has not met a ban in a game** | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C do=ban@83`, then the same with `,interdiction_recolte=off` |
@@ -29,6 +29,22 @@
 - Diagnostics for the above: `testbed/wip/` (`a3_trees_diag.patch` with `diag_arbres_mac.rs`, `pyramids_diag.patch` with `diag_pyramides_mac.rs`, `sources_forced.patch`; all apply on `testbed-sync-relays`; `diffs.py <run>` lists what differed per turn).
 - Missing for Windows: listed per fix at the top of `proxy/src/sources.rs`.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
+
+## 2026-12-27, 21:25 The pull request branch for the culture AI
+
+Branch `culture-ai-after-load` (a452a19, on origin/main fed7526), not pushed. The fix is a fourth part of `partie_chargee`, always on with POL, no setting, no announcement per machine. Windows: `cargo check` only, not run.
+
+| run | build | match | archives that differed |
+|---|---|---|---|
+| 1227-210809 | pr-cult-d (branch, repair really off) | `cong_calm_t81`, restart on 90, to 101 | 90: 7 Visibility; then 0 at 10 checks |
+| 1227-211253 | pr-base-d (origin/main, same) | same | 90: 16 CultureAi, 10 Visibility; 91 to 100: CultureAi of one player at every check |
+| 1227-211739 | pr-cult-n (normal build) | `cong3_t81`, 3 seats, rejoin@84 | no CultureAi; 82: CityBuild (Pyramids), 84: 6 Visibility. No control of the same match |
+| 1227-212041 | pr-cult-n | single player, `late_t136`, 3 turns | ok, no crash |
+
+- Congress on the loaded turn 81: AIs without a choice 72 of 378 lines on origin/main, 0 with the branch.
+- Without the fix, every completed run of `cong_calm_t81` in which a player came back (82, 83 or 90) had 16 CultureAi at the first check: 15 of 15. With it 0 of 3 (192158, 203735, 210809).
+- "Repair off" checked: the log of these two builds has no line `sync repair: installed`; sync-src-4 has it.
+- Not run: `relecture_fidele=off` with the new code, x86_64, any run without BBG.
 
 ## 2026-12-27, 21:10 After a load the AIs do not choose in a congress of the same turn
 
