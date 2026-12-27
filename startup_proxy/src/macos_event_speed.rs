@@ -29,6 +29,8 @@
 
 #[path = "macos_event_speed_diag.rs"]
 mod diag;
+#[path = "macos_slow_log.rs"]
+pub mod slow_log;
 
 use super::journal::log;
 use super::options::lire;
@@ -52,6 +54,7 @@ const COPY_IS_OLD: usize = 0x11f9;
 const MANAGER: usize = 0x1_0e42_9150;
 const ASKED: usize = 0x6;
 const FINISHED: usize = 0xa;
+const ALLOWED: usize = 0xb;
 /// In the view: its clock (f64) and the seconds since the last frame (f32).
 const VIEW_CLOCK: usize = 0x10;
 const VIEW_SECONDS: usize = 0x18;
@@ -135,22 +138,36 @@ unsafe fn own_turn() -> bool {
 }
 
 unsafe fn turn_active_in(context: usize) -> bool {
+    with_game_of(context, |game| {
+        let local_player: unsafe extern "C-unwind" fn(usize) -> i32 = std::mem::transmute(entry(game, LOCAL_PLAYER));
+        let player: unsafe extern "C-unwind" fn(usize, i32) -> usize = std::mem::transmute(entry(game, PLAYER));
+        let player = player(game, local_player(game));
+        let mut active = true;
+        if player != 0 {
+            let turn_active: unsafe extern "C-unwind" fn(usize) -> u32 = std::mem::transmute(entry(player, TURN_ACTIVE));
+            active = turn_active(player) & 0xff != 0;
+            release(player);
+        }
+        active
+    })
+    .unwrap_or(true)
+}
+
+/// `f` on Game Core's own state, None without a game. Only while Game Core is idle.
+unsafe fn with_game_of<T>(context: usize, f: impl FnOnce(usize) -> T) -> Option<T> {
     let live_game: unsafe extern "C-unwind" fn(usize) -> usize = std::mem::transmute(entry(context, LIVE_GAME));
     let game = live_game(context);
     if game == 0 {
-        return true;
+        return None;
     }
-    let local_player: unsafe extern "C-unwind" fn(usize) -> i32 = std::mem::transmute(entry(game, LOCAL_PLAYER));
-    let player: unsafe extern "C-unwind" fn(usize, i32) -> usize = std::mem::transmute(entry(game, PLAYER));
-    let player = player(game, local_player(game));
-    let mut active = true;
-    if player != 0 {
-        let turn_active: unsafe extern "C-unwind" fn(usize) -> u32 = std::mem::transmute(entry(player, TURN_ACTIVE));
-        active = turn_active(player) & 0xff != 0;
-        release(player);
-    }
+    let r = f(game);
     release(game);
-    active
+    Some(r)
+}
+
+unsafe fn with_live_game<T>(f: impl FnOnce(usize) -> T) -> Option<T> {
+    let (game, context): (usize, usize) = (read(image(GAME)), read(image(CONTEXT)));
+    if game == 0 || context == 0 { None } else { with_game_of(context, f) }
 }
 
 unsafe fn release(object: usize) {
@@ -166,13 +183,18 @@ fn only_visuals_awaited(core_idle: impl FnOnce() -> bool, event_held: impl FnOnc
 
 unsafe extern "C-unwind" fn frame(this: usize, times: usize) -> usize {
     let original: unsafe extern "C-unwind" fn(usize, usize) -> usize = std::mem::transmute(ORIGINAL.load(Relaxed));
+    if slow_log::on() {
+        slow_log::record(core_idle(), diag::work());
+    }
     if DIAG.load(Relaxed) {
         return frame_with_diag(this, times, original);
     }
     // Only at the game's normal factor: a strike sped up by `wmd_accel` stays as it is.
     NOW.store(read::<f32>(this + TIME_FACTOR) == 1.0 && only_visuals_awaited(|| core_idle(), || event_held(), || own_turn()), Relaxed);
+    let since = slow_log::on().then(std::time::Instant::now);
     let result = original(this, times);
     NOW.store(false, Relaxed);
+    since.into_iter().for_each(diag::worked);
     result
 }
 
@@ -266,7 +288,8 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     }
     let (moves, fights) = speeds(&cfg);
     let overlap = overlap_on(&cfg);
-    if (moves, fights) == (1, 1) && !overlap && !diag_on(&cfg) {
+    let slow = slow_log::limit(&cfg);
+    if (moves, fights) == (1, 1) && slow == 0 && !overlap && !diag_on(&cfg) {
         return Ok(());
     }
     if !cfg!(target_arch = "aarch64") {
@@ -276,6 +299,7 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     MOVES.store(moves, Relaxed);
     FIGHTS_SPEED.store(fights, Relaxed);
     DIAG.store(diag_on(&cfg), Relaxed);
+    slow_log::set_limit(slow);
     for (address, size, print) in [FRAME, MOVE, FIGHTS, NEXT_REST] {
         if fnv(std::slice::from_raw_parts(image(address) as *const u8, size)) != print {
             return Err("not installed, unknown version of the game".into());
@@ -285,6 +309,9 @@ pub unsafe fn install(slide: isize) -> Result<(), String> {
     patch::hook_with_trampoline_publie(image(MOVE.0), 16, step_of_move as *const () as usize, &ORIGINAL_MOVE)?;
     patch::hook_with_trampoline_publie(image(FIGHTS.0), 16, step_of_fights as *const () as usize, &ORIGINAL_FIGHTS)?;
     patch::hook_with_trampoline_publie(image(FRAME.0), 16, frame as *const () as usize, &ORIGINAL)?;
+    if slow != 0 {
+        log(&format!("slow_log: what holds the end of a turn for {slow} ms or more"));
+    }
     if overlap {
         patch::hook_with_trampoline_publie(image(NEXT), 16, next_player as *const () as usize, &ORIGINAL_NEXT)?;
         log("the next player computes while units still move");
@@ -508,6 +535,14 @@ mod tests {
         assert_eq!((word(t, by_number + 0x14), word(t, by_number + 0x24)), (ldr(8, 0, 8), ldr(21, 8, 0x248)));
         assert_eq!(patch::cible_branche(by_number + 0x4c, word(t, by_number + 0x4c)), Some(0x53_e780));
         assert_eq!((page(t, 0x53_e790, 1), word(t, 0x53_e7a0)), (player, 0x5280_0028), "mov w8, #1");
+        // What `slow_log` calls: is human, units; unit by number; type. And the function that shows where the talks are.
+        let (units, unit) = (0x12c_2880, 0x12c_2e50);
+        assert_eq!([units, unit].map(|v| class(t, v)), ["N8GameCore7Exports11PlayerUnitsE", "N8GameCore7Exports4UnitE"]);
+        for (table, (at, expected)) in [(player, slow_log::IS_HUMAN), (player, slow_log::UNITS), (units, slow_log::UNIT_BY_NUMBER), (unit, slow_log::UNIT_TYPE)] {
+            assert_eq!(pointer(t, table + at), expected);
+        }
+        assert_eq!(word(t, slow_log::UNIT_TYPE.1), ldr(8, 0, slow_log::UNIT));
+        assert_eq!(fnv(&t[slow_log::TALKS_USER.0..][..slow_log::TALKS_USER.1]), slow_log::TALKS_USER.2);
         // Turn active, on the live side: ldr x8, [x0, #8]; add x8, x8, #0x290; ldrb w0, [x8].
         let active = pointer(t, player + TURN_ACTIVE);
         assert_eq!((word(t, active), word(t, active + 8), word(t, active + 12)), (ldr(8, 0, 8), 0x9100_0000 | 0x290 << 10 | 8 << 5 | 8, 0x3940_0100));

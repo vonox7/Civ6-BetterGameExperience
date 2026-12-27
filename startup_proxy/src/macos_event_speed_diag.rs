@@ -115,6 +115,8 @@ pub struct State {
     pub copy: Players,
     /// The exported Game reads the live state itself, not the copy.
     pub direct: bool,
+    /// The local player's turn is active in the live state.
+    pub own: bool,
 }
 
 unsafe fn players(table: usize, objects: usize, active: usize) -> u64 {
@@ -153,7 +155,7 @@ mod libc_dl {
 
 /// Only while Game Core is idle: it writes the live state.
 /// The players only if `with_players`: other frames only need the turn, and also run while a game is loaded or left.
-unsafe fn state(known: &mut (usize, usize), with_players: bool) -> Option<State> {
+pub unsafe fn state(known: &mut (usize, usize), with_players: bool) -> Option<State> {
     let game: usize = read(image(GAME));
     if game == 0 {
         return None;
@@ -172,6 +174,11 @@ unsafe fn state(known: &mut (usize, usize), with_players: bool) -> Option<State>
     let all: usize = read(live + 0x248);
     let elapsed: i32 = read(live + 0xe0);
     let mut s = State { turn: elapsed, direct: direct != 0, ..Default::default() };
+    if all != 0 {
+        let (local, objects): (i32, usize) = (read(all + 0x2da8), read(all + 0x20));
+        let player: usize = if objects != 0 && (0..64).contains(&local) { read(objects + 8 * local as usize) } else { 0 };
+        s.own = player == 0 || read::<u8>(player + 0x290) != 0;
+    }
     if all != 0 && with_players {
         s.live = Players { local: read(all + 0x2da8), active: players(all + 0x2b48, all + 0x20, 0x290) };
     }
@@ -183,6 +190,15 @@ unsafe fn state(known: &mut (usize, usize), with_players: bool) -> Option<State>
         }
     }
     Some(s)
+}
+
+/// This player lives. After `state`, which has found the live state.
+pub unsafe fn alive(known: &(usize, usize), player: i32) -> bool {
+    let live: usize = read(known.1 + STATE);
+    let all: usize = if live == 0 { 0 } else { read(live + 0x248) };
+    let objects: usize = if all == 0 { 0 } else { read(all + 0x20) };
+    let player: usize = if objects == 0 { 0 } else { read(objects + 8 * player as usize) };
+    player != 0 && read::<u8>(player + 0x260) != 0
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -266,7 +282,7 @@ fn list(mask: u64) -> String {
 }
 
 fn held_line(s: &Stretch) -> String {
-    let none = State { turn: -1, live: Players { local: -9, active: 0 }, copy: Players { local: -9, active: 0 }, direct: false };
+    let none = State { turn: -1, live: Players { local: -9, active: 0 }, copy: Players { local: -9, active: 0 }, direct: false, own: false };
     let (a, b) = (s.first.unwrap_or(none), s.last.unwrap_or(none));
     let mut l = format!(
         "evdiag held turn={} ms={:.1} frames={} own={}>{} own_frames={} sped={} local={}/{} copy={}>{} live={}>{} held={} owners={} events={} state={}{}",
@@ -362,6 +378,11 @@ pub fn moved(seconds: f32) {
     if seconds > f32::from_bits(MOVED.load(Relaxed)) {
         MOVED.store(seconds.to_bits(), Relaxed);
     }
+}
+
+/// The same, in ms.
+pub fn work() -> f64 {
+    WORK.load(Relaxed) as f64 / 1e3
 }
 
 pub fn worked(since: Instant) {
@@ -490,7 +511,7 @@ pub mod tests {
             phases.extend(p);
             l
         };
-        let state = |turn| Some(State { turn, live: Players { local: 0, active: 0b10 }, copy: Players { local: 0, active: 1 }, direct: false });
+        let state = |turn| Some(State { turn, live: Players { local: 0, active: 0b10 }, copy: Players { local: 0, active: 1 }, direct: false, own: false });
         let held = |number, own| Frame { wait: Wait::Held, own: Some(own), queue: parse(&event(0x18, number, 1, 4, 0x70)), sped: !own };
         let other = || Frame { wait: Wait::Other, own: None, queue: Queue::default(), sped: false };
         assert!(step(&mut d, 0, held(7, true), state(5)).is_empty());

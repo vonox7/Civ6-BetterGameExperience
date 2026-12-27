@@ -559,6 +559,7 @@ unsafe extern "C-unwind" fn autosave_hook(turn: usize, b: usize, c: usize, d: us
     SAVE.with(|s| s.set(&mut save));
     let result = original(turn, b, c, d);
     SAVE.with(|s| s.set(std::ptr::null_mut()));
+    super::super::event_speed::slow_log::saved(began);
     note(&format!("the autosave of turn {} held the game for {:.0} ms", turn as u32, began.elapsed().as_secs_f64() * 1e3));
     result
 }
