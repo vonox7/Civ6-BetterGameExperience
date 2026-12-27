@@ -18,6 +18,20 @@ CLOSE_TALKS = """
         local id = p:GetID() ~= me and DiplomacyManager.FindOpenSessionID(me, p:GetID())
         if id then DiplomacyManager.CloseSession(id) closed = closed + 1 print('@talk with ' .. p:GetID() .. ' closed') end
     end"""
+# CIV_VISIBLE=1: what the human sees of each tile (2 seen now, 1 fog, 0 never seen) and the units of others, before each end of turn, in seen.txt.
+SEEN = """
+    local me = Game.GetLocalPlayer()
+    local see, w, h = PlayersVisibility[me], Map.GetGridSize()
+    for y = 0, h - 1 do
+        local row = {}
+        for x = 0, w - 1 do row[#row + 1] = see:IsVisible(x, y) and 2 or see:IsRevealed(x, y) and 1 or 0 end
+        print('@row ' .. y .. ' ' .. table.concat(row))
+    end
+    for _, p in ipairs(PlayerManager.GetAlive()) do
+        for _, u in p:GetUnits():Members() do
+            print('@unit ' .. p:GetID() .. ' ' .. u:GetID() .. ' ' .. GameInfo.Units[u:GetType()].UnitType .. ' ' .. u:GetX() .. ' ' .. u:GetY())
+        end
+    end"""
 def close_talks():
     for line in civ.marked(C.lua("DiplomacyActionView", CLOSE_TALKS)): print(line, flush=True)
 # The World Congress waits for the vote of the human: an empty one, without its screens. Such a turn is no fair time and is left out of the mean.
@@ -54,6 +68,8 @@ try:
     for _ in range(turns):
         turn = C.turn(); time.sleep(think); close_talks()
         # Shift+Enter, again each second while the turn has not ended; the time counts from the one that worked.
+        if os.environ.get("CIV_VISIBLE"):
+            with open(run / "seen.txt", "a") as out: out.write("\n".join([f"turn {turn} {time.time():.0f}"] + civ.marked(C.lua("InGame", SEEN, 30))) + "\n")
         first = time.monotonic()
         for _ in range(8):
             t0 = time.monotonic()
