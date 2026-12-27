@@ -8,9 +8,14 @@ Branch `testbed-late-speed`, worktree `.worktrees/late-speed`, game c. Goal: les
   (5d001b4e7ea4). No animation holds a turn above 350 ms any more. Scenery keeps its time: 7198 ms of it in 7199 ms (turn 137).
 - Build `late-3` (`late-2` has the wrong turn and player in the `slow_log` lines, otherwise the same).
 - The player tries it: `CIV_OFFLINE=1 python3 testbed/tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 late-3`.
-- **Next step**, once the coordinator says so: `bash testbed/tools/late_speed_runs.sh series`, then `slow_sum.py -late-`.
+- **Series done** (16 runs, 17:19 to 18:07, `BUILD=late-3`, single player, end states equal per save: 5d001b4e7ea4 and 9538442a030e). Seconds a turn, both rounds:
+  normal 5.22 / 5.23 (late_t136) and 6.45 / 6.56 (late_t121); `event_limit=350` 4.07 / 4.08 and 4.42 / 4.42; `event_speed=8` (units only)
+  3.64 / 3.63 and 3.87 / 3.80; whole picture 8x (`early-ai-1`) 3.69 / 3.67 and 3.80 / 3.81. Other games ran between the runs, never beside them.
+- `slow_sum.py -late- 1227-171900`: over 350 ms only fights of two apostles (max 850 ms), walks of apostle (610), missionary (575), infantry, great musician,
+  great writer, artillery, and computing (max 479 ms). No "unknown".
+- **Next step**: the player judges how it looks. Then gentler, as it is, or `event_speed=8` for units; after that two players and a review.
 - What is left in 4.1 s: computing 2.1, animations 0.7, handover 0.65. AI 2 and AI 4 are the longest, up to 0.47 s each.
-- Not verified: late_t121, the look in motion, wars with many fights, a leader's talk during it, multiplayer. The control ran once.
+- Not verified: the look in motion, wars with many fights, a leader's talk during it, multiplayer.
 
 ## Options (rollover_proxy.cfg, all off by default)
 
