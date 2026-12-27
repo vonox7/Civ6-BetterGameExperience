@@ -19,6 +19,8 @@ use std::time::Instant;
 /// In GameCore_XP2: vtable of the exported Game, pointer to the live state.
 const GAME_VTABLE: usize = 0x12c_06a8;
 const STATE: usize = 0x139_0218;
+/// In the live state: the number of the turn.
+const GAME_TURN: usize = 0xc8;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Object {
@@ -172,8 +174,7 @@ pub unsafe fn state(known: &mut (usize, usize), with_players: bool) -> Option<St
         return None;
     }
     let all: usize = read(live + 0x248);
-    let elapsed: i32 = read(live + 0xe0);
-    let mut s = State { turn: elapsed, direct: direct != 0, ..Default::default() };
+    let mut s = State { turn: read(live + GAME_TURN), direct: direct != 0, ..Default::default() };
     if all != 0 {
         let (local, objects): (i32, usize) = (read(all + 0x2da8), read(all + 0x20));
         let player: usize = if objects != 0 && (0..64).contains(&local) { read(objects + 8 * local as usize) } else { 0 };
@@ -183,8 +184,6 @@ pub unsafe fn state(known: &mut (usize, usize), with_players: bool) -> Option<St
         s.live = Players { local: read(all + 0x2da8), active: players(all + 0x2b48, all + 0x20, 0x290) };
     }
     if copy != 0 {
-        // The copy knows the turn's number and the turns since the start.
-        s.turn += read::<i32>(copy + 0x30) - read::<i32>(copy + 0x2c);
         if with_players {
             s.copy = Players { local: read(copy + 0x16f8), active: players(copy + 0x1498, copy + 0x58, 0x20) };
         }

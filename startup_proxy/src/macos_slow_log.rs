@@ -78,7 +78,7 @@ struct Case {
     cause: Cause,
     /// The event's number, or the player.
     key: u32,
-    /// The player whose turn it is; unknown while Game Core computes.
+    /// The player whose turn it is; unknown right after the end of the own turn.
     player: Option<i32>,
     ms: f64,
     text: String,
@@ -142,6 +142,7 @@ impl Log {
             self.case = None;
             self.events.clear();
             self.turn = s.turn;
+            self.player = -1;
             return lines;
         }
         self.book(ms, work, saved, limit, &mut lines);
@@ -150,6 +151,7 @@ impl Log {
             self.player = first(s.active).unwrap_or(-1);
             if s.own {
                 self.finish(limit, &mut lines);
+                self.player = -1;
                 return lines;
             }
             self.wait.get_or_insert_with(Default::default);
@@ -158,7 +160,11 @@ impl Log {
         let (cause, key, text) = self.cause(now, s);
         if self.case.as_ref().is_none_or(|c| (c.cause, c.key) != (cause, key)) {
             self.close(limit, &mut lines);
-            self.case = Some(Case { cause, key, player: s.idle.then_some(self.player), ms: 0.0, text: String::new() });
+            // Game Core has already activated the next player when the events of the last one play: those have their owner.
+            // The active player is the one that computes next.
+            let owner = s.queue.held.first().filter(|_| s.idle).and_then(Event::owner);
+            let player = owner.or(Some(self.player).filter(|p| *p >= 0));
+            self.case = Some(Case { cause, key, player, ms: 0.0, text: String::new() });
         }
         if let Some(c) = &mut self.case {
             c.text = text;
@@ -526,15 +532,15 @@ mod tests {
         p.frame(held(4, 0x18, 7), 349, (3.0, 0.0));
         p.frame(held(4, 0x18, 8), 200, (3.0, 0.0));
         p.frame(held(4, 0x18, 8), 150, (3.0, 0.0));
-        p.frame(idle(4), 20, (3.0, 0.0));
+        p.frame(idle(6), 20, (3.0, 0.0));
         p.frame(Seen::default(), 900, (3.0, 0.0));
-        p.frame(idle(6), 10, (3.0, 0.0));
+        p.frame(idle(7), 10, (3.0, 0.0));
         p.frame(own(6), 500, (3.0, 0.0));
         p.frame(own(6), 500, (3.0, 0.0));
         assert_eq!(p.lines, [
             "slow: turn 5 player 4 ms=350 animation type=0x18 unit=UNIT_4 owner=4 id=47001e to=0,0 full=200 held=1",
             "slow: turn 5 player 6 ms=900 computing",
-            "slow turn: turn 5 wait=1729 animation=699 computing=1000 handover=30 lines=2 more=0 slowest player=6:910 longest=player 6 ms=900 computing",
+            "slow turn: turn 5 wait=1729 animation=699 computing=1000 handover=30 lines=2 more=0 slowest player=6:920 longest=player 6 ms=900 computing",
         ]);
     }
 

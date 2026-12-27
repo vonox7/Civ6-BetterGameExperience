@@ -6,7 +6,7 @@
 #   series  16 runs: 4 variants, 2 saves, 2 rounds in turn. Then: slow_sum.py -late-
 # whole8 is the version that the user played (the whole frame 8 times faster), the others speed up units only.
 cd "$(dirname "$0")/../.." || exit 1
-B=background_saves=on,quick_updates=on,parallel_saves=off,turn_log=on NEW=${BUILD:-late-2}
+B=background_saves=on,quick_updates=on,parallel_saves=off,turn_log=on NEW=${BUILD:-late-3}
 export CIV_OFFLINE=${CIV_OFFLINE:-1}  # Works with and without Steam's login.
 run() { python3 -u testbed/tools/human_turns.py "$1" 6 "$3,$B" "$4" "late-$2" || exit 1; }
 case ${1:-first} in
