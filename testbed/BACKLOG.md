@@ -101,7 +101,7 @@ The user's own, opened on 2026-12-26. Both fixes are in the default configuratio
 | pull request | what it fixes | in our tests |
 |---|---|---|
 | [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
-| [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1) | Loaded game: the AI keeps its World Congress analysis (`culture-ai-after-load`, 1c62dfd), reviewed twice, on the fork only | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
+| [fork#1](https://github.com/vonox7/Civ6-BetterGameExperience/pull/1) | Fix desync after a reload or rejoin: AIs forget their World Congress plans (`culture-ai-after-load`, 1c62dfd), reviewed twice, on the fork only | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
 Both open on 2026-12-27, 11:00, mergeable, no review yet; the CI of #44 waits for approval by the maintainer. Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.

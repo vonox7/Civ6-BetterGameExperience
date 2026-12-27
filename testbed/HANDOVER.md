@@ -55,6 +55,7 @@ The user decided these on 2026-12-26.
 - macOS crash messages stay on; they block nothing.
 - Fixes may go into BGE, BBG, or the game through BGE. **Every distinct fix ends as one pull request of its own; only fixes that relate very closely (same cause, same kind of change) may share one**, in the repository where it
   belongs, once it is proven by runs and reviewed by an agent that did not write it. Product code only, nothing from `testbed/`.
+- **Title and first section of a pull request say what a player notices in the game** (user, 2026-12-27), e.g. "Fix desync after a reload or rejoin: ...". Internals come after it, under "Technical details". Do not claim more than was seen.
 - **Every pull request has a section "How to reproduce"** (user, 2026-12-27) that a maintainer can follow without our testbed, also on Windows: steps by hand, what to see without and with the fix, how often it
   happened here, the exact versions of the game, BGE and BBG, and every mod that was on (name, version, Workshop ID; which of them matter). What was not tried on Windows is said so. A save helps: attach it to the pull request
   in the browser (Claude in Chrome), as `gh` cannot upload files. **Every save holds the host's Steam ID in its header** (14 times in ours): replace it, check that the save still loads, scan again, only then upload.
