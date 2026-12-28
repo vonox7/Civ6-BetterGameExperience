@@ -639,6 +639,7 @@ mod tests {
         let tous = [POL_BIT_PLACES_LIBRES, POL_BIT_NUMEROS_SERIE, POL_BIT_ECOUTEURS_LUA, POL_BIT_ATTENTE_ECOUTEURS, POL_BIT_ANALYSE_VILLES];
         assert!(tous.iter().all(|b| b.is_power_of_two()), "un bit chacun");
         assert_eq!(tous.iter().fold(0, |a, b| a | b).count_ones() as usize, tous.len(), "aucun bit partagé");
+        assert_eq!(tous.iter().fold(0, |a, b| a | b) & POL_BIT_INTERDICTION_RECOLTE, 0, "own bit, Mac only");
         // Windows a tous ces correctifs ; un nombre Lua passe intact (entier ou flottant).
         assert_eq!(POL_BITS, tous.iter().fold(0, |a, b| a | b));
         assert!(POL_BITS < 1 << 24, "exact dans un nombre Lua même flottant simple");

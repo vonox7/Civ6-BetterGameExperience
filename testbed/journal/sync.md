@@ -17,7 +17,7 @@
 | `analyseurs_charges` (1), macOS and Windows | the game empties four fields of `AI::CultureAi.m_resolutionAnalyzers` after reading them, also from a save | 6a7e5f5, c3c499c | below, 21:25 and 21:10 | review, then the pull request |
 | `routes_memorisees` (2), macOS | a loaded game rebuilds the routes players remember | c9ebb80 | 192158 (sync-src-3): 0 after the restart; without it 191308 | with 4 and all others: `103 save=cong_calm_t81 seed=21 build=sync-src-6d C do=reboot@90` |
 | `couche_commune` (4), macOS | the shared map layer is told what is built, not what disappears | e59eea2 | same runs; 192825: rejoin@85, 0 on b and d | same command |
-| `interdiction_recolte` (8), macOS | a ban on clearing stores no yield and amount, the entry keeps stack memory | 2c5169f | cause read in the code and seen in 192158; **the fix has not met a ban in a game** | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C do=ban@83`, then the same with `,interdiction_recolte=off` |
+| `interdiction_recolte` (8), macOS | a ban on clearing stores no yield and amount, the entry keeps stack memory | 2c5169f | **met a ban, 0 differences; off: 6 archives per client** (1228-164859, 1228-170252, see 28 December, 17:10) | a Windows part, then a pull request; branch `woods-ban` |
 | `charges_batisseurs` (16), macOS | race between threads while cities rate the Pyramids | 42e8243 | 204702 (sync-src-4, 3 seats): 0 at 20 checks; without it 193210, 193510, 202554 differed with the same save and seed | one more match with sync-src-6d |
 | `accord_essai` (32), macOS | rating a deal in the open trade window writes cities into `AI::Targets` of the AI, on that machine only (read in the code) | 74e1ffb | unit tests only | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C,accord_essai=off do=trade@82+trade@83` must differ, without the switch must not. `do=trade` itself was never run. |
 | A3, `BehaviorTree.m_definitions` of player 63 | open: links of a node's fields or lengths of the tables | none | nothing yet | `103 save=cong_calm_t81 seed=21 build=sync-diag-4 C,diag_arbres=on do=reboot@90`, then compare `diag_arbres_*.log` in the `bge` folder of a and b |
@@ -29,6 +29,25 @@
 - Diagnostics for the above: `testbed/wip/` (`a3_trees_diag.patch` with `diag_arbres_mac.rs`, `pyramids_diag.patch` with `diag_pyramides_mac.rs`, `sources_forced.patch`; all apply on `testbed-sync-relays`; `diffs.py <run>` lists what differed per turn).
 - Missing for Windows: listed per fix at the top of `proxy/src/sources.rs`.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
+
+## 2026-12-28, 17:10 The fix for the ban on clearing works in a match (branch `woods-ban`)
+
+- The branch is all-fixes plus this fix alone. `sources.rs` is not in all-fixes, so the fix has a bit of its own there (`POL_BIT_INTERDICTION_RECOLTE`, 32), set with `macos_essai=on`; `interdiction_recolte=off` takes only this bit out. A game without the bit (every PC today) turns it off for all.
+- Both runs: `85 save=cong3_t81 seats=3 seed=33 go=1 modifiers=1 build=woods-ban do=ban@83 cfg=macos_essai=on,sync_notes=debug`, arm64, BBG #690, the repair on.
+
+| | fix on, 1228-164859 | `interdiction_recolte=off`, 1228-170252 |
+|---|---|---|
+| bits agreed by the host | 63 | 31 |
+| ban in force on turn 84 (`modifiers=1`) | active, 6 majors, same in all 3 games | same |
+| check after the ban | no archive differs | 6 `Player` archives on each client, only `m_aChopBehaviors`, repaired |
+| later checks | 0 | 0 |
+
+- With the fix on, all three games logged 6 entries each. The yield the game had left there was another number in each game (1111615368, 1157474184, 1233528712).
+- **Limit:** `do=ban` attaches the effect without the target a congress vote gives, so the entries say feature -1, not woods. The code path is the same for a real feature, but nobody was shown to be unable to clear woods here. One ban per run.
+- **Windows has the same fault**, read in the `GameCore_XP2_FinalRelease.dll` that lies in the Mac game (time stamp 5ee10d21; the `.map` beside it is of an older build, its names help, its addresses do not fit). `AddChopFeatureBehavior` is at 0x1802df8f0; for a ban `test r8b, r8b / jne +0x0d` jumps over the two stores. `AdjustPlayerBanChop::Apply` (0x18086a440) passes -1 and 0. Offsets there: list at player+0x5b0, not 0x5d0.
+- A byte pattern from the start of the function to the call after `add rcx, 0x5b0` is found exactly once in that DLL.
+- Missing for a pull request: check the pattern in the builds BGE supports (`BUILDS` in patch.rs, none of them is on this Mac); a hook that asks for the bit, or `75 0d` replaced by `90 90`; the bit in the Windows `POL_BITS` and in the tests; a run on a PC. Whether the plain two-byte change could do without the bit depends on nothing reading yield and amount of a ban: not checked.
+- Not run: x86_64 (compiles, bytes tested), a Mac with a PC.
 
 ## 2026-12-27, 21:50 Reproducers for BBG #690 and BGE #44, the bug without BGE
 
