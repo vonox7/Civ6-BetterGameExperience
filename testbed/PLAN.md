@@ -47,8 +47,8 @@ From BGE's own table (`analyses/macos/README.md`), its code, and the logs of our
 
 | # | what | today | how to contribute |
 |---|---|---|---|
-| 1 | No sound (menu, boot, game) | `shim.m`, macOS audio calls | option in BGE for the Mac, off by default; useful with two games or in the background |
-| 2 | Match starts at once instead of after 10 s | `civ.py`, the lobby's own `Launch_Instant` | host option, off by default. **Must launch only once**: a second countdown at 0 s loads the match twice and crashes the host |
+| 1 | No sound (menu, boot, game) | `shim.m`, macOS audio calls | **dropped 28 Dec:** the game has `EnableAudio 0` and "mute when inactive"; only the logo videos ignored it, and those go with list A, 2 |
+| 2 | Match starts at once instead of after 10 s | `civ.py`, the lobby's own `Launch_Instant` | **dropped 28 Dec:** BGE compares the players' settings and warns about other versions in these seconds; at 0 s that is lost, and a second launch crashes the host. Stays in the testbed |
 | 3 | Faster into the menu | logos | list A, 2 |
 | 4 | Several games on one Mac, each with its own saves, options and logs; window position | `civ.py`, `shim.m` | short guide in `analyses/macos/` |
 | 5 | Compare two players' random numbers (`tools/rand_turns.py`, `rejoin_camps.py`), read crash reports with BGE's offsets (`crash.py`), check a save (`save_check.py`), remove Steam ID and name from a save | testbed tools, the last one only as notes | own small pull request with the tools for bug reports |
