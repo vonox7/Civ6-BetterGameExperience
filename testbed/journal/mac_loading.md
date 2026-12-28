@@ -112,3 +112,29 @@ Measure with `load_times.py <pr-loading> pauses`: whole loads with each of the t
 **Match list** (`match_list_times.py`, longest pause, without -> with): real list of 17 to 23 matches 163 -> 74 ms, 37 invented 192 -> under 50 ms, 72 invented 571 -> about 50 ms. Small on this Mac.
 **Logos** (`start_times.py`): menu after 8.8 s instead of 20.5 s, 10 of 10 starts without the logos and 3 of 3 with them reached the menu.
 **A cleaned save of a match** puts the players on other seats, and the lobby then waits for the absent player. Change seats with `Network.RequestPlayerIDChange`, set the seat left over to AI. `civ.py resume` does not do this by itself.
+
+## From the start to the first turn (28 December, 21:25 to 21:55, BGE main 15b8dd0, M4 Pro)
+
+`tools/menu_times.py`, every button by the game's own function. Game without Multiplayer Helper, so its lobby is not covered. Windows: not run.
+
+- **The menus are fast on this Mac.** The longest pause of any click is 0.16 s (opening "Create Game"); a leader 0.05 to 0.08 s, map, size, speed and rules under 0.07 s.
+  Goaterino's "much to gain in the menus" does not show here; it may be true for Windows or with Multiplayer Helper.
+- The time is in the waits: start to menu 8.7 to 9.2 s, "Confirm" to lobby 0.7 s freeze, countdown after "Ready" 10 s, loading a new small match 9 to 12 s, back to the menu 3 s freeze, exit 2.2 s.
+
+**Found: file names cost a quarter of the loading time.** For every file name Aspyr's file layer asks for the current folder (`getcwd`) and opens and closes a text converter (`iconv_open`,
+which takes a lock of the whole process). In one start with a match: 754,000 converters, 560,000 folder names. The eight worker threads spend about 900 of their 1,040 busy samples of the start in it, mostly
+waiting for each other (`sample`, 2 ms). Only the Mac has this layer. Probe `file_names.c` keeps both (a measurement, not a fix):
+
+| seconds | without | with the probe |
+|---|---|---|
+| loading screen of a new match, 3 pairs | 12.4, 12.1, 9.2 | 9.8, 9.8, 6.4 |
+| first load of `late_t136`, 2 pairs | 11.5, 11.5 | 9.3, 9.3 |
+| the same load again within the game | 10.6, 10.8 | 10.2, 10.4 |
+| start to the menu, 5 pairs | 8.7 to 9.2 | 8.3 to 8.8 |
+
+For a fix: import slots of the exe, `_iconv_open` `0x101B35430`, `_iconv_close` `0x101B35428`, `_getcwd` `0x101B35388` (arm64), as #47 does with `_usleep`. Open: what the exe sets with `iconvctl`
+(a kept converter keeps it), x86_64, and which share the folder name has alone.
+
+**Found: the host's first "Ready" does not hold with BGE.** 7 of 7 starts with BGE needed a second press, without BGE (`no-bge`) the first one held (1 start). When the host gets ready, BGE sends the configuration
+again (`BGD.HoteEnvoieConfig`), the game then takes "Ready" away, and the guard against that (`BGD.cfgVue` in `salon.lua`) sees other settings than it remembered. The second press holds, because the guard is
+up to date then. Likely fix, not tried: `BGD.cfgVue = texte` before `Network.BroadcastGameConfig()`, one line. The same script runs on Windows; not run there. `civ.launch` presses again, which hid it.

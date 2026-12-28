@@ -368,7 +368,7 @@ def build(name, source):
     """A library to inject, from its source in this folder."""
     lib, src = BED / f"{name}.dylib", HERE / source
     if not lib.exists() or lib.stat().st_mtime < src.stat().st_mtime:
-        subprocess.run(["clang", "-dynamiclib", "-O2", "-Wall", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ImageIO", "-arch", "arm64", "-arch", "x86_64",
+        subprocess.run(["clang", "-dynamiclib", "-O2", "-Wall", "-fobjc-arc", "-framework", "Cocoa", "-framework", "ImageIO", "-liconv", "-arch", "arm64", "-arch", "x86_64",
                         "-o", f"{lib}.new", src], check=True)
         os.replace(f"{lib}.new", lib)  # Running games keep the old file.
     return lib

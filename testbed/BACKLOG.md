@@ -4,7 +4,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-28, 20:30)
 
-**All our pull requests on BGE are merged:** #49 at 19:19, #44, #45, #46, #47, #48, #50, #51 and #52 at 19:55. BGE's `main` is 15b8dd0. Open: BBG #690 (ours). Of others, still open on BGE: #18, #31, #32, #34 to #37, #39, #40, #41.
+**All our pull requests on BGE are merged:** #49 at 19:19, #44, #45, #46, #47, #48, #50, #51 and #52 at 19:55. BGE's `main` is 15b8dd0. Open: BBG #690 (ours) and the same fix on Goaterino's fork, [Goaterino/BetterBalancedGame#4](https://github.com/Goaterino/BetterBalancedGame/pull/4). Of others, still open on BGE: #18, #31, #32, #34 to #37, #39, #40, #41.
 
 **What Goaterino wrote on Discord (28 Dec, 19:15 to 19:43)**
 
@@ -32,6 +32,9 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 3. Step back before any new speed work: measure the time in the menus and up to the first turn, as Goaterino suggests, next to the turn rollover.
 
 **Found on the way, not started:** Confirm in the options can fail in `savePingPrefs`; volume and keys of the team pings may then not be saved, the other settings are.
+
+**Ideas from the menu measurement (2026-12-28, 21:55; `journal/mac_loading.md`), waiting for the user's choice:** (1) keep the converter of file names, Mac only, 2.2 to 2.8 s of a first load;
+(2) the host's first "Ready" is lost with BGE, likely one line; (3) countdown after "Ready" 3 s instead of 10 s, a few lines, a matter of taste.
 
 **Saves in the pull requests:** #45, #46, #47, #51, #52 and BBG #690 link one. #50 has none: `ai10_t76` and `cong3_t121` went through without the fix (1228-193258, -194059); `multi_t76`, which hangs, is a real match with another person.
 
@@ -92,7 +95,11 @@ in our own test `code_runs_in_the_header` (from #46): only the test, not the gam
 - **While GeForce NOW is open** it holds the Steam login: never open, restart or sign in to Steam then. Single player works with `CIV_OFFLINE=1`, two players do not.
 
 **Community:** BBG's Discord "Better Balanced Game Mod" is also BGE's; the user is a member. Channels `bge-changelogs`, `bge-feedback`, `bug-reports`, `beta-build-feedback`. Merges in BBG: Pebbleton2. Never write there without the user's OK for the text.
-BBG 7.6.1 beta (22 Dec) still has the 4 lines that #690 replaces.
+BBG 7.6.2 beta (28 Dec) still has the 4 lines that #690 replaces.
+
+**Goaterino's fork of BBG** (`Goaterino/BetterBalancedGame`, asked for on Discord 2026-12-28, 21:25): the source of the BBG beta 7.6.x, which has its own mod ID, so saves made with 7.5.1
+do not load with it. Goaterino has no rights on the original repository, so fixes of BBG go to the fork. Our branch is `fix/barb-camp-desync-7.6` in `vonox7/BetterBalancedGame`, worktree
+`BetterBalancedGame/.worktrees/barb-7.6`. Checked with `civilized.lua` (1,569 of 2,000 differ -> 0), not in the game. BGE does not contain BBG: it is a separate mod from the Workshop.
 
 Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The games of all agents wait for one another (lock in `civ.quiet`). The user's focus: **desyncs and the speed of late turns.** One topic at a time.
 

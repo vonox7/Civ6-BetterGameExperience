@@ -134,6 +134,8 @@ def main(build, mode, save="late_t136"):
     p.stop()
     # In every mode: it also writes down each sleep, which gives the grid of the waits.
     os.environ["CIV_INSERT"] = str(civ.build("load_waits", "load_waits.c"))
+    if os.environ.get("CIV_PROBE"):  # file_names: see file_names.c
+        os.environ["CIV_INSERT"] += f":{civ.build(os.environ['CIV_PROBE'], os.environ['CIV_PROBE'] + '.c')}"
     os.environ.pop("CIV_LOAD_SLEEP_MS", None)
     if mode in ("sleep20", "both"):
         os.environ["CIV_LOAD_SLEEP_MS"] = "20"

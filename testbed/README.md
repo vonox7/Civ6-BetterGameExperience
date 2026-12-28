@@ -29,7 +29,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **9 merged, 3 open** | BGE #44 to #52 merged on 28 December; BGE #53, #54 and BBG #690 await review. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **9 merged, 3 open** | BGE #44 to #52 merged on 28 December; BGE #53, #54 and BBG #690 (also as Goaterino/BetterBalancedGame#4) await review. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
 
 ## Running games
 
