@@ -252,3 +252,12 @@ Speed the same way: a result counts once it holds on at least two different late
    testbed have to be ported (`shim.m` and the start are macOS only)?
 
 Waiting, no pull request: `mac-match-list` (2cfd1cb, build `pr-list`, text ready). Works, but the real list here (17-23 matches) stalled only 163 ms, 74 ms with it; 72 invented matches 571 to 50 ms. Open it when somebody on a Mac reports the freeze.
+
+## Where it stopped on 28 December, about 11:00 (usage limit)
+
+- Pull requests of the day: BGE #46, #47, #48, #49. The limit of four new ones is used up.
+- **Combined build** `oz-all` (seven branches of OzrielTheLost plus #44, #45, #46): first match with `macos_essai=on` was running, the control is not played. Commands and what must be 0: journal/sync.md on `testbed-sync`.
+- **Changed network address** (`testbed-reconnect-fix`, 9b0c841): reviewed, NOT ready. Its README promises more protection against strangers than it has, `actif=off` is ignored, and it never ran on two machines. Next: a small pull request with only the message after 20 s of silence plus an all-clear (about 200 lines); the healing later. The reviewer's test `att_relay_takes_the_place` belongs to it.
+- **Notification panel** (`notification-panel-fix`, 77612a3): never run in the game. First show the hang without the fix (`bench multi_t76 5`, without `CLEAR_NOTIFICATIONS`, up to 3 starts), then with it.
+- **#45 and #32** conflict in `relecture.rs`: with both, #32's early return must go and its `CONVERSION_FIX` must stay behind the setting.
+- For the user to decide: post `comment-oz-34/36/40.md`; drop our Pyramids fix 42e8243 for #40; Discord texts.
