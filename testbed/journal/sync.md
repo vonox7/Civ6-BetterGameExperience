@@ -456,3 +456,45 @@ Relays (`mac-relay-room`, now `4d491e09`: only tests and comments differ from th
 
 - `used` (new): b alone makes three scouts and removes them. `born` (new) gave the same numbers on turn 84 with the fix off too, as the game had repaired itself by then; the trader built on turn 82 is the evidence.
 - The passing criterion written above (repairs end within two turns) was wrong for 34: the reload ends them with the fix off too.
+
+## 28 December: 31, 32, 34, 35, 36, 37, 40 and our 44, 45, 46 in one build (no game started)
+
+- Worktree `.worktrees/ozriel-all`, branch `local/oz-all`, never pushed: origin/main fed7526, then 34, 35, 36, 37, 40, 31, 32, 44, 45, 46. Build `oz-all` (arm64, not `diag`).
+- Unit tests 173 + 166 pass, 1 left out as always (the race test of 44). windows-gnu compiles, not run. Lua: the same results as main; salon, partie and sync_notes pass once the loop variables of partie.lua are made assignable for Lua 5.5.
+
+| Merge | Conflict | Solved |
+|---|---|---|
+| 34 | `proxy/install.ps1`: two long lines, main added three settings, 34 one | both lists |
+| 34 | `startup_proxy/src/motifs.rs`: both added a function at the same place | both |
+| 35, 36 | none | |
+| 37 | `proxy/install.ps1` again, `startup_proxy/README.md`: two new sections at one place | both |
+| 40, 31, 32 | none | |
+| 44 | `startup_proxy/README.md`: two new sections | both |
+| 45 against 32 | `proxy/src/relecture.rs` (4 places), `proxy/README.md` | below |
+| 46 | none | |
+
+45 and 32 in `relecture.rs` (Windows only; the Mac has `relecture_mac.rs`, which 32 does not touch):
+
+- 45 installs the hooks with `relecture_fidele=off` too, as `partie_chargee` needs one of them. 32 stops before installing them and has 15 vtable or function hooks and 2 relays instead of 4 hooks.
+- Read: every hook of 32 checks the setting itself or does nothing without what a checked one noted (`KEPT`, `HIDDEN`). So the early return can go, as 45 wants.
+- Only the byte patch of 32 (`CONVERSION_FIX`) has no check: it stays behind the setting.
+- Side effect for Windows: 45 withdraws the POL announcement if `relecture` is not installed. With 32 that depends on all its sites, not on 4.
+
+Read for faults that hit the Mac: 32, 35, 37 do nothing there (not ported); 31 does, by the shared rule.
+
+- 31: a client's return over the limit no longer reloads everyone, only a second check over it does. This removes the worry of 482 of 500 KB. The log then says `the host reloads everyone only if the next check is also over the limit`. The test with `resynchro_volume_archives=1` and one damaged unit no longer reloads: the second check is clean. A client that leaves and returns within two turns still counts as in a row (written in their code).
+- 32: a Mac client keeps the losses after a repair that 32 describes for Windows (ships and city tiles, settling places, AI plans). Whether the Mac's reads have the same faults was not checked, except the three already in `relecture_mac.rs`. The religious AI's byte keeps differing with a Mac in the match, as both sides need 32.
+- 35: not ported, so a Mac host may still use old checks in its next match. Not reproduced.
+- 37: a Mac announces no protocol and gets the game's own messages. The options tab shows its two settings, and `creation_sur_place` of 34, on the Mac too, where they do nothing.
+
+Two starts for later, 3 players, 40 turns, client b restarted on turn 90, leaving over the main menu and back on turn 103:
+
+```
+python3 -u testbed/tools/congress.py 121 save=cong3_t81 seats=3 seed=33 go=1 build=oz-all cfg=macos_essai=on,cache_synchro=verify,sync_notes=debug do=reboot@90+rejoin@103
+python3 -u testbed/tools/congress.py 121 save=cong3_t81 seats=3 seed=33 go=1 build=oz-all cfg=cache_synchro=verify,sync_notes=debug do=reboot@90+rejoin@103
+```
+
+- Must be 0 in the first: `DESYNC`, turns with other random numbers, `AI::CityBuild`, `AI::CultureAi`, `BehaviorTree`, `Unit`, `City`, reloads of everyone, `refusé`, `événements non distribués`, hashes that `verify` finds wrong, crash reports. Bits `31 sur 31` in all games.
+- May differ: `Visibility::Instance` (`m_aExplicitLayers`, 4 to 7 archives) at the one check after each return.
+- The second start has only the switch off and is the control: `AI::CityBuild` must appear there, else the first proves nothing about 40. `CultureAi` must stay 0 there too (45 has no switch).
+- Neither start says anything about 32, 35 and 37, nor about 36, which needs `do=draws@82`.
