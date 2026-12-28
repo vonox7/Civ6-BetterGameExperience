@@ -15,7 +15,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 | # | started | left to do |
 |---|---|---|
-| 1 | Saves for the open pull requests | **done.** #45, #46, #47, #51, #52 and BBG #690 have one, each loaded once after it was cleaned; #44 and #48 need none. #50 has none: two own saves (`ai10_t76`, `cong3_t121`) went through without the fix (1228-193258, -194059), and `multi_t76`, which hangs, is a real match with another person |
+| 1 | Saves for the open pull requests | **done.** #45, #46, #47, #51, #52 and BBG #690 have one; the three new ones (#47, #51, #52) were loaded after cleaning; #44 and #48 need none. #50 has none: two own saves (`ai10_t76`, `cong3_t121`) went through without the fix (1228-193258, -194059), and `multi_t76`, which hangs, is a real match with another person |
 | 2 | Animation limit (`event_limit`) | the user played it and likes it: switch in the options tab, off by default, on in the testbed; then the pull request (user's OK) |
 | 3 | Match list on the Mac (`mac-match-list`, 2cfd1cb) | finished, text ready; bring it onto the new main, then the pull request (user's OK) |
 | 4 | New BGE main in `all-fixes` | done (edce6ec), unit tests pass; one match still to play |
