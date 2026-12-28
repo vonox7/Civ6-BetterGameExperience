@@ -19,14 +19,14 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 | finished, not a pull request | product code | gain | where it goes (proposal) |
 |---|---|---|---|
-| Match list on the Mac (`mac-match-list`, 9b980aa) | 4 lines | the list of online matches is drawn once per frame; only Windows had it | **draft #2 in the fork**; fits "menus before a game" |
+| Match list on the Mac (`mac-match-list`, 9b980aa) | 4 lines | the list of online matches is drawn once per frame; only Windows had it | **open as BGE #53** |
 | Animation limit (`animation-limit`, 097e57f) | 188 lines | 0.2 s a turn in a normal view, 1.3 s with many units of others in view | **stays in the fork** and on in the testbed: fails the new gate |
 | Woods ban (c41ba9f), #36 beside the hash cache (24168b0) | | | go into the one pull request, they build on #34 and #36 |
 | Message after 20 s without an answer from a player | about 200 lines | LAN matches only | dropped |
 
 **Next, in this order**
 
-1. The user's review of the two drafts. #45 and #50 tested by somebody on Windows, then the Windows part of #51.
+1. The user's review of fork #3. #45 and #50 tested by somebody on Windows, then the Windows part of #51.
 2. The one pull request of OzrielTheLost's seven. Speak with OzrielTheLost first, it is their work (user). Start: branch on `origin/main`, merge 34, 35, 36, 37, 32, 40, 31 (order and conflicts: journal/sync.md, `oz-all`), then shrink.
    Ideas: #37 without the sketch exchange (digest, else the game's own full table); addresses and relays of Windows and Mac in one table. Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,619; 40 3,106; 31 114.
 3. Step back before any new speed work: measure the time in the menus and up to the first turn, as Goaterino suggests, next to the turn rollover.
@@ -38,7 +38,8 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 **Check of main (15b8dd0):** match 1228-200625, 3 players, turns 81 to 90, trade and restart: ok, random numbers equal on 8 of 8 turns, 32,325 hashes, 0 wrong. `AI::CityBuild` differed twice (that is what #40 fixes). Unit tests: `startup_proxy` passes; `proxy` crashes on our Mac
 in our own test `code_runs_in_the_header` (from #46): only the test, not the game. Fix: 6 lines in the test, draft #3 in the fork. GitHub's `updater-macos` failures on #44, #51, #52 mean nothing: no Mac runner was free. That job does not run the tests of `proxy`.
 
-**Drafts in the user's fork, waiting for the user's review:** fork #2 (match list on the Mac), fork #3 (the test above). After a yes: same branch to the main repository, without the summary on top, and close the draft.
+**Match list: open as BGE #53** (28 Dec, with the user's word: "its just a mac-backport"; fork #2 closed).
+**Draft waiting for the user's review:** fork #3 (`test-header-relays`): the crashing test, and by the user's wish GitHub runs the tests of both proxies on macOS as it does on Windows (`updater-macos` tested only the updater and one variant of `startup_proxy`). After a yes: same branch to the main repository, without the summary on top, and close the draft.
 
 **Windows, for each merged pull request** (looked up in the code, 28 Dec; sent to Goaterino on Discord at 20:12 by the user's wish, no answer yet)
 
@@ -166,6 +167,9 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
 - `quick_updates` (0.1 s or less) and `parallel_saves` (no gain, `background_saves` replaces it for autosaves): recommended to drop, the user has not objected.
 - **The fix of BBG #690 inside BGE**: only if BGE already patched BBG (user, 2026-12-27). It does not: BGE adapts to BBG's interface, but changes none of its gameplay scripts. Not started; #690 stays the way.
 - `multi_t107` and its crash at turn 109: closed, the save lacked its mods.
+
+**The speed goal in a normal view, both options together** (28 Dec, build `all-fixes-5`, `late_speed_runs.sh steps`, `late_t136`, 6 turns, 2 runs each, 1228-210413 to -211106, same end state in all six): nothing on 4.38 and 4.41 s, `background_saves` 4.07 and 4.04, with `event_limit=350` too 3.85 and 3.88: **12 % less waiting**. The goal is 0.44 s.
+Page for the user with all of this: https://claude.ai/artifact/2aU29KirppGhBZXpd5D9xW (private; source is the page itself, update it with `edit_version`).
 
 **Where the speed goal stands** (camera over the middle of the map; with a normal view the limit saves about 0.2 s)**:** `late_t136` 5.2 s without options, 4.1 s with `event_limit=350`, 3.6 s with units 8 times faster (all with `background_saves` and `quick_updates`). Of the 4.1 s, about 2.1 s are
 computing, 0.7 s animations, 0.65 s the handover between players. 10 times faster is not in reach without less computing or AIs that play during the player's turn.
