@@ -2,36 +2,44 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-28, evening)
+## Now (2026-12-28, 20:30)
 
-**Agreed with Goaterino, the maintainer of BGE (Discord, 2026-12-28, 19:15 to 19:31):**
+**All our pull requests on BGE are merged:** #49 at 19:19, #44, #45, #46, #47, #48, #50, #51 and #52 at 19:55. BGE's `main` is 15b8dd0. Open: BBG #690 (ours). Of others, still open on BGE: #18, #31, #32, #34 to #37, #39, #40, #41.
 
-- #49 (bug tools) is merged. #44 to #50 only need Goaterino's security review, then they go in. Goaterino adds #41 alone.
-- **Our next big task: OzrielTheLost's 31, 32, 34, 35, 36, 37 ("very nice one") and 40 as one pull request**, refactored to less code. Goaterino then reviews it, does the reverse engineering that is still missing, and merges it.
-  It should support the 4 versions of the game (Goaterino gave OzrielTheLost the binaries for them; which four: ask before starting).
-- The user promised it, but finishes the own pull requests first.
+**What Goaterino wrote on Discord (28 Dec, 19:15 to 19:43)**
 
-**Today (user, 28 Dec): finish what is started, begin nothing new**
+- **No "features / fixes that bring very little return for the amount of code they add".** Example: our #52, "less than half a second on a late game rollover for a whopping 1.5k added lines" (it was merged all the same).
+- "Sometimes the AI really overengineer solutions for problems that are pretty minor in comparison to much bigger changes that can be seeked elsewhere." The first target an AI chooses "is rarely the right one".
+- The turn rollover "has already been mined quite a lot". **The menus before a game had very bad code, much time to gain there for little effort.**
+- OzrielTheLost's 31, 32, 34, 35, 36, 37 ("very nice one") and 40 as **one pull request**, refactored to less code; Goaterino then reviews it, does the missing reverse engineering, and merges. For the 4 versions of the game (which four: ask). Goaterino adds #41 alone.
 
-| # | started | left to do |
-|---|---|---|
-| 1 | Saves for the open pull requests | **done.** #45, #46, #47, #51, #52 and BBG #690 have one; the three new ones (#47, #51, #52) were loaded after cleaning; #44 and #48 need none. #50 has none: two own saves (`ai10_t76`, `cong3_t121`) went through without the fix (1228-193258, -194059), and `multi_t76`, which hangs, is a real match with another person |
-| 2 | Animation limit (`event_limit`) | **built** (`animation-limit` 097e57f): "Shorter wait for other players' units" in the options tab, off / 700 / 350 ms, Apple silicon only; on in the testbed. Text `upload/pr-animation-limit.md`; the pull request needs the user's OK. **It saves 0.2 s a turn with the camera on the own unit, 1.3 s over the land of others** |
-| 3 | Match list on the Mac (`mac-match-list`, 9b980aa) | finished, on the new main, tests pass, text ready; the pull request needs the user's OK |
-| 4 | New BGE main in `all-fixes` | **done** (edce6ec, build `all-fixes-5`): 1228-195757, 3 players, turns 81 to 90, trade, ban, restart: ok, random numbers equal on 8 of 8 turns, 32,267 hashes, 0 wrong, 16 of 18 checks clean |
-| 5 | Message after 20 s without an answer from a player | parked: Steam and Epic drop a player after 20 s anyway, so it would only help in LAN matches |
-| 6 | Woods ban (c41ba9f), #36 beside the hash cache (24168b0) | nothing on their own: both go into the one pull request above, they build on #34 and #36 |
+**What the user answered (19:54):** agrees; will make some changes only on the own fork, to go faster and with more confidence; would like the turn rollover at least 3 times faster and has found several possible gains, but it need not be the focus of the next weeks if Goaterino says so. **Goaterino's answer to that is not known yet.**
 
-Open pull requests fit the new main and each other, but for two pairs at one place each (both sides only add lines): #44 with #52 in `startup_proxy/src/macos.rs`, #45 with #51 in `proxy/src/macos.rs`. **Once one of a pair is merged, bring the other onto main the same day.**
+**New way to a pull request (user, 28 Dec):** idea first, smallest code, **draft in the user's fork, the user reviews summary and code there**, only then the main repository. All steps: HANDOVER.md, "From an idea to a pull request". No pull request is waiting to be opened directly any more.
 
-**Found on the way, not started:** on BGE's main, Confirm in the options can fail in `savePingPrefs`; volume and keys of the team pings may then not be saved, the other settings are.
+| finished, not a pull request | product code | gain | where it goes (proposal) |
+|---|---|---|---|
+| Match list on the Mac (`mac-match-list`, 9b980aa) | 4 lines | the list of online matches is drawn once per frame; only Windows had it | draft in the fork; fits "menus before a game" |
+| Animation limit (`animation-limit`, 097e57f) | 188 lines | 0.2 s a turn in a normal view, 1.3 s with many units of others in view | **stays in the fork** and on in the testbed: fails the new gate |
+| Woods ban (c41ba9f), #36 beside the hash cache (24168b0) | | | go into the one pull request, they build on #34 and #36 |
+| Message after 20 s without an answer from a player | about 200 lines | LAN matches only | dropped |
 
-**Tomorrow:** the one pull request. Start: branch on `origin/main`, merge 34, 35, 36, 37, 32, 40, 31 (order and conflicts: journal/sync.md, `oz-all`), then shrink. Ideas: #37 without the sketch exchange (digest, else the game's own full table); addresses and relays of Windows and Mac in one table.
-Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,619; 40 3,106; 31 114. Speak with OzrielTheLost first, it is their work (user).
+**Next, in this order**
+
+1. BGE's `main` as merged: tests and one match (see "Check of main" below).
+2. The one pull request of OzrielTheLost's seven. Speak with OzrielTheLost first, it is their work (user). Start: branch on `origin/main`, merge 34, 35, 36, 37, 32, 40, 31 (order and conflicts: journal/sync.md, `oz-all`), then shrink.
+   Ideas: #37 without the sketch exchange (digest, else the game's own full table); addresses and relays of Windows and Mac in one table. Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,619; 40 3,106; 31 114.
+3. Step back before any new speed work: measure the time in the menus and up to the first turn, as Goaterino suggests, next to the turn rollover.
+
+**Found on the way, not started:** Confirm in the options can fail in `savePingPrefs`; volume and keys of the team pings may then not be saved, the other settings are.
+
+**Saves in the pull requests:** #45, #46, #47, #51, #52 and BBG #690 link one. #50 has none: `ai10_t76` and `cong3_t121` went through without the fix (1228-193258, -194059); `multi_t76`, which hangs, is a real match with another person.
+
+**Check of main:** CHECKRESULT
 
 **What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, newest build `all-fixes-5`; the base for all next steps, rules in HANDOVER)
 
-- BGE `main` edce6ec; our #44 to #52; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; trade window; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`); this testbed.
+- BGE `main` 15b8dd0 with our #44 to #52; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; trade window; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`); this testbed.
 - Left out, because not proven or not decided: remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, city-states in one batch, `quick_updates`, `parallel_saves`, `early_ai`, our Pyramids fix (40 does the same).
 - **Acceptance match passed** (1228-182341, 28 Dec): 3 players, 39 turns, restart and rejoin, BGE's repair off (the game's own always runs): 78 of 80 checks found nothing, the other two only what a returning player sees, `Visibility::Instance`, about 400 KB each. Next: other leaders, maps and wars.
 - Last match with `all-fixes-4` (1228-192057, trade, ban, restart, rejoin, turns 81 to 93): ok, random numbers equal on 11 of 11 turns, 44,536 hashes, 0 wrong. Lead: `AI::CityBuild` of player 1 differed once at the check after turn 81, the turn in which `do=found` founded a city. The same again in 1228-195757, and only for player 1, who also opened the trade screen on that turn. Not looked into: the script's city, or a second effect of the trade screen that #51 does not cover? To tell apart: one run with `found` and no `trade`.
@@ -39,7 +47,7 @@ Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,61
 - BBG #690 is not in it, it belongs to BBG: the test games read it from `builds/bbg-pr690`, a player has to install it separately.
 - Conflicts were small: `macos.rs` (both sides kept). From `testbed` only the folder `testbed/` was taken, as that branch still held an older diagnostic version of #44.
 
-**State of each topic** (the order is in the table above)
+**State of each topic** (#44 to #52 are merged, also where a line below still says open)
 
 1. Answer what Goaterino asks for first.
 2. **Notification panel: open as BGE #50** (2026-12-28, 62fd341). Hotseat (`tools/hotseat.py`): no hang without it, but 46 entries released after their controls were destroyed, 0 with it. Nothing left to do but answer.
@@ -53,7 +61,7 @@ Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,61
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
 7. **Trade window: open as BGE #51** (2026-12-28), in `all-fixes` (`trade-window`, e7720ce; Mac only, no bit, off with `accord_essai=off`): `AI::Targets` differs at 0 of 3 checks (1228-181537), without it at 3 of 3 (1228-181943). Clean branch `trade-window-desync` (264179b, setting `trade_window`), played by itself (1228-183151 on: 0 of 2 turns differ, 1228-183645 off: 2 of 2, same 40 answers), text `upload/pr-trade-window.md`. Razed city (A1, below): product code missing.
 
-**Decisions of the user still open:** drop our Pyramids fix 42e8243 for #40 (recommended: #40 passed and covers more, only one can be in a build); whether pull requests may still be opened without asking (the permission was for 2026-12-28).
+**Decisions of the user still open:** drop our Pyramids fix 42e8243 for #40 (recommended: #40 passed and covers more, only one can be in a build).
 
 **Pull requests of OzrielTheLost (31, 32, 34 to 37, 40), tested on Apple Silicon on 2026-12-28.** Reports posted on #34, #36 (with a correction) and #40. Read them before starting a sync fix. Numbers: journal/sync.md.
 - One build of all seven plus #44, #45 and #46 (`oz-all`): 2 matches with 3 seats, 39 turns, a restart and a rejoin each, 0 desyncs. `AI::CityBuild` differed 0 times with `macos_essai=on`, 2 times without.

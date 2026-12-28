@@ -71,7 +71,7 @@ The user decided these on 2026-12-26.
 - **Every pull request has a section "How to reproduce"** (user, 2026-12-27) that a maintainer can follow without our testbed, also on Windows: steps by hand, what to see without and with the fix, how often it
   happened here, the exact versions of the game, BGE and BBG, and every mod that was on (name, version, Workshop ID; which of them matter). What was not tried on Windows is said so. A save helps: attach it to the pull request
   in the browser (Claude in Chrome), as `gh` cannot upload files. **Every save holds the host's Steam ID in its header** (14 times in ours): replace it, check that the save still loads, scan again, only then upload.
-- **Pull requests:** push the branch to `fork`, open it on the main repository only with the user's OK (on 2026-12-28 it was given for that day). The same for comments on pull requests of others and for every text on Discord.
+- **Pull requests:** the steps are under "From an idea to a pull request" below: idea to the user, draft in the fork, the user's review, only then the main repository. Comments on pull requests of others and every text on Discord also need the user's OK.
 - **GitHub runs the project's tests on the fork** (`ci`, switched on 2026-12-27 by the user's wish): unit tests of all three crates on real Windows, macOS and Linux, on every push and pull request. Without the game: tests that need its
   files are skipped. Say in the pull request "unit tests pass on Windows", never "tested on Windows". Never push a `v*` tag, it starts the release workflow.
 - `testbed*` branches are pushed to `fork` by the orchestrator, never to `origin`, never with force. The fork is public: no Steam IDs, names of
@@ -87,6 +87,26 @@ The user decided these on 2026-12-26.
   stays the rule for our games.
 - Worktrees only in `.worktrees/<topic>` inside the repository.
 - Results are written to files all the time: everything may be killed at any moment.
+
+## From an idea to a pull request (user, 2026-12-28; replaces everything older on this)
+
+Why: Goaterino, the maintainer, wants no "features / fixes that bring very little return for the amount of code they add". The example was #52: 0.4 s a turn late in a game for 1,400 lines. "The AI is excellent at doing the heavy lifting but
+less so at taking a step back and finding the right thing to lift for." The user agrees. Numbers marked with * are proposals of the orchestrator.
+
+1. **Step back, before any code.** Name the problem as a player meets it: how often, how bad, for whom. Measure it in normal play (normal camera, default settings, game sizes people play). Compare at least three things that could be done
+   instead, doing nothing included, and look where nobody has looked yet: the turn rollover is already mined, the menus before a game were not.
+2. **The idea to the user, in five lines:** problem, proof, expected gain, smallest solution with its size in lines, what else was considered. Build only after the user's yes. If it will need more than 200* lines of product code, or changes what
+   Goaterino cares about, the user asks Goaterino first.
+3. **Build the smallest version,** in `all-fixes` on the fork. The user plays with it there. Things that only help our loop, or gain little, stay there for good.
+4. **Gate.** All of it must hold, else it stays on the fork:
+   - desync, crash, hang: seen without the fix, gone with it, the cause is known;
+   - speed: at least 0.5 s* a turn or 10 %* of the wait in normal play, measured twice each;
+   - size: product code without tests and comments up to 200* lines, more only if the gain is large and the user agreed in step 2;
+   - an agent that did not write it reviewed it with two questions: is it right, and **what can be taken out**.
+5. **Draft pull request in the user's fork** (`gh pr create -R vonox7/Civ6-BetterGameExperience --base main --draft`; bring the fork's `main` up to date first). Its text starts with a summary for a reader who knows neither Rust nor the game's
+   inside: what one notices, why it is worth it, lines of product code, risk, what was not tested. Then the text for the maintainer. **The user reviews the summary and the code there.** One or two drafts at a time, not eight.
+6. **Only after the user's yes on the draft:** the same branch as a pull request on the main repository, and the draft in the fork is closed. The user's word for one pull request does not count for the next.
+7. **After the merge:** test the maintainer's `main` the same day, merge it into `all-fixes`.
 
 ## Working on a topic
 

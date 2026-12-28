@@ -37,7 +37,7 @@ run holds the others up or an agent is silent; after 15 minutes anyway. **At eve
    gave no answer? Cheapest fix with the most effect, measured, noted in `journal/harness.md`.
 5. Start the watch again.
 
-A finished fix: another agent reviews it; you read the diff and the runs that prove it, then open the pull request.
+A fix starts with an idea the user said yes to, and ends as a draft in the user's fork: the steps are in HANDOVER.md, "From an idea to a pull request". Another agent reviews it; you read the diff and the runs that prove it. Never open a pull request on the main repository before the user has reviewed the draft.
 
 Report to the user in short, plain words: what is proven, what is not, what needs their decision.
 

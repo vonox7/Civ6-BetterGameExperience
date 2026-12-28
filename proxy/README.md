@@ -1139,6 +1139,27 @@ l'IA la lit (`Homeland.cpp`, unités religieuses).
 - **Tests.** `cargo test` (signatures dans les GameCore .58 et .74 de `binaires_jeu`),
   `check_hooks.py` sur les trois GameCore ; pas encore essayé en partie.
 
+## Écran d'échange qui désynchronise l'IA (macOS)
+
+[trade_window](src/trade_window.rs), [trade_window_mac](src/trade_window_mac.rs). Quand un joueur
+ouvre l'écran d'échange avec une IA, le jeu demande la liste de ce qui peut être échangé
+(`DealManager.GetPossibleDealItems`), et l'IA note chaque ville de cette liste. Une ville qu'elle ne
+connaît pas est d'abord ajoutée à ses villes connues (`AI::Targets`, `m_knowledgeBase`), sur la
+machine de ce joueur seulement : la partie diffère dès l'ouverture de l'écran. Une offre en cours de
+préparation fait de même.
+
+- **Les détours.** `GetPossibleDealItems` (arm64 `0x768f88`, x86_64 `0x76b600`) et le traitement d'un
+  accord (`0x428350` / `0x420490`), seulement quand il reste sur cette machine. La liste de l'IA est
+  copiée avant le premier ajout (`0x3653e0` / `0x353bd0`) et remise à la fin. La note de l'IA et sa
+  réponse ne changent pas.
+- **Pas POL.** Le correctif défait ce que cette machine a changé seule : rien n'est demandé aux autres
+  joueurs. Parties en réseau seulement ; `trade_window=off` dans `rollover_proxy.cfg` le coupe.
+- **Windows : pas porté.** Le GameCore Windows de 2020 livré avec le jeu Mac contient la même suite
+  d'appels.
+- **Tests.** `cargo test` (la liste remise, les fonctions dans les deux architectures du GameCore
+  installé) ; essayé par script dans une partie à trois joueurs sur un même Mac arm64, avec les
+  autres correctifs en cours ; pas en x86_64.
+
 ## Mouvements des absents laissés au jeu, Multiplayer Helper (POL)
 
 Rapports BGE-804165 et BGE-407E6F : un joueur parti pendant le chargement revient au T1 avec un
