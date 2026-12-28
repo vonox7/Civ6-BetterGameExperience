@@ -136,5 +136,6 @@ For a fix: import slots of the exe, `_iconv_open` `0x101B35430`, `_iconv_close` 
 (a kept converter keeps it), x86_64, and which share the folder name has alone.
 
 **Found: the host's first "Ready" does not hold with BGE.** 7 of 7 starts with BGE needed a second press, without BGE (`no-bge`) the first one held (1 start). When the host gets ready, BGE sends the configuration
-again (`BGD.HoteEnvoieConfig`), the game then takes "Ready" away, and the guard against that (`BGD.cfgVue` in `salon.lua`) sees other settings than it remembered. The second press holds, because the guard is
-up to date then. Likely fix, not tried: `BGD.cfgVue = texte` before `Network.BroadcastGameConfig()`, one line. The same script runs on Windows; not run there. `civ.launch` presses again, which hid it.
+again, and the game then takes "Ready" away. The guard against that compares with the settings seen when the lobby opened. After that the game drops GAMEMODE_BARBARIAN_CLANS,
+GAMEMODE_TREE_RANDOMIZER and MAX_UNIQUE_PLAYERS from its list without `GameConfigChanged`, which looked like a change. Fixed in branch `host-ready` (settings remembered when a player gets ready).
+`civ.launch` presses again, which hid it.

@@ -2,6 +2,7 @@
  *
  * For every file name the game asks for the current folder (getcwd) and opens a text converter (iconv_open, which takes a lock
  * of the whole process), then closes it. Here each thread keeps its converters, and the folder's name is kept until chdir.
+ * CIV_FILE_NAMES=iconv: only the converters.
  * A measurement, not a fix: settings made with iconvctl stay on a kept converter. */
 #include <errno.h>
 #include <iconv.h>
@@ -43,6 +44,9 @@ static pthread_rwlock_t lock = PTHREAD_RWLOCK_INITIALIZER;
 static char folder[1024];
 
 static char *folder_kept(char *out, size_t size) {
+    static int only = -1;
+    if (only < 0) only = getenv("CIV_FILE_NAMES") != 0;
+    if (only) return getcwd(out, size);
     pthread_rwlock_rdlock(&lock);
     size_t n = strlen(folder);
     if (n && out && size > n) {

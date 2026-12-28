@@ -33,8 +33,10 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **Found on the way, not started:** Confirm in the options can fail in `savePingPrefs`; volume and keys of the team pings may then not be saved, the other settings are.
 
-**Ideas from the menu measurement (2026-12-28, 21:55; `journal/mac_loading.md`), waiting for the user's choice:** (1) keep the converter of file names, Mac only, 2.2 to 2.8 s of a first load;
-(2) the host's first "Ready" is lost with BGE, likely one line; (3) countdown after "Ready" 3 s instead of 10 s, a few lines, a matter of taste.
+**Drafts in the fork, waiting for the user's review (2026-12-28, 22:25):**
+- fork #4 `host-ready`: the first "Ready" holds. In the game 2 of 2, without it lost in 10 of 10. Open: second player, Windows.
+- fork #5 `mac-file-names`: file names, first load of `late_t136` 11.8/12.1 -> 9.7/9.4 s. Open: a match with two players (do this before the main repo), x86_64.
+- Not merged into `all-fixes` yet. Idea left: countdown after "Ready" 3 s instead of 10 s, ask Goaterino.
 
 **Saves in the pull requests:** #45, #46, #47, #51, #52 and BBG #690 link one. #50 has none: `ai10_t76` and `cong3_t121` went through without the fix (1228-193258, -194059); `multi_t76`, which hangs, is a real match with another person.
 
