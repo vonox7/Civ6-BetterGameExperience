@@ -19,6 +19,8 @@
 //! non plus. Avec, le Mac annonce ceux qu'il pose et que le proxy de GameCore n'a pas refusés
 //! (`bits_mac`), et l'export `BgdPolBits` (lu par `pol::bit` du proxy de
 //! GameCore) suit le verdict de l'hôte, aux mêmes moments que `BgdPolActifs`.
+//! Les correctifs à bit de l'exe (`ecouteurs_lua`, `attente_ecouteurs`) sont posés par ce chargeur
+//! (`poser_essais`, macos.rs) : ceux qu'il n'a pas pu poser sont refusés de même (`refuser`).
 
 use super::journal::log;
 use super::options::{argument_n, lire, publier, rendre, LuaCFn};
@@ -64,6 +66,14 @@ extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
 }
 
+/// Bits des correctifs de l'exe que ce chargeur n'a pas pu poser (`refuser`).
+static REFUSES_CHARGEUR: AtomicU32 = AtomicU32::new(0);
+
+/// Un correctif à bit de l'exe n'a pas pu être posé : ce Mac n'annonce pas son bit.
+pub(crate) fn refuser(bit: u32) {
+    REFUSES_CHARGEUR.fetch_or(bit, Ordering::Relaxed);
+}
+
 /// Bits que le proxy de GameCore, s'il est chargé, n'a pas pu poser (export `BgdPolBitsRefuses`,
 /// proxy/src/macos.rs). Pas encore chargé : aucun (il les posera au lancement).
 fn refuses() -> u32 {
@@ -93,10 +103,10 @@ pub extern "C" fn BgdPolBitsPoses() -> u32 {
     poses()
 }
 
-/// Les bits que ce Mac annonce et applique : ceux qu'il pose, moins ceux que le proxy de GameCore a
-/// refusés.
+/// Les bits que ce Mac annonce et applique : ceux qu'il pose, moins ceux que le proxy de GameCore ou
+/// ce chargeur ont refusés.
 pub(crate) fn bits_mac() -> u32 {
-    poses() & !refuses()
+    poses() & !refuses() & !REFUSES_CHARGEUR.load(Ordering::Relaxed)
 }
 
 /// Bits passés par l'interface ("31", "31.0" : un nombre Lua), limités à ceux de `masque`.

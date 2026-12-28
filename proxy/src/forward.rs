@@ -89,6 +89,9 @@ pub(crate) fn real_module() -> usize {
         crate::carte::on_gamecore_loaded();
         crate::journal_chokepoints::on_gamecore_loaded(h);
         crate::delaunay::on_gamecore_loaded(h);
+        // Avant `executions` : il trouve son site à partir de l'appel de la réception, que celui-ci
+        // redirige. Après les modules qui posent `ST_POL` : sans son site, il le retire.
+        crate::messages_retenus::on_gamecore_loaded(h);
         crate::executions::on_gamecore_loaded(h);
         // Après les autres : sans leurs sites, ils retirent l'annonce des correctifs POL.
         crate::places_libres::on_gamecore_loaded(h);
@@ -138,6 +141,7 @@ macro_rules! forward {
                 crate::rendements_empire::reset();
                 crate::places_libres::reset();
                 crate::numeros_serie::reset();
+                crate::messages_retenus::nouvelle_partie();
                 crate::executions::bump();
             }
             if $name == "DllDestroyGameContext" {

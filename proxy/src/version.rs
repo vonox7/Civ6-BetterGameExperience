@@ -28,7 +28,8 @@ pub const POL_BIT_ECOUTEURS_LUA: u32 = 1 << 2; // startup_proxy/src/ecouteurs_lu
 pub const POL_BIT_ATTENTE_ECOUTEURS: u32 = 1 << 3;
 pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
 
-/// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs`),
+/// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
+/// proxy, `macos_*.rs` du proxy de démarrage),
 /// pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on` dans le
 /// fichier de réglages (startup_proxy/src/macos_pol.rs, analyses/macos/TESTS.md), aucun sinon, sauf
 /// ceux de `MAC_SANS_ESSAI`.
@@ -64,9 +65,9 @@ const MAC_PLACES_LIBRES: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_PLACES
 #[cfg(target_os = "macos")]
 const MAC_NUMEROS_SERIE: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_NUMEROS_SERIE } else { 0 };
 #[cfg(target_os = "macos")]
-const MAC_ECOUTEURS_LUA: u32 = 0;
+const MAC_ECOUTEURS_LUA: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_ECOUTEURS_LUA } else { 0 };
 #[cfg(target_os = "macos")]
-const MAC_ATTENTE_ECOUTEURS: u32 = 0;
+const MAC_ATTENTE_ECOUTEURS: u32 = if cfg!(target_arch = "aarch64") { POL_BIT_ATTENTE_ECOUTEURS } else { 0 };
 #[cfg(target_os = "macos")]
 const MAC_ANALYSE_VILLES: u32 = 0;
 

@@ -28,6 +28,7 @@ mod forward;
 mod improvements;
 mod journal_chokepoints;
 mod bsm_texte;
+mod messages_retenus;
 mod mods_ui;
 mod mph_texte;
 mod noms;
@@ -425,6 +426,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             journal_chokepoints::on_proxy_unload();
             delaunay::on_proxy_unload();
             executions::on_proxy_unload();
+            messages_retenus::on_proxy_unload();
             places_libres::on_proxy_unload();
             numeros_serie::on_proxy_unload();
         }

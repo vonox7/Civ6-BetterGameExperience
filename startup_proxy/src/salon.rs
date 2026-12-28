@@ -38,7 +38,7 @@
 //!
 //! Une machine qui n'appliquerait pas ces correctifs ne doit pas s'annoncer : `Civ6Proxy_Version()`
 //! rend alors nil et la raison (proxy de GameCore absent, désactivé, d'une autre version que ce
-//! proxy, ou correctifs non posés).
+//! proxy, ou correctifs non posés, ceux de GameCore comme ceux de ce proxy : `retirer_pol`).
 //!
 //! La version annoncée est celle de ce proxy, mais les correctifs POL sont ceux du proxy de GameCore :
 //! après une installation partielle (une seule des deux DLL mise à jour), deux machines annonceraient
@@ -92,15 +92,33 @@ pub fn partie_reseau() -> bool {
     RESEAU.load(Ordering::Relaxed)
 }
 
+/// Le premier correctif POL de ce proxy qui ne s'est pas posé, et pourquoi : sans lui, cette machine
+/// n'appliquerait pas les mêmes règles que les autres (voir l'en-tête). Le pendant du bit `ST_POL`
+/// que retirent les modules du proxy de GameCore quand leur site manque.
+static RETRAIT: Mutex<Option<String>> = Mutex::new(None);
+
+/// Un correctif POL de ce proxy ne s'est pas posé : cette machine n'annonce plus les correctifs POL.
+/// La première raison est gardée.
+pub fn retirer_pol(raison: &str) {
+    let mut r = RETRAIT.lock().unwrap_or_else(|e| e.into_inner());
+    if r.is_none() {
+        *r = Some(raison.to_string());
+    }
+}
+
 /// Bits de `RolloverProxyStatus`, l'export d'état du proxy de GameCore (proxy/src/lib_windows.rs).
 const ST_ORIGINAL: u32 = 2;
 const ST_POL: u32 = 16;
 
 /// Pourquoi cette machine n'appliquerait pas les correctifs POL, ou None si elle les appliquera.
-/// Proxy de GameCore déjà chargé : il le dit lui-même (bit ST_POL). Sinon, il le sera au lancement
-/// de la partie, avec le fichier de réglages tel qu'il est.
+/// Un correctif de ce proxy non posé (`retirer_pol`) l'emporte. Proxy de GameCore déjà chargé : il
+/// le dit lui-même (bit ST_POL). Sinon, il le sera au lancement de la partie, avec le fichier de
+/// réglages tel qu'il est.
 /// Ensuite, dans les deux cas, sa version doit être celle de ce proxy (`version_differente`).
 fn pol_indisponible() -> Option<String> {
+    if let Some(raison) = RETRAIT.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        return Some(raison);
+    }
     let m = unsafe { crate::win::GetModuleHandleW(crate::win::wide(crate::noms::GAMECORE_PROXY).as_ptr()) };
     unsafe {
         let p = if m.is_null() { std::ptr::null_mut() } else { crate::win::GetProcAddress(m, b"RolloverProxyStatus\0".as_ptr()) };

@@ -451,8 +451,9 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   (`QueuePopup`).
 - **Qui s'annonce.** Seule une machine qui appliquera les correctifs POL. `Civ6Proxy_Version()` rend
   nil et la raison si le proxy de GameCore n'est pas installé, si `actif=off`, ou, une fois chargé,
-  s'il n'a pas posé ses correctifs POL (bit 16 de `RolloverProxyStatus`). Elle ne s'annonce pas, et
-  compte donc comme sans BetterGameExperience.
+  s'il n'a pas posé ses correctifs POL (bit 16 de `RolloverProxyStatus`), ou si un correctif POL de
+  ce proxy ne s'est pas posé (`salon::retirer_pol`). Elle ne s'annonce pas, et compte donc comme sans
+  BetterGameExperience.
 - **Les deux DLL à la même version.** La version annoncée est celle de `winmm.dll`, mais les
   correctifs POL sont ceux de `BGD_GameCore_XP2.dll` : après une installation partielle (une seule
   des deux mise à jour), le salon serait vert alors que les joueurs n'appliquent pas les mêmes
@@ -1057,6 +1058,51 @@ diagnostic) :
 - [maths_communes](src/maths_communes.rs), sans réglage, pas POL : l'UCRT calcule `exp`, `pow`… par
   la voie sans FMA3 dans toutes les parties, quel que soit le verdict du salon (ces écarts existent
   déjà entre PC et entre PC et Mac dans le jeu d'origine).
+- [ecouteurs_lua](src/ecouteurs_lua.rs), POL à bit, en partie réseau : les listes d'écouteurs d'un événement
+  `LuaEvents` (`LuaEvents.X`, et ceux faits par `LuaEvent()`) sont appelées dans l'ordre où elles ont
+  été créées. Chaque contexte Lua a sa liste dans une table de l'événement aux valeurs faibles ; le
+  jeu range une nouvelle liste à `#t + 1`, qui peut tomber dans le trou laissé par la liste d'un
+  contexte disparu, retirée par le ramasse-miettes à un moment propre à chaque machine, et parcourt la
+  table avec `next`, dans l'ordre de la table en mémoire : deux machines pouvaient appeler les listes
+  dans des ordres différents, et diverger si des écouteurs de deux contextes changent la partie au
+  même événement. Ici, une nouvelle liste va après le plus grand indice, et le parcours suit les
+  indices ; dans chaque liste, les écouteurs gardent l'ordre du jeu. Les `Events.X` du moteur et les
+  `GameEvents` ne passent pas par là. Une table qui a une autre clé qu'un entier positif garde le
+  chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
+  se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
+  Mac (arm64) : [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
+  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), pas encore essayé avec un PC : posé seulement
+  avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (journal du Mac :
+  `ordre des écouteurs Lua (macos_essai) : …`).
+- [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit, en partie réseau : les écouteurs Lua de
+  `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
+  message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
+  fil de l'application ne vide que si aucune tâche de GameCore n'est en cours ; selon la vitesse de
+  chaque machine, une tâche exécutait plus ou moins de messages avant ce creux, et un tirage aléatoire
+  d'un script de gameplay tombait entre des tirages de la partie différents d'une machine à l'autre.
+  Ici, l'événement est compté rangé, puis distribué une fois ses écouteurs revenus. Tant qu'un
+  événement attend, l'export `BgdEvenementsEnAttente` fait arrêter au proxy de GameCore
+  (`messages_retenus`) de vider sa file, et l'application ne lance pas de nouvelle tâche de GameCore
+  (la condition qui saute ce lancement est redirigée) : elle vide sa file au creux suivant. Chaque
+  événement suivi coûte ainsi à GameCore le reste de l'image (17 à 27 ms en moyenne, plus sur une
+  machine lente), et les tours d'IA riches en tels événements s'allongent. Une animation de combat,
+  une tempête ou une fenêtre garde en cours l'événement qui l'a lancée, et la file des événements
+  attend qu'elle le rende, sur les seules machines qui la montrent. Après 2 s, l'application vide la
+  file sans l'attendre, jusqu'à ce que plus rien ne la garde : l'animation ou la fenêtre continue, et
+  les écouteurs tournent au même point de la partie que sur les autres machines. Si la file ne se vide
+  toujours pas après 4 s, plus rien n'est retenu jusqu'à la distribution suivante, et ces
+  événements-là tournent au moment d'origine sur cette machine (la divergence d'origine peut
+  revenir). Leurs distributions tardives
+  comptent alors pour des événements plus récents, dont la retenue peut finir trop tôt tant que ce
+  retard n'est pas résorbé ; un appel direct du relais d'un événement peut aussi finir une retenue en
+  cours. Les comptes repartent de zéro au début de chaque chargement (export
+  `BgdEvenementsNouvellePartie`, appelé par le proxy de GameCore à chaque `DllCreateGameContext`),
+  et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas
+  n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `event wait: ...`. Mac (arm64) :
+  [macos_attente_ecouteurs](src/macos_attente_ecouteurs.rs), avec `messages_retenus_mac` du proxy de
+  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), pas encore essayé
+  avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
+  (journal du Mac : `attente des écouteurs (macos_essai) : …`).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit

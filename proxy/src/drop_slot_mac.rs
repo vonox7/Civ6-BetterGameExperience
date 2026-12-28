@@ -117,6 +117,7 @@ unsafe extern "C" fn hook_etat(entree: usize, etat: i32) -> u64 {
 
 /// `DllCreateGameContext` : une nouvelle partie, puis l'original.
 unsafe extern "C" fn hook_nouvelle_partie() -> usize {
+    super::messages_retenus::nouvelle_partie();
     reset();
     super::depart::reset();
     super::improvements::reset();
@@ -146,6 +147,13 @@ pub fn garde() -> bool {
 /// Les deux détours sont posés : le chargeur complète alors MP_helper.lua, dont `garde` décide.
 pub fn pose() -> bool {
     T_GESTIONNAIRE.load(Ordering::Relaxed) != 0 && T_ETAT.load(Ordering::Relaxed) != 0
+}
+
+/// Le détour de `DllCreateGameContext` est posé : les correctifs qui y remettent leur état à zéro
+/// (`hook_nouvelle_partie`) peuvent compter sur lui.
+#[cfg_attr(target_arch = "x86_64", allow(dead_code))]
+pub fn nouvelle_partie_suivie() -> bool {
+    T_NOUVELLE_PARTIE.load(Ordering::Relaxed) != 0
 }
 
 /// L'export `DllCreateGameContext` saute au corps détourné ici.

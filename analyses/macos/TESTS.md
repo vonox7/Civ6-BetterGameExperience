@@ -132,6 +132,26 @@ relancer le jeu après l'avoir changé.
   et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
   complète sans désynchro, et la même chose avec le Mac hôte.
 
+Ordre des écouteurs Lua (`ecouteurs_lua`, arm64 seulement, posé par le chargeur et non par le
+proxy de GameCore) : au lancement, `ordre des écouteurs Lua (macos_essai) : listes appelées dans
+l'ordre de leur création, …`. En réseau avec son bit, après qu'un écran a été fermé puis rouvert (ses
+écouteurs `LuaEvents` disparaissent, d'autres s'inscrivent), le journal du Mac peut avoir `ordre des
+écouteurs Lua : la nouvelle liste d'un contexte va à l'indice …` ou `… listes d'un événement appelées
+dans l'ordre de leur création …`, comme `Lua listeners: …` sur le PC. Rien de tel en solo. Le cas qui
+désynchronisait : des mods dont deux écrans agissent sur la partie au même `LuaEvents`.
+
+Attente des écouteurs (`attente_ecouteurs`, arm64 seulement, en deux moitiés : le chargeur pour
+l'exe, le proxy de GameCore pour la file des messages) : au lancement, `attente des écouteurs
+(macos_essai) : événements suivis comptés, …` et `messages retenus (macos_essai) : la file des
+messages attend les écouteurs Lua …`. En réseau avec son bit, pendant les tours des IA, le journal du
+Mac a de temps en temps `attente des écouteurs : N retenues, … ms en moyenne, … ms au plus, …`, comme
+`event wait: N holds, …` sur le PC (quelques dizaines de ms en moyenne). Rien de tel en solo. Le cas
+qui désynchronisait : des mods dont les scripts tirent au hasard à `CityProductionChanged`,
+`ImprovementAddedToMap` ou `PlayerTurnDeactivated`. Des tours d'IA un peu plus longs sont attendus ;
+`événements encore gardés par une animation ou une fenêtre après 2000 ms` l'est aussi, pendant un
+combat visible ou une fenêtre ouverte ; des `événements non distribués par le jeu après 4000 ms` ne le
+sont pas.
+
 Un correctif confirmé ainsi se pose sans le réglage une fois son bit dans `MAC_SANS_ESSAI`
 (proxy/src/version.rs, une ligne) : le Mac le pose et l'annonce par défaut, et son journal ne dit
 plus `(macos_essai)`. `MAC_SANS_ESSAI = POL_BITS` fait de même pour tous les portages et retire
