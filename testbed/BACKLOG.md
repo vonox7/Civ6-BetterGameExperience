@@ -118,6 +118,7 @@ The user's own, opened on 2026-12-26. Both fixes are in the default configuratio
 |---|---|---|
 | [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
 | [Civ6-BetterGameExperience#45](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/45) (was fork#1, closed) | Fix desync after a reload or rejoin: AIs forget their World Congress plans (`culture-ai-after-load`, 6addd33), reviewed twice, opened on the main repository on 2026-12-27 | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
+| [Civ6-BetterGameExperience#46](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/46) | Apple Silicon: queue flush, sync hash cache, sync notes with sync repair were never installed (`mac-relay-room`, 4d491e0; was `8704156`), reviewed, opened 2026-12-28 | build `pr-relays`; 5 matches, 150,138 hashes, 0 wrong (1228-085143 to -091255). A normal return needs 482 of 500 KB before a reload of everyone: merge #45 first |
 | [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
 
 Both open on 2026-12-27, 11:00, mergeable, no review yet; the CI of #44 and #45 waits for approval by the maintainer (on the fork #45's passed). Check the build when either changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
@@ -129,7 +130,6 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
 | Notification panel emptied completely, "clear all" button rebuilt | `77612a3`, branch `notification-panel-fix`, worktree `.worktrees/pr-notifications`, on `fed7526` | BGE | runs in the game against a control (see "Crash" 4), how the button looks |
-| Relays when no memory is near: three sync fixes get installed (macOS) | `8704156` | BGE | long matches, review |
 | `background_saves` (off by default, Apple silicon) | `4f22592`, branch `testbed-save-bg` | BGE | loading such a save, quitting and loading meanwhile, review, a branch on `main` |
 | `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
