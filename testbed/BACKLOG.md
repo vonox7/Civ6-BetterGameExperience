@@ -8,13 +8,20 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 (branch `bug-report-tools`), overview of all our pull requests, offer to help with merging, question what to start with. No answer yet. No review of any pull request; their CI on the main repository needs Goaterino's approval.
 #49 is still open: close it only when the user says so.
 
+**What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, build `all-fixes`; the base for all next steps, rules in HANDOVER)
+
+- BGE `main` fed7526; our #44 to #49; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); notification panel; match list on the Mac; this testbed.
+- Left out, because not proven or not decided: ban on clearing woods, trade window and remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, all speed options (`event_limit`, `background_saves`, city-states in one batch), our Pyramids fix (40 does the same).
+- BBG #690 is not in it, it belongs to BBG: the test games read it from `builds/bbg-pr690`, a player has to install it separately.
+- Conflicts were small: `macos.rs` (both sides kept). From `testbed` only the folder `testbed/` was taken, as that branch still held an older diagnostic version of #44.
+
 **Next steps, in this order**
 
 1. Answer what Goaterino asks for first, it goes before everything below.
 2. **Notification panel** (`notification-panel-fix`, 5d18897): open the pull request (user's OK needed). Without the fix a hang in the first start, with it 3 of 3 fine. Text: `upload/pr-notification-panel.md`.
 3. **Ban on clearing woods** (`interdiction_recolte`, 2c5169f, macOS only): the difference showed in 1227-192158 and again in the control 1228-105449 (`m_aChopBehaviors`, turn 101); none of the open pull requests fixes it. **The fix has never met a ban
    in a game.** Run `do=ban@83` with the fix and without (command in journal/sync.md, "Now"), then Windows sites, review, pull request.
-4. **#36 on the Mac:** it keeps the sync hash cache off, because `messages_retenus_mac.rs` and `executions_mac.rs` both check the whole function `0x848ba0`. Reported on #36. One of the two checks has to accept the other's change; offer it if OzrielTheLost agrees.
+4. **#36 on the Mac:** it keeps the sync hash cache off, because `messages_retenus_mac.rs` and `executions_mac.rs` both check the whole function `0x848ba0`. Reported on #36, and so also in `all-fixes` with `macos_essai=on`. One of the two checks has to accept the other's change; offer it if OzrielTheLost agrees.
 5. **The user plays `event_limit=350`** (item 1 below). Nothing on the speed goal ships before that.
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
 7. Trade window (`accord_essai`, 74e1ffb): never run. Razed city (A1, below): product code missing.
@@ -100,7 +107,7 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
 8. (Notification panel: next step 2.)
 9. (Relays for Apple Silicon: open as #46.)
 10. **Terrain random numbers** (`c0d8e19`): on hold, 6 of 6 rejoins desynced with it.
-11. **Harness**: all `Harness:` commits of the side branches are in `testbed` since 2026-12-28 (0ac00a7). Start new harness branches from `testbed`. `wip/` is unfinished, take pieces only.
+11. **Harness**: all `Harness:` commits of the side branches are in `testbed` since 2026-12-28 (0ac00a7), and with it in `all-fixes`. `wip/` is unfinished, take pieces only.
 
 **Dropped or on hold** (do not start again without a new reason)
 

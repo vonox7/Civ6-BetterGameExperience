@@ -77,3 +77,4 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 - Look for pull requests that exist already (`gh search prs --author=@me`) before working on a problem: agents spent an afternoon on a desync that BBG
   #690 of the user already fixed, and listed its cure as an idea nobody had written.
 - One place for each fact, one branch for each file: copies of the same state in four files soon contradicted each other.
+- A test that patches its own binary depends on the linker: with Homebrew's cargo `write_code` lay on the page it replaced (SIGBUS), with rustup's not. Try both before calling a fix broken. (28 Dec)

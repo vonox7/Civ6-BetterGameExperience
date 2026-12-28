@@ -18,7 +18,7 @@ For the session that leads. Read [HANDOVER.md](HANDOVER.md) first (goals, rules,
   look at its log at least every 10 minutes themselves.
 4. Tell the user in a few lines where things stand, start the agents with the briefs below, and start `watch.py 15`.
 
-On another Mac: fetch the branches `testbed*` from `fork`. Saves, builds and runs are only on the first Mac, in
+On another Mac: fetch `all-fixes` (and older topic branches `testbed*`) from `fork`. Saves, builds and runs are only on the first Mac, in
 `~/Library/Application Support/BetterGameExperience/testbed`.
 
 ## Your job
@@ -31,8 +31,8 @@ run holds the others up or an agent is silent; after 15 minutes anyway. **At eve
 
 1. Act on each `!` line. Read the new journal entries and compare them with RUNS.md, the logs and the diff. Unblock agents.
 2. Share: what only one branch has (`git log --oneline --grep '^Harness:' testbed..testbed-<topic>`) and what makes runs stabler, faster or
-   easier to debug. The harness agent merges it into `testbed`; proven, reviewed fixes go into the baseline build. Tell the others.
-3. Copy the journals to `testbed`, move their `Lessons` to LEARNINGS.md, bring BACKLOG.md and the goals table in README.md up to date. Look for private data, push.
+   easier to debug. Merge it into `all-fixes`; proven, reviewed fixes too. Its build is the baseline of every run. Tell the others.
+3. Bring the journals together on `all-fixes`, move their `Lessons` to LEARNINGS.md, bring BACKLOG.md and the goals table in README.md up to date. Look for private data, push.
 4. Every second time, improve the loop: what did runs wait for, what was found late or by the user that a check could have found, which run
    gave no answer? Cheapest fix with the most effect, measured, noted in `journal/harness.md`.
 5. Start the watch again.

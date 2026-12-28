@@ -6,21 +6,32 @@ For every agent (or person) who works here, with none of the earlier conversatio
 **Goals**, their subgoals and how far we are: at the top of [README.md](README.md). In short: multiplayer without desyncs, stuck turns
 and crashes, and turn rollover 10 times faster.
 
+## The branch to work on: `all-fixes`
+
+Decided by the user on 2026-12-28. `all-fixes` (on the fork) holds everything at once: BGE's `main`, all our open pull requests, OzrielTheLost's, the finished fixes without a pull request, and this testbed. **Every next step starts from it**
+and every test game plays a build of it, so that no run stumbles over a bug that is already fixed.
+
+- **Start work:** `git worktree add .worktrees/<topic> -b <topic> all-fixes`. Build: `bash testbed/tools/build.sh <name>`. When it is proven and reviewed, merge it into `all-fixes`.
+- **Never open a pull request from it.** It holds other people's work and `testbed/`. For a pull request make a branch on `origin/main` with only that fix, test it there once more, then open it.
+- When `origin/main` moves or a pull request changes: merge it into `all-fixes`, run the tests, play one short match.
+- `testbed` is the old base, kept but no longer changed. The md files here are edited on `all-fixes` only.
+- What is in it and what is left out: BACKLOG.md, "What all-fixes holds".
+
 ## Which file holds what
 
 Each fact stands in one file only. Link to it, do not repeat it.
 
 | file | holds | edited |
 |---|---|---|
-| HANDOVER.md | rules | on `testbed` only |
-| [LEARNINGS.md](LEARNINGS.md) | mistakes not to repeat | on `testbed` only |
-| [README.md](README.md) | goals and progress, how to run games, saves, tools | on `testbed` only |
-| [BACKLOG.md](BACKLOG.md) | where things stand, pull requests, open work | on `testbed` only |
-| [ORCHESTRATOR.md](ORCHESTRATOR.md) | how to lead: taking over, reviews, briefs of the agents | on `testbed` only |
+| HANDOVER.md | rules | on `all-fixes` only |
+| [LEARNINGS.md](LEARNINGS.md) | mistakes not to repeat | on `all-fixes` only |
+| [README.md](README.md) | goals and progress, how to run games, saves, tools | on `all-fixes` only |
+| [BACKLOG.md](BACKLOG.md) | where things stand, pull requests, open work | on `all-fixes` only |
+| [ORCHESTRATOR.md](ORCHESTRATOR.md) | how to lead: taking over, reviews, briefs of the agents | on `all-fixes` only |
 | `journal/<topic>.md` | what was tried, results, exact next commands | on the branch of its topic only |
 
 On a topic branch, change no md file here but your journal: that is what made them contradict each other. The orchestrator copies the
-journals to `testbed` at every review, so the newest version is on the branch:
+journals to `all-fixes` at every review (last on 2026-12-28, evening). New entries go straight into the journal on a topic branch cut from `all-fixes`. The older branches:
 
 | journal | branch | worktree | read the newest with |
 |---|---|---|---|
@@ -81,7 +92,7 @@ The user decided these on 2026-12-26.
 
 - Each set of games has one user: a and b sync, c speed, d crash (`CIV_BENCH=d`), e `grow`, f tests of the harness. Never stop games of
   others: `civ.py stop` without a name does that.
-- Merge `testbed` before each new series of runs. Nothing half merged stays in a worktree that runs games.
+- Merge `all-fixes` before each new series of runs. Nothing half merged stays in a worktree that runs games.
 - General changes of the harness go into commits of their own, `Harness: ...`, so that all can get them.
 - Single commands of 2 minutes at most, longer ones in the background. Do not push, start no agents.
 - Tools go to `testbed/tools/`, builds to `BetterGameExperience/testbed/builds/`, nothing needed later into a temporary folder.
