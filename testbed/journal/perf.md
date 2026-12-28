@@ -328,3 +328,6 @@ First version closed the stream with a checksum; the game ends it with Z_SYNC_FL
 - The caller of `0x1013efa6c` (sends GameUpdate) is only used once, at the start of a game: not the place to speed up.
 - The sampler (`CIV_PROFILE=1`) suspends every thread: turns 8.8 s instead of 5.6 s. Shares only, no absolute times.
 - `macos_dylibs.sh` needs rustup's cargo first in PATH for x86_64 (Homebrew's: "can't find crate for core").
+
+### 28 December, 19:21: background_saves with a full disk
+`BGE_TEST_DISK=<5 MB HFS+ image> cargo test full_disk` on `background-saves` (a340ce8): passed. The write fails with "No space left on device", the old save of that name stays, the player is told. In the unit test only, not in the game.
