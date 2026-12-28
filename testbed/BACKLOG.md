@@ -10,7 +10,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, build `all-fixes`; the base for all next steps, rules in HANDOVER)
 
-- BGE `main` fed7526; our #44 to #49; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); notification panel; match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; this testbed.
+- BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; this testbed.
 - Left out, because not proven or not decided: trade window and remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, all speed options (`event_limit`, `background_saves`, city-states in one batch), our Pyramids fix (40 does the same).
 - BBG #690 is not in it, it belongs to BBG: the test games read it from `builds/bbg-pr690`, a player has to install it separately.
 - Conflicts were small: `macos.rs` (both sides kept). From `testbed` only the folder `testbed/` was taken, as that branch still held an older diagnostic version of #44.
@@ -18,7 +18,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 **Next steps, in this order**
 
 1. Answer what Goaterino asks for first, it goes before everything below.
-2. **Notification panel** (`notification-panel-fix`, 5d18897): open the pull request (user's OK needed). Without the fix a hang in the first start, with it 3 of 3 fine. Text: `upload/pr-notification-panel.md`.
+2. **Notification panel: open as BGE #50** (2026-12-28, 62fd341). Hotseat (`tools/hotseat.py`): no hang without it, but 46 entries released after their controls were destroyed, 0 with it. Nothing left to do but answer.
 3. **Ban on clearing woods: works, in `all-fixes`** (`woods-ban`, c41ba9f, Mac only, own POL bit 32, needs `macos_essai=on`). With a ban in force: 0 archives differ with the fix (1228-164859), 6 `Player` archives per client without it (1228-170252). Not seen: a voted ban with a real target; the cheat `do=ban` sets none.
    **No pull request yet:** a PC in the match turns it off for everyone. The older Windows DLL has the same fault (`AddChopFeatureBehavior`, pattern found once, `75 0d` to `90 90`); needs a current Windows GameCore and somebody with a PC.
 4. **#36 and the sync hash cache on the Mac: solved in `all-fixes`** (24168b0): `executions_mac.rs` now accepts exactly the branch that `messages_retenus_mac.rs` wrote into `0x848ba0`. 1228-164357 (3 players, `do=draws@82+reboot@85`): 44775 checked, 0 differed, 11 checks, random numbers equal on 11 of 11 turns. x86_64: compiles. Not told on #36 yet: offer the commit there, with the user's OK.
@@ -128,6 +128,7 @@ The user's own, opened on 2026-12-26. Both fixes are in the default configuratio
 | [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
 | [Civ6-BetterGameExperience#45](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/45) (was fork#1, closed) | Fix desync after a reload or rejoin: AIs forget their World Congress plans (`culture-ai-after-load`, 6addd33), reviewed twice, opened on the main repository on 2026-12-27 | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
 | [Civ6-BetterGameExperience#49](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/49) | Tools for bug reports: compare random numbers, check a save, clean a save (`bug-report-tools`, e863fa6), reviewed twice, opened 2026-12-28 | 36 tests; a cleaned save loaded and played 4 turns |
+| [Civ6-BetterGameExperience#50](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/50) | Hang or crash when the notification panel is rebuilt (`notification-panel-fix`, 62fd341) | see "Next steps" 2 |
 | [Civ6-BetterGameExperience#48](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/48) | Mac: startup logos skipped by default (`mac-skip-logos`, da3ddea), opened 2026-12-28 | build `pr-logos`; start to menu 20.5 to 8.8 s, 13 starts, none hung; only for a release that has #43 |
 | [Civ6-BetterGameExperience#47](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/47) | Mac: two pauses on the loading screen (`mac-loading-pauses`, 0ea8ed8), opened 2026-12-28 | build `pr-loading`; turn 136 save 13.6 to 11.5 s, again 11.8 to 10.5 s (2 starts each); two matches with one game on the old pauses: random numbers equal on 11 turns each. Assembly wrapper read by the orchestrator only |
 | [Civ6-BetterGameExperience#46](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/46) | Apple Silicon: queue flush, sync hash cache, sync notes with sync repair were never installed (`mac-relay-room`, 4d491e0; was `8704156`), reviewed, opened 2026-12-28 | build `pr-relays`; 5 matches, 150,138 hashes, 0 wrong (1228-085143 to -091255). A normal return needs 482 of 500 KB before a reload of everyone: merge #45 first |
@@ -141,7 +142,6 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | improvement | commit | repository | what is missing |
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
-| Notification panel emptied completely, "clear all" button rebuilt | 5d18897 (code `77612a3`), branch `notification-panel-fix`, worktree `.worktrees/pr-notifications`, on `fed7526` | BGE | the user's OK; tried in the game on 2026-12-28 |
 | `background_saves` (off by default, Apple silicon) | `4f22592`, branch `testbed-save-bg` | BGE | loading such a save, quitting and loading meanwhile, review, a branch on `main` |
 | `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
