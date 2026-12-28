@@ -19,7 +19,7 @@
 | `couche_commune` (4), macOS | the shared map layer is told what is built, not what disappears | e59eea2 | same runs; 192825: rejoin@85, 0 on b and d | same command |
 | `interdiction_recolte` (8), macOS | a ban on clearing stores no yield and amount, the entry keeps stack memory | 2c5169f | **met a ban, 0 differences; off: 6 archives per client** (1228-164859, 1228-170252, see 28 December, 17:10) | a Windows part, then a pull request; branch `woods-ban` |
 | `charges_batisseurs` (16), macOS | race between threads while cities rate the Pyramids | 42e8243 | 204702 (sync-src-4, 3 seats): 0 at 20 checks; without it 193210, 193510, 202554 differed with the same save and seed | one more match with sync-src-6d |
-| `accord_essai` (32), macOS | rating a deal in the open trade window writes cities into `AI::Targets` of the AI, on that machine only (read in the code) | 74e1ffb | unit tests only | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C,accord_essai=off do=trade@82+trade@83` must differ, without the switch must not. `do=trade` itself was never run. |
+| `accord_essai` (32), macOS | the list of items of the trade screen (not only an offer) writes cities into `AI::Targets` of the AI, on that machine only (read in the code) | 74e1ffb | **0 differences, off: 3 checks of 3** (1228-181537, 1228-181943, see 28 December, 18:25) | review, merge; a Windows part |
 | A3, `BehaviorTree.m_definitions` of player 63 | open: links of a node's fields or lengths of the tables | none | nothing yet | `103 save=cong_calm_t81 seed=21 build=sync-diag-4 C,diag_arbres=on do=reboot@90`, then compare `diag_arbres_*.log` in the `bge` folder of a and b |
 
 - **Acceptance test, not run:** all fixes, repair really off, 0 at every check: `103 save=cong_calm_t81 seed=21 build=sync-src-6d C do=reboot@90` and `103 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C do=rejoin@85`.
@@ -29,6 +29,30 @@
 - Diagnostics for the above: `testbed/wip/` (`a3_trees_diag.patch` with `diag_arbres_mac.rs`, `pyramids_diag.patch` with `diag_pyramides_mac.rs`, `sources_forced.patch`; all apply on `testbed-sync-relays`; `diffs.py <run>` lists what differed per turn).
 - Missing for Windows: listed per fix at the top of `proxy/src/sources.rs`.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
+
+## 2026-12-28, 18:25 Trade window (`accord_essai`): works, the cause was the list of items (branch `trade-window`)
+
+**Cause, corrects 74e1ffb and "SendWorkingDeal" below:** when the trade screen opens, it asks `DealManager.GetPossibleDealItems` for all that could be traded. For its marks the AI rates each city in the list, and it learns a city it does not know before it rates it (`AI::Targets.m_knowledgeBase`). That happens on this machine only, seconds before the first offer. Offers do the same, but by then nothing is left to learn. So opening the screen is enough to part the games.
+
+**Fix:** what the AI learns during `GetPossibleDealItems` and during an offer that stays on this machine is taken out again at the end. No bit, nothing asked of the other players: it only undoes what this machine did to its own copy, so it should also help beside a PC. Network games only, `accord_essai=off` turns it off.
+
+All runs: `save=cong3_t81 seats=3 seed=33 go=1 cfg=macos_essai=on,sync_notes=debug`, arm64, BBG #690, the repair on. The pair: `85 do=found@81+trade@81+trade@82+trade@83 build=trade-window`.
+
+| run | fix | result |
+|---|---|---|
+| 1228-181537 | on | **0 archives differ** at 3 checks; on b the fix acted 18 times (6 lists, 12 offers) |
+| 1228-181943 | off | `AI::Targets` of one AI differs on b at all 3 checks, by just the offered city |
+| 1228-174729 | off | the same, first version of the test |
+| 1228-175732 | first version, offers only | differs like without it, never acted |
+| 1228-180541, 1228-180836 | same, with more lines in the log | all conditions hold but nothing is learned in an offer; the call chain of the entry leads to `GetPossibleDealItems` |
+| 1228-171928, 1228-173304 | on, off | say nothing: no session, or the AI knew all cities |
+
+- **What the player sees is the same** in the pair, line by line: 21 cities in the lists with the AI's mark (`AiDesirability`), 60 offers and 60 answers (accepted, refused, counter-offers, no fair offer) with the keys of their texts, also about the city the AI did not know.
+- The test needs a session (`MAKE_DEAL`), without it the AI does not answer, and a city the AI does not know (`do=found`).
+- **Not shown:** a deal that is then really accepted; other kinds of items; many turns without the repair, where the unfixed AI would keep an old entry; single player (the fix is off there); x86_64 (compiles, bytes tested); a Mac with a PC.
+- **Windows: not ported, not run.** Needed: `GetPossibleDealItems`, the function that treats a deal with "only here", the one that adds a city to the list, the one that frees an entry, and the layout of an entry. The older DLL in the Mac game with its `.map` can give names and byte patterns, not the addresses of the builds BGE supports.
+
+**`AI::CityBuild.m_unitEvaluations` on turn 81 (read from logs only):** always the archive of the one city made by `do=found`, in 3 of 6 runs with it (174729, 175732, 181943), never later. All 144 ratings printed are the same on both machines, so only something the text does not show differs. In the other runs of the archive this variable differs only after a desync made on purpose. So it goes with the cheat, which founds between two checks and at another moment in each game; no sign of a gap in #40. Not tested: a city founded by a settler.
 
 ## 2026-12-28, 17:10 The fix for the ban on clearing works in a match (branch `woods-ban`)
 
@@ -48,6 +72,7 @@
 - A byte pattern from the start of the function to the call after `add rcx, 0x5b0` is found exactly once in that DLL.
 - Missing for a pull request: check the pattern in the builds BGE supports (`BUILDS` in patch.rs, none of them is on this Mac); a hook that asks for the bit, or `75 0d` replaced by `90 90`; the bit in the Windows `POL_BITS` and in the tests; a run on a PC. Whether the plain two-byte change could do without the bit depends on nothing reading yield and amount of a ban: not checked.
 - Not run: x86_64 (compiles, bytes tested), a Mac with a PC.
+- **No pull request is opened**: a PC in the match turns the fix off for everyone, and no Windows GameCore build that BGE supports is here to check the pattern.
 
 ## 2026-12-27, 21:50 Reproducers for BBG #690 and BGE #44, the bug without BGE
 

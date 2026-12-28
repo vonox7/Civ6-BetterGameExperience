@@ -31,7 +31,9 @@
         raze      a takes a city of an AI it has met (not the capital), by the same cheat in every game, and razes it by the game's own command
         rng       b alone draws one random number of the game too many: what a desync of another cause does to the congress (use go=1)
         ban       the congress' ban on clearing a feature applies to all players, by the same cheat in every game
-        trade     b puts a deal together with every AI it knows, a city for gold, as the trade screen does, and drops it: only b's game rates it
+        found     all games: a new city of b where no AI has looked (an AI rates a city it does not know by learning it first)
+        trade     b offers every AI it knows its cities, one after the other, in a session as the trade screen does, and drops it: only b's game rates it.
+                  The log holds all the screen gets: answers, counter-offers, the keys of the texts
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
         lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them
@@ -233,35 +235,104 @@ def lists(turn):
         return p.ask("InGame", "TB_order")
     say(f"turn {turn}: listeners called:", *[f"{p.name}: {o}" for p, o in zip(ALL, both(one))])
 
-TRADE = """
-    local me = Game.GetLocalPlayer()
+# b's trade window without the screen: open a session with every AI, rate offers, read what the window gets, close.
+TRADE_AIS = """
+    local me, ais = Game.GetLocalPlayer(), {}
+    for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+        if not Players[id]:IsHuman() and Players[me]:GetDiplomacy():HasMet(id) and not Players[me]:GetDiplomacy():IsAtWarWith(id) then ais[#ais + 1] = id end
+    end
+"""
+# In every game: a city for player 1 where no AI has ever looked, so that an AI does not know it when it is offered.
+FOUND = """
+    local best, far = nil, 0
+    for i = 0, Map.GetPlotCount() - 1 do
+        local p = Map.GetPlotByIndex(i)
+        if not p:IsWater() and not p:IsImpassable() and p:GetOwner() == -1 and p:GetUnitCount() == 0 and p:GetDistrictType() == -1 then
+            local near, seen = 99, false
+            for _, q in ipairs(PlayerManager.GetAlive()) do
+                for _, c in q:GetCities():Members() do near = math.min(near, Map.GetPlotDistance(p:GetX(), p:GetY(), c:GetX(), c:GetY())) end
+                if q:IsMajor() and not q:IsHuman() and PlayersVisibility[q:GetID()]:IsRevealed(p:GetX(), p:GetY()) then seen = true end
+            end
+            if near >= 4 and near > (seen and 0 or -100) and (seen and near or near + 100) > far then best, far = p, seen and near or near + 100 end
+        end
+    end
+    if not best then print('@no place') return end
+    local c = Players[1]:GetCities():Create(best:GetX(), best:GetY())
+    print('@founded at ' .. best:GetX() .. ',' .. best:GetY() .. ' seen by an AI: ' .. tostring(far < 100) .. ', cities of 1: ' .. Players[1]:GetCities():GetCount())
+"""
+TRADE_OPEN = TRADE_AIS + """
+    for _, id in ipairs(ais) do DiplomacyManager.RequestSession(me, id, 'MAKE_DEAL') end
+    print('@sessions asked with ' .. table.concat(ais, ','))
+"""
+TRADE = TRADE_AIS + """
+    local names, out = {}, {}
+    for k, v in pairs(DealProposalAction) do names[v] = k end
     local function deal(way, id)
         local d, t = DealManager.GetWorkingDeal(way, me, id), {}
-        if d then for i in d:Items() do t[#t + 1] = i:GetFromPlayerID() .. ':' .. tostring(i:GetType()) .. ' x' .. tostring(i:GetAmount()) end end
+        if d then for i in d:Items() do t[#t + 1] = i:GetFromPlayerID() .. (i:GetType() == DealItemTypes.CITIES and ' city ' .. i:GetValueType() or i:GetType() == DealItemTypes.GOLD and ' gold ' .. i:GetAmount() .. '/' .. i:GetDuration() or ' type ' .. i:GetType() .. '/' .. i:GetValueType() .. ' x' .. i:GetAmount()) end end
         return '[' .. table.concat(t, ', ') .. ']'
     end
-    for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
-        if not Players[id]:IsHuman() and Players[me]:GetDiplomacy():HasMet(id) and not Players[me]:GetDiplomacy():IsAtWarWith(id) then
+    -- What the trade window gets: the answer and the offer of the AI.
+    BGE_TRADES = {}
+    if BGE_TRADE_HEARD then Events.DiplomacyIncomingDeal.Remove(BGE_TRADE_HEARD) end
+    BGE_TRADE_HEARD = function(from, to, action) BGE_TRADES[#BGE_TRADES + 1] = '@from ' .. from .. ': ' .. tostring(names[action] or action) .. ' ' .. deal(DealDirection.INCOMING, from) end
+    Events.DiplomacyIncomingDeal.Add(BGE_TRADE_HEARD)
+    -- The screen picks its text from these.
+    if BGE_TRADE_SAID then Events.DiplomacyStatement.Remove(BGE_TRADE_SAID) end
+    BGE_TRADE_SAID = function(from, to, all)
+        local t = {}
+        for k, v in pairs(all) do if type(v) ~= 'table' then
+            t[#t + 1] = k .. '=' .. tostring((k == 'DealAction' or k == 'RespondingToDealAction') and names[v] or (k == 'StatementType' or k == 'StatementSubType') and DiplomacyManager.GetKeyName(v) or v)
+        end end
+        table.sort(t) BGE_TRADES[#BGE_TRADES + 1] = '@' .. from .. ' says to ' .. to .. ': ' .. table.concat(t, ' ') .. ' ' .. deal(DealDirection.INCOMING, from == me and to or from)
+    end
+    Events.DiplomacyStatement.Add(BGE_TRADE_SAID)
+    local function city(d, owner, which)
+        local i = d:AddItemOfType(DealItemTypes.CITIES, owner)
+        if i then i:SetValueType(which) if not i:IsValid(d) then d:RemoveItemByID(i:GetID()) end end
+    end
+    local function cities(owner)
+        local t = {}
+        for _, c in Players[owner]:GetCities():Members() do if not c:IsCapital() then t[#t + 1] = c:GetID() end end
+        table.sort(t) return t
+    end
+    -- What the screen lists as cities to trade, with all it gets about each.
+    local function possible(from, to)
+        local ok, items = pcall(DealManager.GetPossibleDealItems, from, to, DealItemTypes.CITIES)
+        if not ok or not items then print('@possible ' .. from .. ' to ' .. to .. ' ' .. tostring(items)) return end
+        for _, item in ipairs(items) do
+            local t = {}
+            for k, v in pairs(item) do t[#t + 1] = tostring(k) .. '=' .. (type(v) == 'table' and 'table' or tostring(v)) end
+            table.sort(t) print('@possible ' .. from .. ' to ' .. to .. ': ' .. table.concat(t, ' '))
+        end
+    end
+    for _, id in ipairs(ais) do
+        possible(me, id) possible(id, me)
+        local offers = {{gold = 1}, {take = cities(id)[1], gold = 100}}
+        for _, c in ipairs(cities(me)) do offers[#offers + 1] = {give = c, gold = 0} end
+        for _, offer in ipairs(offers) do
             local ok, why = pcall(function()
                 DealManager.ClearWorkingDeal(DealDirection.OUTGOING, me, id)
                 local d = DealManager.GetWorkingDeal(DealDirection.OUTGOING, me, id)
-                for _, c in Players[me]:GetCities():Members() do
-                    if not c:IsCapital() then
-                        local i = d:AddItemOfType(DealItemTypes.CITIES, me)
-                        if i then i:SetValueType(c:GetID()) if not i:IsValid(d) then d:RemoveItemByID(i:GetID()) end end
-                        break
-                    end
+                if offer.give then city(d, me, offer.give) end
+                if offer.take then city(d, id, offer.take) end
+                if offer.gold > 0 then local g = d:AddItemOfType(DealItemTypes.GOLD, me) if g then g:SetDuration(0) g:SetAmount(offer.gold) end end
+                for _, a in ipairs({'INSPECT', 'EQUALIZE', 'INSPECT', 'EQUALIZE'}) do
+                    local before = deal(DealDirection.OUTGOING, id)
+                    local result = DealManager.SendWorkingDeal(DealProposalAction[a], me, id)
+                    print('@session ' .. tostring(DiplomacyManager.FindOpenSessionID(me, id)) .. ' valid ' .. tostring(d:IsValid()) .. ' ' .. me .. ' to ' .. id .. ' ' .. a .. ' ' .. before .. ' result ' .. tostring(result) .. ' answer ' .. deal(DealDirection.INCOMING, id))
                 end
-                local g = d:AddItemOfType(DealItemTypes.GOLD, me)
-                if g then g:SetDuration(0) g:SetAmount(1) end
-                for _, a in ipairs({'INSPECT', 'EQUALIZE', 'INSPECT'}) do
-                    DealManager.SendWorkingDeal(DealProposalAction[a], me, id)
-                    print('@' .. me .. ' with ' .. id .. ' ' .. a .. ': ' .. deal(DealDirection.OUTGOING, id) .. ' answer ' .. deal(DealDirection.INCOMING, id))
-                end
-                DealManager.ClearWorkingDeal(DealDirection.OUTGOING, me, id) DealManager.ClearWorkingDeal(DealDirection.INCOMING, me, id)
             end)
             if not ok then print('@' .. me .. ' with ' .. id .. ' failed: ' .. tostring(why)) end
         end
+    end
+"""
+TRADE_CLOSE = TRADE_AIS + """
+    for _, x in ipairs(BGE_TRADES) do print(x) end
+    for _, id in ipairs(ais) do
+        DealManager.ClearWorkingDeal(DealDirection.OUTGOING, me, id) DealManager.ClearWorkingDeal(DealDirection.INCOMING, me, id)
+        local s = DiplomacyManager.FindOpenSessionID(me, id)
+        if s then DiplomacyManager.CloseSession(s) end
     end
 """
 # Asks for a special session about everything the player could propose, as the tab "available proposals" of the popup does.
@@ -421,7 +492,11 @@ try:
         if trick("draws", turn): draws = True
         if draws: say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", DRAWS))))
         if trick("ban", turn): say(f"turn {turn}: ban on clearing", both(lambda q: marked(q.lua("GameCore_Tuner", "Players[0]:AttachModifierByID('WC_RES_DEFORESTATION_BAN') print('@done')"))))
-        if trick("trade", turn): say(f"turn {turn}: b trades:", " / ".join(marked(B.lua("InGame", TRADE))))
+        if trick("found", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", FOUND))))
+        if trick("trade", turn):
+            say(f"turn {turn}: b", *marked(B.lua("InGame", TRADE_OPEN))); time.sleep(3)
+            say("\n   ".join([f"turn {turn}: b trades:", *marked(B.lua("InGame", TRADE))])); time.sleep(2)
+            say("\n   ".join([f"turn {turn}: b heard:", *marked(B.lua("InGame", TRADE_CLOSE))])); time.sleep(3)
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
         for i, p in enumerate((A, B)):
