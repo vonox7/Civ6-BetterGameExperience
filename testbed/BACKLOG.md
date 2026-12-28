@@ -94,7 +94,7 @@ Starting Civ 6 for tests needs no question any more (user, 2026-12-27), also whi
    on `testbed-early-ai`). It speeds up the whole picture, so leader talks, windmills and city icons race; their own moves were fine. Item 1 replaces it; in `late-3` the option speeds up units only.
 7. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
    written, an independent review, a branch of its own on `main`.
-8. **Notification panel crash** (`77612a3`, branch `notification-panel-fix`, local): tested offline, **not in the game**. See "Crash" 4.
+8. **Notification panel crash** (branch `notification-panel-fix`, local): tested offline and in the game, ready for a pull request. See "Crash" 4.
 9. **Relays for three sync fixes on Apple Silicon** (`8704156`, on `testbed-sync` only, **not** in the installed BGE nor in the builds `early-ai-1` and `perf-v5`): queue flush, sync hash cache,
    sync notes with sync repair. Missing: long matches, review. Not related to the Martyr draw of BBG.
 10. **Terrain random numbers** (`c0d8e19`): on hold, 6 of 6 rejoins desynced with it.
@@ -205,7 +205,8 @@ Speed the same way: a result counts once it holds on at least two different late
 1. (Closed: the crash at turn 109.)
 2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports): BGE #44, see above. Probable, not proven.
 3. New crashes on the saves of `grow`.
-4. **Notification panel of the game: hang or crash, cause confirmed in the source and offline (2026-12-26), fix not tried in the game.** `ClearNotifications()` in the game's
+4. **Notification panel of the game: hang or crash, fix tried in the game (28 December).** `CIV_GAME_NOTIFICATIONS=1 civ.py bench multi_t76 5`: `main-fed7526` hung at the end in the first start
+   (`0xa86fa0`, the function known from before), `pr-notifications` 3 of 3 ok with the same state (7fa12311269d). "Clear all" looked at and pressed by script. Text: upload/pr-notification-panel.md. Before that: `ClearNotifications()` in the game's
    `NotificationPanel.lua` calls `ReleaseNotificationEntry` while it walks the same list with `ipairs`, so stacked notifications keep an entry. The panel
    then destroys its controls, and the next callback on a dead one loops for ever or writes into freed memory
    ("memory corruption of free block", noticed anywhere, often in libcrypto).
