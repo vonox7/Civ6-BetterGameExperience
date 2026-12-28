@@ -374,7 +374,7 @@ Passed if: `bits des correctifs POL 3 sur 3` (34), `15 sur 15` (36), `16 sur 16`
 
 - Branch `mac-relay-room` on fed7526, worktree `.worktrees/pr-mac-relays`, one commit, not pushed. `8704156` with English comments and errors, a lock around the used room, more tests. Builds `pr-relays`, `pr-relays-diag`. Text: `upload/pr-mac-relays.md`, `<RESULTS>` open.
 - Unit tests 141 + 144 pass, with and without `diag`; x86_64-apple-darwin and windows-gnu compile. x86_64 tests cannot run here (no Rosetta).
-- Checked: code put into the header of the test program runs, its header stays the same, unwinding and `dladdr` still work; 16 matches with the hardened, signed game ran with `8704156`, no crash. The game's file is untouched; its signature allows JIT memory, which all arm64 patches use.
+- Checked: code put into the header of the test program runs, its header stays the same, unwinding and `dladdr` still work; 15 matches (5 to 22 turns) with the hardened, signed game ran with `8704156`, no crash. The game's file is untouched; its signature allows JIT memory, which all arm64 patches use.
 - Only reasoned: crash reports (they read UUID and load commands, which are copied unchanged). None was written in a match with relays.
 - Next game version with less room: the parts compare the game's functions first, so they stop before asking for room. If they did ask: refused, one log line.
 - Two at once: the loader installs one after the other at start, now also behind a lock. The GameCore proxy has its own record and would use GameCore's header, not the exe's. Space that is not empty is refused.
