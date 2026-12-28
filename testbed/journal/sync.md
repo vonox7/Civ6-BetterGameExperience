@@ -284,7 +284,7 @@ Both processes start fresh on `main-fed7526`, play from turn 3 to 4, then b retu
 
 - `queue flush`, `sync hash cache` and `sync notes` (with it `reparation_synchro` and `resynchro_volume`) log "pas de mémoire
   exécutable à moins de 120 Mo", in the player's real games too. Measured in every log here.
-- Reason: a `bl` reaches 128 MB, the exe is followed by 218 MB of its own data, and no free memory was given before it.
+- Reason: a `bl` reaches 128 MB, the exe is followed by about 215 MB of its own data, and no free memory was given before it.
 - Work in `patch_mac.rs`: relays go into the empty space after the exe's load commands (7 KB). Commit `8704156`: all three
   log "installed", and `reload_test` was ok with both restarted (1226-173520) and with b restarted (1226-173649).
 - These features had never run on such a Mac: long matches needed. The hash cache logs "0 reused, 2191 computed" at each
@@ -404,3 +404,55 @@ python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=pr
 - The comparison without BGE at 22:15 said nothing: there the countdown of 10 s was already running, so those matches were launched once.
 - `civ.py` now uses the instant countdown once per lobby. The other testbed branches still have the old line.
 - Not tried: matchmaking, where the game itself uses the countdown of 0 s.
+
+## 28 December: the runs: relays, 36, 40 and 34 all work on the Mac
+
+All with BBG #690, Online speed, Mac against Mac on one arm64 machine. No crash. Drafts for the author: `upload/comment-oz-34.md`, `-36.md`, `-40.md` (not posted).
+
+Relays (`mac-relay-room`, now `4d491e09`: only tests and comments differ from the measured `44d18e5`):
+
+| Run | Result |
+|---|---|
+| 1228-085143, main fed7526 (control) | the three "pas de mémoire exécutable" lines in both games |
+| 1228-085318, 3 players, 35 turns, `cache_synchro=verify` | installed in all games, 150,138 kept hashes checked, 0 wrong |
+| 1228-085926, client restarted, back on 88 | 23 archives, 493,183 bytes repaired, no reload of everyone; then 1 `AI::CultureAi` per turn (#45) |
+| 1228-090650, unit damaged on the client | 1 archive repaired at that turn end, equal afterwards |
+| 1228-091255, same, `resynchro_volume_archives=1` | one reload of everyone, chat message, equal afterwards |
+
+- `hurt` gave 15 damage, which healed before the check: 1228-085926 and -090259 provoked nothing with it. Now 50.
+- The return of a client is close to the limit of 512,000 bytes. #45 takes 16 of the 23 archives away.
+- The queue fix was never seen acting.
+
+36:
+
+| Run | Fixes on | Result |
+|---|---|---|
+| 1228-090519, head as it is | 3 of 15 | bits 4 and 8 refused in both games, as predicted |
+| 1228-092351 and -094150, with relays | 15 of 15 | no desync (to turn 83 and 90) |
+| 1228-092537 and -094516, with relays | none | desync on turn 83 in both, 22 and 26 lines |
+| 1228-095049, build of 34 | 34's two | desync on turn 83, 74 lines: so it is 36's own part that prevents it |
+
+- Provoked by `draws@82`. In -094516 and -095049 the random numbers part at the same draw 47: `PlayerTurnDeactivated` against `GetNextBuyablePlot picker`. -092537 was stopped by the harness before that comparison.
+- `lists` proves nothing: same order with the fix off. `LuaEvents.X = nil` does not free the list of a context. The order of listeners (bit 4) is therefore installed but not shown.
+
+40 (3 players, `reparation_synchro=off`):
+
+| Run | Result |
+|---|---|
+| 1228-090843, on, 20 turns | 0 `AI::CityBuild` |
+| 1228-091514, off, same seed | 5, on turns 82, 89, 90, 100, all `m_buildingEvaluations` |
+| 1228-091926, on, seed 31, client restarted on 87 | 0 in 14 turns; no control with this seed |
+
+- The log lines seen say `0 cases réservées`: the part about reserved tiles may never have been used.
+- 40 passes, so our `42e8243` should be dropped.
+
+34:
+
+| Run | Result |
+|---|---|
+| 1228-092742 on, -093208 off, `extra_b@83+extra_a@86+reboot@90` | both: everyone reloaded after each extra unit, which hides the fix. After the restart one `BehaviorTree` (`m_definitions`) differs at all 6 checks when off, never when on |
+| 1228-093652 on, `used@82+born@84` | same numbers everywhere |
+| 1228-093912, on in the host's game only, so verdict 0 | the AI's trader is 2424849 in one game and 2621459 in the other, desync on turn 83 |
+
+- `used` (new): b alone makes three scouts and removes them. `born` (new) gave the same numbers on turn 84 with the fix off too, as the game had repaired itself by then; the trader built on turn 82 is the evidence.
+- The passing criterion written above (repairs end within two turns) was wrong for 34: the reload ends them with the fix off too.
