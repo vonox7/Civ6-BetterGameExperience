@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hotseat.py <build> [rounds] [map size] [start era]: two humans on one computer (hotseat), played by bot.lua, game f.
+"""hotseat.py <build> [rounds] [save]: two humans on one computer (hotseat), played by bot.lua, game f.
 
 For the fault of the game's notification panel: every change of player empties and rebuilds it. Nothing is changed in the panel, the testbed's own
 workaround stays out. Each line shows the largest stacks of notifications of the player whose turn it is. Ends at the first hang or crash.
@@ -15,15 +15,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import civ  # noqa: E402
 
 F = civ.Player("f")
+# What the panel shows: its number at each stack of 2 or more. The first is the largest.
 STACKS = """
-    local me, n, out = Game.GetLocalPlayer(), {}, {}
-    for _, id in ipairs(NotificationManager.GetList(me) or {}) do
-        local x = NotificationManager.Find(me, id)
-        if x and x:IsVisibleInUI() then local t = tostring(x:GetTypeName()) n[t] = (n[t] or 0) + 1 end
+    local out = {}
+    for _, c in ipairs(Controls.ScrollStack:GetChildren()) do
+        if not c:IsHidden() then
+            for _, k in ipairs(c:GetChildren()) do
+                if k:GetID() == 'CountImage' and not k:IsHidden() then
+                    for _, t in ipairs(k:GetChildren()) do if t:GetID() == 'Count' then out[#out + 1] = tonumber(t:GetText()) or 0 end end
+                end
+            end
+        end
     end
-    for t, c in pairs(n) do if c > 1 then out[#out + 1] = c .. ' ' .. t end end
-    table.sort(out)
-    print('@stacks ' .. table.concat(out, ', '))"""
+    table.sort(out, function(a, b) return a > b end)
+    print('@stacks ' .. table.concat(out, ' ') .. ' of ' .. #Controls.ScrollStack:GetChildren()
+          .. '; rebuilt ' .. TB_rebuilt .. ', released ' .. TB_live .. ', after their controls were destroyed ' .. TB_dead)"""
 
 
 # No Lua.log is written here: what the panel prints is kept, to be read at the end.
@@ -32,16 +38,35 @@ PRINTS = """
     local real = print
     function print(...) local t = {} for i = 1, select('#', ...) do t[i] = tostring((select(i, ...))) end TB_said[#TB_said + 1] = table.concat(t, ' ') real(...) end"""
 
+# Counts only, the panel works as before. `dead`: entries of a player that are released after a rebuild has destroyed their controls, so the panel
+# still uses these. An entry of another player than the local one can only be older than the last rebuild.
+COUNT = """
+    TB_gen, TB_seen, TB_live, TB_dead, TB_rebuilt = 0, {[Game.GetLocalPlayer()] = 0}, 0, 0, 0
+    local release = ReleaseNotificationEntry
+    function ReleaseNotificationEntry(player, id, closing)
+        if closing then if TB_gen > (TB_seen[player] or TB_gen) then TB_dead = TB_dead + 1 else TB_live = TB_live + 1 end end
+        return release(player, id, closing)
+    end
+    Events.NotificationRefreshRequested.Add(function()
+        TB_gen, TB_rebuilt = TB_gen + 1, TB_rebuilt + 1
+        TB_seen[Game.GetLocalPlayer()] = TB_gen
+    end)"""
 
-def host(size, era):
-    F.lua("MainMenu", f"""
-        GameConfiguration.SetToDefaults(GameModeTypes.HOTSEAT)
-        GameConfiguration.RegenerateSeeds()
-        GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
-        GameConfiguration.SetGameSpeedType(DB.MakeHash('GAMESPEED_ONLINE'))
-        MapConfiguration.SetMapSize('{size}')
-        GameConfiguration.SetStartEra('{era}')
-        Network.HostGame(ServerType.SERVER_TYPE_HOTSEAT)""")
+
+def host(save):
+    if save:  # Also the save of a match over the network: the game loads it as hotseat, and the second seat is given to a human.
+        civ.take_save(save, F.saves("Hotseat"))
+        F.lua("MainMenu", """
+            Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.HOTSEAT, IsAutosave = false,
+                              IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_HOTSEAT)""")
+    else:
+        F.lua("MainMenu", """
+            GameConfiguration.SetToDefaults(GameModeTypes.HOTSEAT)
+            GameConfiguration.RegenerateSeeds()
+            GameConfiguration.SetRuleSet('RULESET_EXPANSION_2')
+            GameConfiguration.SetGameSpeedType(DB.MakeHash('GAMESPEED_ONLINE'))
+            MapConfiguration.SetMapSize('MAPSIZE_TINY')
+            Network.HostGame(ServerType.SERVER_TYPE_HOTSEAT)""")
     civ.need(civ.wait(lambda: F.ask("StagingRoom", "not ContextPtr:IsHidden()") == "true", 60), "hotseat lobby")
     F.lua("StagingRoom", """
         PlayerConfigurations[1]:SetSlotStatus(SlotStatus.SS_TAKEN)
@@ -72,7 +97,7 @@ def one_turn(before):
     time.sleep(1.5)  # The panel is rebuilt.
     F.lua("PlayerChange", "if not ContextPtr:IsHidden() then OnOk() end")
     time.sleep(0.5)
-    stacks = civ.marked(F.lua("InGame", STACKS))
+    stacks = civ.marked(F.lua("NotificationPanel", STACKS))
     orders = civ.marked(F.lua("InGame", (civ.HERE / "bot.lua").read_text(), 30))
     time.sleep(0.5)
     print(seat, *stacks, *orders, sep=" | ", flush=True)
@@ -80,7 +105,7 @@ def one_turn(before):
     return seat
 
 
-def main(build, rounds=30, size="MAPSIZE_TINY", era="ERA_ANCIENT"):
+def main(build, rounds=30, save=None):
     build = build if "/" in build else str(civ.BED / "builds" / build)
     civ.quiet([F])
     began, run, result, played = time.time(), civ.new_run("hotseat"), "ok", 0
@@ -89,10 +114,10 @@ def main(build, rounds=30, size="MAPSIZE_TINY", era="ERA_ANCIENT"):
         civ.build_shim(), civ.steam(), civ.keep_preference()
         F.start(build)
         civ.menu(F, build)
-        host(size, era)
+        host(save)
         time.sleep(3)
         civ.no_screens(F)
-        F.lua("NotificationPanel", PRINTS)
+        F.lua("NotificationPanel", PRINTS), F.lua("NotificationPanel", COUNT)
         shutil.copy(F.shot(), run / "start.png")
         seat = ""
         for played in range(2 * int(rounds)):
