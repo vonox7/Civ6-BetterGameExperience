@@ -1,5 +1,61 @@
 # Journal: turn times
 
+## Now (2026-12-28): the options on `speed`, a branch of all-fixes
+
+- Build `speed-1` (6b39d6c). Three commits, all off by default, macOS arm64: `background_saves` (6b5b1dd), `event_limit` with `event_speed`,
+  `event_speed_moves`, `event_speed_fights` (fb6cf20), `slow_log` (6b39d6c). Not brought over, and not needed: parallel_saves, quick_updates, event_overlap, early_ai, event_diag.
+- Unit tests of both crates pass on arm64; `cargo check` passes for x86_64-pc-windows-gnu and x86_64-apple-darwin.
+- **verify: 6 of 6 autosaves byte-identical** in this build (1228-165106-sp-verify-late_t136, turns 136 to 141).
+- Tools: `autosave_check.py` (quit and load while an autosave is written, load of the autosaves), `late_speed_runs.sh steps`.
+- **Two players, 12 turns each, build speed-1** (`slow_log`, turns whose wait is above 1 s, mean in s; one run each, and matches do not repeat exactly):
+
+  | run 1228- | save | option | host: wait / animations / computing | other player: wait / animations | desync |
+  |---|---|---|---|---|---|
+  | 171626 | mp_calm_t76 | none | 1.62 / 0.03 / 0.94 | 1.58 / 0.17 | none |
+  | 172738 | mp_calm_t76 | background_saves=on, host only | 1.43 / 0.05 / 0.73 | 1.37 / 0.17 | none |
+  | 174428 | mp_calm_t76 | event_limit=350, both | 1.59 / 0.03 / 0.92 | 1.51 / 0.11 | none |
+  | 173003 | cong_calm_t101 | event_limit=350, host only | 1.86 / 0.13 / 1.04 | 1.77 / 0.22 | none |
+
+  Random numbers equal on all turns compared. **`event_limit` gains nothing with two players**: animations hold these turns 0.03 to 0.2 s, and it only acts
+  after 175 ms. What is left there is computing (1.0) and handover (0.6). `background_saves` held the host for 39 ms each turn; computing fell by about 0.2 s.
+- **Loading a save from a running single player game crashes here, also without BGE** (SIGSEGV at 0x18, main thread, exe `0x11c7b98` <- `0x11c74e4` <- `0x1390b34` <-
+  `0x1398838`, 1 to 2 s into the load). **Not from #47, `event_limit`, `event_speed::frame` or `background_saves`**: with two empty libraries in place of BGE (build `no-bge`) the game
+  crashes at the same 12 addresses (1228-181113). `0x1398838` is in `LoadGameViewState`'s step; it updates the camera, which reads through a null pointer (`[camera+0x290]`).
+  The BGE frame `libBGE_Chargeur+0x34b2c` of `speed-1` is `chargement::step` (nm; atos only says "deduplicated symbol"), the wrapper of #47 around that step, which calls the game's own.
+
+  | run 1228- | build | how it was loaded | options | result |
+  |---|---|---|---|---|
+  | 171100 | speed-1 | `LoadGame` in the handler of LocalPlayerTurnBegin | background_saves, slow_log | crash |
+  | 172403 | speed-1 | the same | slow_log | crash |
+  | 174151 | speed-1 | `LoadGame` by the tuner | background_saves, slow_log | crash |
+  | 175246 | speed-1 | `LeaveGame`, `LoadGame` by the tuner | background_saves, slow_log | crash |
+  | 175432 | main-fed7526 | `LoadGame` in the handler | slow_log is unknown to it | crash |
+  | 180736 | speed-1 | the game's load menu: save chosen, its "Load" and "Yes" functions | none | crash |
+  | **181113** | **no-bge** | the load menu | no BGE | **crash** |
+  | 181248 | speed-1 | the load menu, after 12 s of rest | none | crash |
+
+  **Open**: whether the game does this for every player, or only with BBG (7.5.1 + #690), this save (late_t136) or our `shim.dylib` (it changes two places in the tuner's code).
+  All runs had these three, and the menu's functions were called by the tuner, not clicked. The next step would be the same run without BBG, then a click by hand without the shim.
+  So a load from a running game has **not** been seen to work with #47, nor without it. Loads from the main menu work in all runs.
+  180342 does not count: the script had chosen the save without the menu's `SetSelected`, so nothing was loaded; 180001 has no log for the same reason.
+  Two earlier versions of this entry (the handler, the missing `LeaveGame`) were wrong.
+- **`background_saves`, files when the game is left while one is written** (`autosave_check.py`, writing slowed down): quitting waits for it (3635 ms, 1228-174021);
+  a load asked for in the menu waits (2986 ms, 1228-181400) and the three autosaves are whole; the one written meanwhile loads later with the control's state on turn 138, and the
+  game goes on (1228-181805); killed while one is written: nothing under the final name, the others whole, one temporary file (1228-181805), which the next start removes (1228-181908).
+  Not shown: playing on after a load from a running game, see the crash above.
+- Branches cut from main fed7526: `background-saves` (text in `upload/pr-background-saves.md`) and `animation-limit` (`event_limit` and its relatives, **the user has to look at it in play before it is
+  proposed**: moves and fights run 8 times faster after 175 ms).
+- **Late single player turns** (late_t136, 6 turns each, Online speed, offline, build speed-1, runs taken in turn; mean wait per turn, about 0.33 s of it is our script asking):
+
+  | options | run 1 | run 2 | mean |
+  |---|---|---|---|
+  | none | 5.68 s (1228-170457) | 5.65 s (1228-174558) | 5.67 s |
+  | `background_saves=on` | 5.28 s (1228-171800) | 5.28 s (1228-175604) | 5.28 s, -7 % |
+  | `background_saves=on`, `event_limit=350` | 4.10 s (1228-173143) | 4.21 s (1228-180220) | 4.16 s, -27 % |
+
+  All six end in the same state (5d001b4e7ea4).
+- **Orderly quitting takes more than 3 s** before the game ends its process, so an autosave (0.3 s) is always done by then. To see the wait at `exit`, the writing was held for 8 s.
+
 ## Now (2026-12-27)
 
 - **Which animations hold a late turn** (run 1226-233913, `late_t136`, 6 turns, no speed option; evaluated 2026-12-27): 165 waits, 15.5 s, about 2.6 s a turn. No slow kind of unit: the longest

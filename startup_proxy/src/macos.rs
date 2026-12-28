@@ -127,6 +127,10 @@ mod pings_texte;
 mod debit;
 #[path = "macos_relink.rs"]
 mod relink;
+#[path = "macos_background_saves.rs"]
+mod background_saves;
+#[path = "macos_event_speed.rs"]
+mod event_speed;
 #[path = "macos_logos.rs"]
 mod logos;
 #[path = "ecouteurs_lua_regle.rs"]
@@ -330,6 +334,12 @@ unsafe fn installer() {
     }
     if let Err(e) = jobs::install(mh, slide) {
         log(&format!("jobs: {e}"));
+    }
+    if let Err(e) = background_saves::install(mh, slide) {
+        log(&format!("background saves: {e}"));
+    }
+    if let Err(e) = event_speed::install(slide) {
+        log(&format!("event speed: {e}"));
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
