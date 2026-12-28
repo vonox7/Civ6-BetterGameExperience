@@ -358,6 +358,41 @@ secondes le couvrirait, au prix d'accords refusés à chaque fin de tour.
 Reste à vérifier en partie : plus de tour bloqué, et un accord retenu laisse l'écran et l'accord en
 attente dans un état propre (l'autre joueur ne voit rien arriver).
 
+**Fin de tour impossible à annuler après une désynchro (rapport BGE-E92A71, 0.17.0).** T46, premier
+tour après un rechargement de tous : l'hôte finit son tour 131 s après le départ, puis chaque clic
+donne « SendTurnComplete() ignored request because player 0 was not turn active » (11 fois). La porte
+ci-dessus est fermée : le minuteur écoulé ne finit pas le tour. Mais il interdit toujours l'annulation,
+à deux endroits qui appellent la même fonction :
+
+- `DoEndTurn` (ActionPanel.lua) n'envoie `ACTION_UNREADYTURN` que si `CanUnreadyTurn()` et pas
+  `UI.IsTurnTimerElapsed` ; sinon le clic redevient une fin de tour, ignorée ;
+- `AppRequestTurnUnready` dans l'exe (`1401c4000` en DX11 .58, test en `1401c425a`), pour les seules
+  demandes de l'interface (`0xd60b7e54`, « APP_UI »). Les annulations reçues du réseau le sautent.
+
+Lu à l'identique dans les exe .54, .58, .72 (DX12) et .74 et dans les deux tranches macOS. La limite
+du T46 n'est pas dans les journaux (environ 128 s au T45) : cause très probable, pas prouvée.
+
+Deux corrections :
+
+1. **Annulation rendue** (`Civ6RolloverProxy_FinReprendre`, appelée avant `DoEndTurn` par
+   `ui_depart_panneau.lua`) : tour fini, annulable, minuteur écoulé et porte fermée, les chronos
+   locaux sont remis à zéro et relancés. Les deux tests passent, et l'annulation suit le chemin du
+   jeu (`PlayerTurnUnready`, synchronisé). Refusée si l'hôte a forcé la fin du tour. Pendant ce tour
+   sans minuteur, on peut donc annuler autant de fois qu'on veut. Vaut après tout chargement. Le
+   journal garde une ligne par refus (« clic après la fin du tour » : minuteur écoulé ou non, tour
+   annulable ou non), pour confirmer la cause.
+2. **Minuteur appliqué après un rechargement de tous** : tout le monde est déjà là, ce tour n'a pas
+   de raison d'être sans limite. L'hôte note le rechargement (`take_timer`, reload_all_regle.rs) et,
+   au début du tour suivant, envoie `.bgd_minuteur <tour>`, option « No First/Last moves » cochée ou
+   non. Chaque machine met `+0xe` à 0 (seule la porte le lit) et remet ses chronos à zéro
+   (`Civ6RolloverProxy_FinOuvrir`). Le tour finit alors au minuteur, comme les autres, et la fin
+   forcée par l'hôte y marche aussi. Un joueur rechargé seul et une sauvegarde chargée gardent un
+   premier tour sans limite.
+
+Tests hors jeu : `lua proxy/tests/test_ui_depart.lua`, et `reload_all_regle.rs`. Essayé en
+partie le 2026-12-28, hôte seul (`reload_test=5`) : le tour 6 a fini au minuteur, 35 s. À vérifier en
+partie : l'annulation, et les deux corrections à plusieurs joueurs.
+
 ### Diplomatie reçue pendant le passage de tour : la cause dans GameCore
 
 Rapport BGE-FB5126 (0.9.1, 2026-11-11, 10 humains), passage 59 → 60 : le joueur 1 demande une

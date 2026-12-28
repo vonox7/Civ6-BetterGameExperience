@@ -121,6 +121,17 @@ local function NewGame(opts)
 			end,
 			Civ6RolloverProxy_FinForcer = function() m.natives.forcer = (m.natives.forcer or 0) + 1; return 1; end,
 			Civ6RolloverProxy_FinLever = function() m.natives.lever = (m.natives.lever or 0) + 1; end,
+			Civ6RolloverProxy_FinOuvrir = function()
+				if m.natives.inconnu then return; end
+				m.natives.ouvrir = (m.natives.ouvrir or 0) + 1;
+				return 1;
+			end,
+			Civ6Proxy_ReloadAllTimer = function(tour)  -- reload_all_regle.rs, take_timer
+				local note = m.recharge;
+				if note == nil or tour <= note then return 0; end
+				m.recharge = nil;
+				return tour == note + 1 and 1 or 0;
+			end,
 			Civ6RolloverProxy_DepartSignaux = function() return opts.signaux and 1 or 0; end,
 			Civ6RolloverProxy_DepartAttendre = function(joueur, exec)
 				m.natives.attente = true;
@@ -822,6 +833,100 @@ do
 	assert(load(PANNEAU, "@ui_depart_panneau.lua", "t", env))();
 	env.OnTurnTimerUpdated(3, 60);
 	Check("panneau : inclus deux fois, posé une fois", minuteur == 3);
+end
+
+-- Minuteur du premier tour après un rechargement de tous (option cochée ou non).
+for _, option in ipairs({ true, false }) do
+	local nom = "minuteur après rechargement (option " .. tostring(option) .. ") : ";
+	local G = NewGame({ option = option, players = {
+		[0] = { version = V, connecte = true }, [1] = { version = V, connecte = true }, [2] = { version = V, connecte = true },
+	} });
+	local h, a, b = G.machines[0], G.machines[1], G.machines[2];
+	for _, m in pairs(G.machines) do m.Charger(); end
+	local function Demandes()
+		local n = 0;
+		for _, s in ipairs(G.sent) do if s.text == ".bgd_minuteur " .. G.tour then n = n + 1; end end
+		return n;
+	end
+	G.tour = 45;
+	h.DebutGlobal(); h.Debut();
+	Check(nom .. "rien sans rechargement", Demandes() == 0 and h.natives.ouvrir == nil);
+	h.recharge = 45;
+	h.DebutGlobal();
+	Check(nom .. "pas au tour du rechargement", Demandes() == 0);
+	G.tour = 46;
+	a.Debut();
+	b.natives.inconnu = true;
+	h.DebutGlobal(); h.Debut();
+	Check(nom .. "demandé une fois à chaque client", Demandes() == 2);
+	Check(nom .. "ouvert chez l'hôte et chez le client déjà en jeu", h.natives.ouvrir == 1 and a.natives.ouvrir == 1);
+	Check(nom .. "reçu avant le début du tour, gardé", b.natives.ouvrir == nil);
+	a.Minuteur(1, 128); a.Minuteur(2, 128);
+	local releves = 0;
+	for _, t in ipairs(a.journal) do if t:find("1 s sur 128") or t:find("2 s sur 128") then releves = releves + 1; end end
+	Check(nom .. "premier relevé du minuteur journalisé, une fois", releves == 1);
+	b.Debut();
+	b.natives.inconnu = false;
+	b.Publie(); b.Publie(); a.Publie();
+	Check(nom .. "nouvel essai quand le minuteur est connu, une seule fois", b.natives.ouvrir == 1 and a.natives.ouvrir == 1);
+	a.Events.MultiplayerChat(2, 1, ".bgd_minuteur 46", 3);
+	Check(nom .. "ignoré s'il ne vient pas de l'hôte", a.natives.ouvrir == 1);
+	a.Events.MultiplayerChat(0, 1, ".bgd_minuteur 45", 3);
+	Check(nom .. "ignoré pour un autre tour", a.natives.ouvrir == 1);
+	h.recharge = 46;
+	h.Events.ExitToMainMenu();
+	Check(nom .. "oublié en quittant la partie", h.recharge == nil);
+end
+
+do
+	-- Fin de tour à annuler, minuteur écoulé (BGE-E92A71).
+	local journal, base, reprises = {}, {}, 0;
+	local vivant, actif, annulable, ecoule, reponse = true, false, true, true, 1;
+	local env = {
+		pcall = pcall, tostring = tostring, setmetatable = setmetatable, print = function() end,
+		UI = { IsTurnTimerElapsed = function() return ecoule; end },
+		Game = { GetLocalPlayer = function() return 0; end, GetCurrentGameTurn = function() return 46; end },
+		Players = { [0] = {
+			IsAlive = function() return vivant; end, IsTurnActive = function() return actif; end,
+			CanUnreadyTurn = function() return annulable; end,
+		} },
+		DoEndTurn = function(x) table.insert(base, { x, ecoule }); end,
+		Civ6RolloverProxy_DepartJournal = function(t) table.insert(journal, t); end,
+		Civ6RolloverProxy_FinReprendre = function()
+			reprises = reprises + 1;
+			if reponse == 1 then ecoule = false; end
+			return reponse;
+		end,
+	};
+	assert(load(ReadFile(dir .. "/../src/ui_depart_panneau.lua"), "@ui_depart_panneau.lua", "t", env))();
+	env.DoEndTurn(7);
+	Check("reprise : minuteur remis à zéro avant DoEndTurn", reprises == 1 and #base == 1 and base[1][1] == 7 and base[1][2] == false);
+	env.DoEndTurn();
+	Check("reprise : rien si le minuteur n'est pas écoulé", reprises == 1 and #base == 2);
+	ecoule, actif = true, true;
+	env.DoEndTurn();
+	Check("reprise : rien si le tour est encore actif", reprises == 1);
+	actif, vivant = false, false;
+	env.DoEndTurn();
+	Check("reprise : rien pour un joueur mort", reprises == 1);
+	vivant, annulable = true, false;
+	env.DoEndTurn();
+	Check("reprise : rien si le jeu refuse l'annulation, mais journalisé", reprises == 1 and journal[#journal]:find("annulable false") ~= nil);
+	ecoule = false;
+	env.DoEndTurn();
+	Check("reprise : tour non annulable, minuteur pas écoulé : journalisé aussi",
+		reprises == 1 and journal[#journal]:find("écoulé false, annulable false") ~= nil);
+	ecoule, annulable, reponse = true, true, 0;
+	env.DoEndTurn(); env.DoEndTurn();
+	local n = 0;
+	for _, t in ipairs(journal) do if t:find("reprise 0") then n = n + 1; end end
+	Check("reprise : refus du proxy, une seule ligne, DoEndTurn toujours appelé", ecoule and n == 1 and #base == 8);
+	env.Civ6RolloverProxy_FinReprendre = function() error("x"); end;
+	env.DoEndTurn();
+	Check("reprise : une erreur n'empêche pas DoEndTurn", #base == 9 and journal[#journal]:find("erreur") ~= nil);
+	env.Civ6RolloverProxy_FinReprendre = nil;
+	env.DoEndTurn();
+	Check("reprise : sans native, comportement du jeu", #base == 10);
 end
 
 do

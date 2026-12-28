@@ -211,6 +211,10 @@ static MINUTEUR_TRAMP: AtomicUsize = AtomicUsize::new(0);
 static MINUTEUR_THIS: AtomicUsize = AtomicUsize::new(0);
 /// Porte de la fin de tour automatique en mémoire (0 si introuvable).
 static PORTE_ADR: AtomicUsize = AtomicUsize::new(0);
+/// Drapeau du gestionnaire du tour « pas encore de `TurnEnd` depuis le chargement » : levé, il ferme
+/// la porte de la fin de tour automatique (`cmp byte [this+0xe],0` dans la porte elle-même, que la
+/// signature ou l'empreinte vérifie ; elle est seule à le lire).
+const PREMIER_TOUR: usize = 0xe;
 static COMPTEUR: AtomicUsize = AtomicUsize::new(0);
 static PUBLIER_SITE: AtomicUsize = AtomicUsize::new(0);
 static TASSER_F: AtomicUsize = AtomicUsize::new(0);
@@ -514,6 +518,55 @@ unsafe fn fin_auto() -> Option<bool> {
     }
     let f: unsafe extern "C" fn(usize) -> u8 = std::mem::transmute(porte);
     Some(f(this) & 1 != 0)
+}
+
+/// Chronos à zéro, puis relancés par le code du jeu ; pendant l'attente du départ, ils restent gelés
+/// (`partir` les relancera). `this` et le trampoline ont été vérifiés par l'appelant.
+unsafe fn relancer_a_zero(this: usize) {
+    chronos_a_zero(this);
+    if !ATTENTE.load(Ordering::Relaxed) {
+        minuteur_original(this);
+    }
+}
+
+/// Le joueur veut annuler sa fin de tour, minuteur écoulé (rapport BGE-E92A71). Au premier tour après
+/// un chargement, la porte est fermée : le minuteur écoulé ne finit pas le tour, mais l'interface
+/// puis l'exe (`AppRequestTurnUnready`) refusent l'annulation. Les deux lisent ces chronos : remis à
+/// zéro et relancés, l'annulation repasse par le chemin du jeu. 1 si c'est fait, 0 si la porte est
+/// ouverte (refus normal : le minuteur finit le tour), 2 si l'hôte a forcé la fin du tour, 3 pendant
+/// l'attente du départ ; `None` si on ne sait pas.
+unsafe fn fin_reprendre() -> Option<u8> {
+    if fin_auto()? {
+        return Some(0);
+    }
+    if FORCE.load(Ordering::Relaxed) {
+        return Some(2);
+    }
+    if ATTENTE.load(Ordering::Relaxed) {
+        return Some(3);
+    }
+    relancer_a_zero(MINUTEUR_THIS.load(Ordering::Relaxed));
+    log("depart : fin de tour reprise après un chargement, minuteur local remis à zéro");
+    Some(1)
+}
+
+/// Ouvre la porte de la fin de tour automatique au premier tour après un rechargement de tout le
+/// monde : le minuteur y finit le tour comme aux autres. Chronos remis à zéro, le temps du
+/// chargement ne compte pas. 1 si elle vient d'être ouverte, 0 si elle l'était déjà ou reste fermée
+/// pour une autre raison (pas de minuteur) ; `None` si on ne sait pas encore.
+unsafe fn fin_ouvrir() -> Option<u8> {
+    if fin_auto()? {
+        return Some(0);
+    }
+    let this = MINUTEUR_THIS.load(Ordering::Relaxed);
+    *((this + PREMIER_TOUR) as *mut u8) = 0;
+    if fin_auto() != Some(true) {
+        log("depart : fin de tour automatique toujours fermée après le rechargement (pas de minuteur ?)");
+        return Some(0);
+    }
+    relancer_a_zero(this);
+    log("depart : fin de tour automatique ouverte après le rechargement de tous, minuteur à zéro");
+    Some(1)
 }
 
 unsafe fn fin_lever() {
@@ -928,6 +981,18 @@ pub unsafe extern "C" fn BgdDepartFinAuto() -> i32 {
         Some(o) => o as i32,
         None => -1,
     }
+}
+
+/// `fin_reprendre`, -1 si on ne sait pas.
+#[no_mangle]
+pub unsafe extern "C" fn BgdDepartFinReprendre() -> i32 {
+    fin_reprendre().map_or(-1, i32::from)
+}
+
+/// `fin_ouvrir`, -1 si on ne sait pas encore.
+#[no_mangle]
+pub unsafe extern "C" fn BgdDepartFinOuvrir() -> i32 {
+    fin_ouvrir().map_or(-1, i32::from)
 }
 
 #[no_mangle]

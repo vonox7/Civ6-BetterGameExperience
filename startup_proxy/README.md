@@ -1422,6 +1422,14 @@ règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont
   requested`. Le nombre d'octets d'une empreinte est celui de la table (57), sans les 29 octets
   d'en-tête du message.
 
+**Essayer un rechargement de tous sans désynchro, même seul** (builds de diagnostic) :
+`reload_test=<tour>` dans le `rollover_proxy.cfg` de l'hôte recharge tout le monde à la fin de ce
+tour, par le vrai chemin (`start`). Le réglage est relu à chaque fin de tour : pas besoin de relancer
+le jeu. Déclenché par la réponse de l'hôte à sa propre manche de synchro, qui arrive même sans client
+(manche ouverte, `+0x3c`). Une seule fois par tour ; pour recommencer, mettre un autre tour. Journal :
+`reload: test (reload_test=N): started`, ou `not possible (state S)` (valeurs de
+`Civ6Proxy_ReloadAllState`). Essayé en partie le 2026-12-28, hôte seul (DX12 1.0.12.74, Proton).
+
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 
 [cache_synchro](src/cache_synchro.rs) (`cache_synchro=on|verify|off`, `on` par défaut depuis la 0.15.0), **hôte

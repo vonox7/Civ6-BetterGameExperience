@@ -37,6 +37,10 @@
 --    minuteur de l'hôte arrive à zéro, il envoie `.bgd_fin <tour>` à chacun ; à réception, le proxy
 --    pousse le minuteur local au-delà de sa limite et l'exe termine le tour du joueur à l'image
 --    suivante, même s'il lui restait du temps. Chacun garde aussi son propre minuteur.
+-- 4. Minuteur après un rechargement de tous (startup_proxy/src/reload_all.rs), option cochée ou non :
+--    le jeu ignore le minuteur écoulé au premier tour après un chargement. Tout le monde est déjà là
+--    après celui-ci : au début du tour qui suit, l'hôte envoie `.bgd_minuteur <tour>` et chaque
+--    machine rouvre sa fin de tour automatique, minuteur à zéro.
 -- Fonctions natives : Civ6RolloverProxy_Depart* (proxy/src/depart.rs). Tout passe par pcall.
 -- ===========================================================================
 do
@@ -49,6 +53,7 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 
 	local CLE_OPTION = "BGD_DEPART_SIMULTANE";
 	local PRET, DEPART, FIN = ".bgd_pret ", ".bgd_depart ", ".bgd_fin ";
+	local MINUTEUR = ".bgd_minuteur ";
 	local DELAI_HOTE = 60;
 	local SANS_HOTE = 75;        -- client: seconds without the host's start (the host waits DELAI_HOTE at most)
 	local SANS_HOTE_SUITE = 5;   -- the same on later turns, while the host stays silent
@@ -509,7 +514,40 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 		Evaluer(tour);
 	end
 
+	-- 4. Minuteur après un rechargement de tous --------------------------------------------------
+	D.minuteurTour = -1;  -- tour dont le minuteur doit finir le tour malgré le chargement
+	D.tourLocal = -1;     -- dernier tour local commencé
+	D.minuteurANoter = false;  -- minuteur appliqué : son premier relevé va au journal
+
+	local function OuvrirMinuteur()
+		local tour = Game.GetCurrentGameTurn();
+		if D.minuteurTour ~= tour or D.tourLocal ~= tour or Civ6RolloverProxy_FinOuvrir == nil then
+			return;
+		end
+		-- Rien : le gestionnaire du tour n'a pas encore été vu, nouvel essai à la publication suivante.
+		local r = Civ6RolloverProxy_FinOuvrir();
+		if r ~= nil then
+			D.minuteurTour = -1;
+			D.minuteurANoter = r == 1;
+			J("tour " .. tour .. " : minuteur appliqué après le rechargement de tous (" .. tostring(r) .. ")");
+		end
+	end
+
+	local function AnnoncerMinuteur(tour)
+		if not Network.IsGameHost() or Civ6Proxy_ReloadAllTimer == nil or Civ6Proxy_ReloadAllTimer(tour) ~= 1 then
+			return;
+		end
+		for _, id in ipairs(Attendus()) do
+			if id ~= Moi() then
+				Envoyer(MINUTEUR .. tour, id);
+			end
+		end
+		D.minuteurTour = tour;
+		J("tour " .. tour .. " : premier tour après le rechargement de tous, minuteur demandé à chacun");
+	end
+
 	local function OnTurnBegin()
+		AnnoncerMinuteur(Game.GetCurrentGameTurn());
 		Coordonner(Game.GetCurrentGameTurn());
 	end
 
@@ -517,8 +555,11 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 		if Civ6RolloverProxy_FinLever ~= nil then
 			Civ6RolloverProxy_FinLever();
 		end
-		Entrer(Game.GetCurrentGameTurn());
-		Coordonner(Game.GetCurrentGameTurn());
+		D.tourLocal = Game.GetCurrentGameTurn();
+		AnnoncerMinuteur(D.tourLocal);
+		Entrer(D.tourLocal);
+		Coordonner(D.tourLocal);
+		OuvrirMinuteur();
 	end
 
 	-- 3. Fin simultanée ---------------------------------------------------------------------------
@@ -531,6 +572,10 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 	D.finRecue = -1;     -- dernier tour terminé à réception de la fin
 
 	local function OnTurnTimerUpdated(ecoule, limite)
+		if D.minuteurANoter then
+			D.minuteurANoter = false;
+			J("minuteur après le rechargement de tous : " .. tostring(ecoule) .. " s sur " .. tostring(limite));
+		end
 		if not Network.IsGameHost() or type(ecoule) ~= "number" or type(limite) ~= "number" or limite <= 0 then
 			return;
 		end
@@ -572,6 +617,9 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 	end
 
 	local function OnPublishComplete()
+		if D.minuteurTour >= 0 then
+			OuvrirMinuteur();
+		end
 		if D.aEnvoyer and not D.chargement then
 			D.aEnvoyer = false;
 			EnvoyerPret();
@@ -642,6 +690,11 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 			local tour = tonumber(string.sub(text, #FIN + 1));
 			if tour == nil or fromPlayer ~= Network.GetGameHostPlayerID() then return; end
 			RecevoirFin(tour);
+		elseif string.sub(text, 1, #MINUTEUR) == MINUTEUR then
+			local tour = tonumber(string.sub(text, #MINUTEUR + 1));
+			if tour == nil or fromPlayer ~= Network.GetGameHostPlayerID() then return; end
+			D.minuteurTour = tour;
+			OuvrirMinuteur();
 		end
 	end
 
@@ -664,6 +717,9 @@ local BGD_DepartOk, BGD_DepartErr = pcall(function()
 	local function OnQuitter()
 		local tenu = D.attente or D.retenu;
 		D.attente, D.arme, D.retenu = false, false, false;
+		if Civ6Proxy_ReloadAllTimer ~= nil then
+			Civ6Proxy_ReloadAllTimer(999999);  -- un rechargement noté ne vaut plus pour la partie suivante
+		end
 		if tenu and Civ6RolloverProxy_DepartPartir ~= nil then
 			Civ6RolloverProxy_DepartPartir("game left");
 		end

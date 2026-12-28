@@ -513,11 +513,28 @@ unsafe extern "C" fn on_request(msg: usize, s: usize) {
     }
 }
 
+/// Builds de diagnostic, `reload_test=<tour>` : `start_test` de reload_all.rs.
+#[cfg(feature = "diag")]
+unsafe fn start_test(player: i32) -> bool {
+    let cfg = lire().unwrap_or_default();
+    let turn = super::resynchro_volume::turn();
+    if !ra::test_due(&cfg, turn) {
+        return false;
+    }
+    let st = if host_ready(&cfg) { start(turn, player) } else { ra::NOT_POSSIBLE };
+    log(&format!("reload: test (reload_test={turn}): {}", if st == ra::CAN_START { "started".into() } else { format!("not possible (state {st})") }));
+    st == ra::CAN_START
+}
+
 /// Remplace `NetGameSyncProcessed::Process` : chez l'hôte, pas d'un joueur qui recharge encore.
 unsafe extern "C" fn on_ack(msg: usize, s: usize) {
     let player = rd::<i32>(msg + MSG_PLAYER);
     if s != 0 && local_player(s) == host_player(s) && player != local_player(s) && reloading(s, player) {
         log(&format!("reload: player {player}'s answer from before its load dropped"));
+        return;
+    }
+    #[cfg(feature = "diag")]
+    if s != 0 && player == local_player(s) && player == host_player(s) && start_test(player) {
         return;
     }
     let original: Process = std::mem::transmute(ACK_ORIG.load(Ordering::Acquire));
@@ -680,6 +697,11 @@ unsafe extern "C-unwind" fn mac_start(l: *mut c_void) -> c_int {
     rendre(l, &st.to_string())
 }
 
+/// `Civ6Proxy_MacReloadAllTimer(tour)` → `1` si ce tour, qui commence, suit un rechargement de tous.
+unsafe extern "C-unwind" fn mac_timer(l: *mut c_void) -> c_int {
+    rendre(l, if ra::int_text(&argument_n(l, 1)).is_some_and(ra::take_timer) { "1" } else { "0" })
+}
+
 /// `Civ6Proxy_ReloadAllRecheck(tour, joueur)` : un joueur est parti pendant ce tour.
 unsafe extern "C-unwind" fn lua_recheck(l: *mut c_void) -> c_int {
     if let Some((turn, player)) = args(l) {
@@ -699,13 +721,14 @@ unsafe extern "C-unwind" fn lua_keep_check(_l: *mut c_void) -> c_int {
 }
 
 /// Natives de `partie.lua`, à poser avec celles de macos_salon.rs (`NATIVES_PARTIE`).
-pub(crate) const NATIVES_PARTIE: [(LuaCFn, &str); 6] = [
+pub(crate) const NATIVES_PARTIE: [(LuaCFn, &str); 7] = [
     (sync_notes, "Civ6Proxy_SyncNotes\0"),
     (mac_ready, "Civ6Proxy_MacReloadAllReady\0"),
     (mac_state, "Civ6Proxy_MacReloadAllState\0"),
     (mac_start, "Civ6Proxy_MacReloadAllStart\0"),
     (lua_recheck, "Civ6Proxy_ReloadAllRecheck\0"),
     (lua_keep_check, "Civ6Proxy_RejoinKeepCheck\0"),
+    (mac_timer, "Civ6Proxy_MacReloadAllTimer\0"),
 ];
 
 /// Cale placée devant le bloc de `partie.lua` : les fonctions à nombres qu'il attend.
@@ -715,6 +738,7 @@ if Civ6Proxy_MacReloadAllReady ~= nil then
 	local function BGD_RN(v) return string.format("%.0f", tonumber(v) or -1); end
 	Civ6Proxy_ReloadAllReady = function() return tonumber(Civ6Proxy_MacReloadAllReady()) or 0; end
 	Civ6Proxy_ReloadAllState = function(t, p) return tonumber(Civ6Proxy_MacReloadAllState(BGD_RN(t), BGD_RN(p))) or 0; end
+	Civ6Proxy_ReloadAllTimer = function(t) return tonumber(Civ6Proxy_MacReloadAllTimer(BGD_RN(t))) or 0; end
 	Civ6Proxy_ReloadAllStart = function(t, p) return tonumber(Civ6Proxy_MacReloadAllStart(BGD_RN(t), BGD_RN(p))) or 0; end
 end
 "#;

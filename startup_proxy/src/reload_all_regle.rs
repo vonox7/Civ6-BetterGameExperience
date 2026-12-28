@@ -43,6 +43,22 @@ pub static LEFT: AtomicI32 = AtomicI32::new(-1);
 /// The turn of the last reload of everyone, and how many were started for it.
 pub static LAST: Mutex<(i32, u32)> = Mutex::new((-1, 0));
 
+/// The turn of the last reload of everyone, until the host has seen the next turn start (-1: none).
+static TIMER: AtomicI32 = AtomicI32::new(-1);
+
+/// Does `turn`, which starts on the host, follow a reload of everyone? The game ignores an elapsed
+/// turn timer in the first turn after a load; everyone is already there after this one, so the host
+/// asks each machine to enforce it (`ui_depart.lua`). True once per reload. The turn of the reload
+/// itself, started again by the load, leaves the note; any later turn drops it.
+pub fn take_timer(turn: i32) -> bool {
+    let noted = TIMER.load(Ordering::Relaxed);
+    if noted < 0 || turn <= noted {
+        return false;
+    }
+    TIMER.store(-1, Ordering::Relaxed);
+    turn == noted + 1
+}
+
 /// The `reload_all` setting (last occurrence wins; `on` by default).
 pub fn enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("reload_all=")).last().map(str::trim) != Some("off")
@@ -51,6 +67,14 @@ pub fn enabled(cfg: &str) -> bool {
 /// The `reload_orders` setting: ignore the game orders of a reloading player (`on` by default).
 pub fn orders_enabled(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("reload_orders=")).last().map(str::trim) != Some("off")
+}
+
+/// Diagnostic builds: `reload_test=<turn>` (last occurrence wins) reloads everyone at the end of that
+/// turn without any desync, once: not again for a turn that already had a reload.
+#[cfg(any(feature = "diag", test))]
+pub fn test_due(cfg: &str, turn: i32) -> bool {
+    let wanted = cfg.lines().filter_map(|l| l.trim().strip_prefix("reload_test=")).last().and_then(|v| v.trim().parse::<i32>().ok());
+    turn >= 0 && wanted == Some(turn) && LAST.lock().unwrap_or_else(|e| e.into_inner()).0 != turn
 }
 
 pub fn bit(player: i32) -> u64 {
@@ -143,6 +167,7 @@ pub fn take_keep() -> bool {
 pub fn note_started(turn: i32) -> u32 {
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     *last = (turn, attempt(*last, turn).unwrap_or(MAX_PER_TURN));
+    TIMER.store(turn, Ordering::Relaxed);
     last.1
 }
 
@@ -220,6 +245,33 @@ mod tests {
         assert_eq!(attempt((90, 1), 90), Some(2), "one more when the first did not hold");
         assert_eq!(attempt((90, 2), 90), None, "then the game's own reload");
         assert_eq!(attempt((90, 2), 91), Some(1), "a new turn starts over");
+    }
+
+    #[test]
+    fn the_turn_after_a_reload_keeps_its_timer() {
+        let _g = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        TIMER.store(-1, Ordering::Relaxed);
+        assert!(!take_timer(46), "no reload");
+        note_started(45);
+        assert!(!take_timer(45), "the load itself");
+        assert!(take_timer(46));
+        assert!(!take_timer(46), "once");
+        note_started(50);
+        assert!(!take_timer(i32::MAX), "game left");
+        assert!(!take_timer(51), "forgotten");
+    }
+
+    #[test]
+    fn a_test_reload_starts_once_at_its_turn() {
+        let _g = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        note_started(1);
+        assert!(!test_due("actif=on\n", 45), "not asked for");
+        assert!(!test_due("reload_test=45\n", 44));
+        assert!(test_due("reload_test=45\r\n", 45));
+        assert!(!test_due("reload_test=45\nreload_test=\n", 45), "emptied: no more test");
+        assert!(!test_due("reload_test=-1\n", -1), "turn unknown");
+        note_started(45);
+        assert!(!test_due("reload_test=45\n", 45), "the check after the load goes through");
     }
 
     #[test]
