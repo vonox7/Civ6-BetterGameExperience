@@ -1506,6 +1506,47 @@ piste 1.
   arrive alors que la liste n'est pas vide, `stale sync checks: player P's check was not noted when
   the game was left; the N noted check(s) that never came up are dropped`.
 
+## Crash fix on macOS: forgotten jobs
+
+**This is a crash fix.** On macOS the game can stop at any moment with SIGABRT in a "TBB" thread
+(`__cxa_pure_virtual`, `Civ6_Exe_Child+0x8cbbec` in arm64). The fault is in the game's own job library, not in a mod.
+The game hands jobs to TBB, waits for them, then destroys them; here a job was forgotten by the wait and run after
+it was destroyed. [macos_jobs.rs](src/macos_jobs.rs) (macOS only) makes sure that no job is left behind.
+
+**Cause.** In the game's libtbb (TBB 2017, interface 9006), `internal_spawn` stores the task,
+then reads the arena state with no full barrier in between. A thread that finds nothing can declare the arena empty
+at that moment, and nobody is woken for the task. The wait returns with the task still queued, and the next push
+runs it. Reproduced outside the game; that the crashes seen in the game (two full reports, 2026-12-17 and
+2026-12-26, M4 Pro) come from it is probable, **not proven**.
+
+**Fix.** The exe's import of `internal_spawn` leads to `internal_enqueue`, which has the barrier and which
+`internal_spawn` already uses in some cases. No code is patched. Jobs start in the order they were sent instead of
+last first.
+
+**Checked** with the game's own libtbb, outside the game (arm64, second send aimed at the moment the arena is
+declared empty; test `race`, 20 s per path):
+
+| path | rounds | waits returned too early |
+|---|---|---|
+| original (`internal_spawn`) | 154,036 | 18 |
+| queue (`internal_enqueue`) | 223,249 | 0 |
+
+In the game (M4 Pro, 120 Hz display, a test build that switched paths every 10 s, 34 minutes on each):
+
+| | original | queue |
+|---|---|---|
+| average frame rate | 111.7 fps | 111.7 fps |
+| 99 % of frames under | 11.4 ms | 11.5 ms |
+| longest frame | 464 ms | 286 ms |
+| longest single send | 1.1 ms | 10.6 ms |
+
+x86_64: same gap and same barrier in the code, same symbols; built, **not run**.
+
+- `actif=off` installs nothing; `job_queue=off` in `rollover_proxy.cfg` turns off this fix alone. An unexpected
+  libtbb is left as it is.
+- Log: `jobs: sent through libtbb's queue (1 import(s))`.
+- Race test, with the game installed: `cargo test --release --no-default-features race -- --ignored --nocapture`.
+
 ## Compiler, tester, installer
 
 ```bash
