@@ -1,0 +1,147 @@
+# Testbed: Civilization VI played by scripts, on one Mac
+
+How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stand: [BACKLOG.md](BACKLOG.md).
+
+## Goals and how far we are
+
+As of 2026-12-28, evening. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
+judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
+
+| goal | reachable? | reached | what we know |
+|---|---|---|---|
+| **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
+| 1a. No desync after resuming a saved match | yes | ~80 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested; also 3 of 3 clean with BBG #690 alone |
+| 1b. No desync when a player rejoins a running match | yes | ~70 % | BBG #690 passed 6 of 6 on one save, including 3 missed camp shuffles. Unpatched BBG desynced in all 6 controls. BGE reset alone regressed same-turn returns |
+| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~15 % | 40 and 60 turns with two bots, 124 turns with three seats, and 2 times 39 turns with three seats, a restart and a rejoin (28 Dec, all open sync pull requests in one build) without a desync. Known differences left: a ban on clearing woods, an open trade window, a razed city after a load. Bots use little of the game: no governors, policies, religion or trade |
+| 1d. BGE's own sync fixes work on Apple Silicon | yes | ~85 % | three were never installed there; with #46 they are: 35 turns, 3 players, 150,138 hashes, 0 wrong, a provoked difference repaired. Not merged; #36 switches the hash cache off again |
+| 1e. No stuck turns | unknown | ~15 % | one real case (turn 59), perhaps a changed network address: hang reproduced, repair built but not ready for release |
+| 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save (8 of 8 runs clean without its cause). The only crash known from real matches is probably fixed by BGE #44, not proven |
+| 1g. No desync with any leader, map, setting or rare event | in part | ~5 % | Camp tests cover one Small Pangaea save. The suspected Martyr handler appears inactive |
+| **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open** | **~10 %** | single player, tank era: 22 % less waiting on turns 136 to 141 (5.2 → 4.1 s) and 32 % on 121 to 125 (6.5 → 4.4 s) with `event_limit=350`, 2 runs each, on top of `background_saves` and `quick_updates`; in multiplayer no gain on turns 77 to 83 with `event_speed=8` |
+| 2a. Know where the time goes | yes | ~40 % | Single player spent more than half the time waiting on one save. Multiplayer timing ends before the human can play. The sync check with many humans remains unmeasured here |
+| 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~40 % | `event_limit=350`: units of others speed up once they have held the game for 175 ms, scenery and leaders stay normal; no animation wait above 0.35 s in 4 runs, end states equal. Not judged by the user yet, not tried with two players |
+| 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on Apple Silicon it runs only with #46: about 30 ms a turn with 3 players, more expected with many |
+| 2d. Less computing, same results | partly | ~5 % | `background_saves` takes 0.4 s a turn off the wait; the computing of the AIs (1.85 s) is spread over many places |
+| 2e. The human plays while AIs and city-states still take their turns | unknown | on hold | tried with one hook: three AIs played early, then a talk of an AI stopped the turn, 2 of 2 runs |
+| 2f. AIs think less often, results differ: only if all players have BGE, and as an option | probably | 0 % | allowed by the user, not started |
+| **3. A testbed that runs without anybody** | yes | **~70 %** | |
+| 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
+| 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
+| 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
+| 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **7 open** | BBG #690 and BGE #44 to #49 await review; #49 (bug tools) stays in our fork for now. Ready: notification panel. The macOS terrain reset regressed same-turn rejoins |
+
+## Running games
+
+All games run at Online speed. Two games play a multiplayer match against each other (sync issues, crashes); a third one times turns
+(performance). Nothing needs a click. The windows can be watched meanwhile.
+
+```bash
+python3 testbed/civ.py start && python3 testbed/civ.py lobby && python3 testbed/civ.py launch   # about 1 min
+python3 testbed/civ.py play 10
+python3 testbed/civ.py save early                       # a match on turn 3 is good for barbarian camps, below
+python3 testbed/civ.py reload_test early b 5 3 [folder]  # resume it with only b restarted, 5 turns, 3 times, after a control
+python3 testbed/civ.py bench multi_t76 5 [folder with other dylibs]
+python3 testbed/civ.py stop
+```
+
+`python3 testbed/civ.py` alone lists every command. Each run leaves its result, times, logs and crash reports in
+`~/Library/Application Support/BetterGameExperience/testbed/runs`.
+
+## How it works
+
+- **Isolation.** Each game has its own home folder (`HOME`, `CFFIXED_USER_HOME`) under `testbed/{a,b,c,d,e,f}` of
+  that folder. The player's saves, options, logs and installed BGE are not written. One thing is shared: the
+  macOS preference `DisplayFullScreen`; `start` keeps its value and `stop` puts it back, so always `stop`.
+- **Control.** FireTuner, the game's own debug console (`EnableTuner 1`, TCP 4318 + offset). `tuner.py` speaks its
+  protocol: Lua in any UI state. One client at a time.
+- **`shim.m`**, injected beside BGE: moves the ports, places the window, takes screenshots, and keeps FireTuner open
+  in network games. **That last patch must never go into a BGE release**: closing it is what stops players
+  from running Lua in games with others.
+- **`bot.lua`** plays a turn with the orders the interface sends, which travel over the network. Not smart.
+- **`state.lua`** prints the game state. `play` compares both games every turn: a different line is a desync.
+  `bench` keeps it at the end: a faster build must end in the same state.
+- `grow` makes late saves without anybody playing: AIs play a LAN match with all mods from turn 1. Victories should be off, but are still on.
+- `bench` uses the game's autoplay. Turn N is timed from the start of N to the start of N + 1.
+
+## Saves
+
+`python3 saves.py` lists them with speed and mods. A save with mods that are not installed is refused, as the game's own menu does;
+`CIV_MISSING_MODS=1` loads it all the same and says so in RUNS.md. On 2026-12-26, all at Online speed:
+
+| save | what | mods |
+|---|---|---|
+| `ai_t2`, `_t25`, `_t49` | first trial of `grow`, victories possible | 25, all installed |
+| `sync_t3`, `sync_t9` | a and b alone, turn 3 for barbarian camps | 25, all installed |
+| `sync_camps_t3` | Small Pangaea, turn 3, repeated camp draws around a rejoin | see [sync journal](journal/sync.md) |
+| `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
+| `late_t80`, `_t90`, `_t101`, `_t111`, `_t121`, `_t131`, `_t136` | `multi_t76` played on by the AI; tanks are common from `_t126` on. `_t131` starts an era: its dedication blocks a human's turn | as `multi_t76` |
+| `mp_calm_t26`, `_t51`, `_t76`, more to come | two bots and AIs over LAN, no natural wonders, disasters at 0 (none with BBG) | as installed on 2026-12-27 |
+| `ai10_t1` to `ai10_t225`, `ai10_end` | 10 AIs alone on a Large map, every turn, until seat 7 won on turn 225. No natural wonders, disasters 0 | 25, all installed |
+| `multi_t107` (moved to `never_use/`) | real match, **never use again**, for nothing: 13 mods missing, crashes at turn 109, its AI plays wrongly | 40, 13 not installed |
+
+**Scenarios** from `ai10`, one command, with 1 or 2 players in seats that AIs played: `python3 testbed/tools/ai_game.py boot <name> <1|2> [turns]`. `CIV_STAY=1` leaves the games open,
+`CIV_OFFLINE=1` boots one player without Steam's login, as a single player game that starts 2 to 3 turns later (for `end` use `boot ai10_t219 1 4 7`).
+What has been run and what not: [journal/ai_game.md](journal/ai_game.md).
+
+| name | turn | seats | what |
+|---|---|---|---|
+| `early` | 30 | 9, 8 | 2 cities each |
+| `mid` | 75 | 9, 5 | Middle Ages, 6 and 5 cities |
+| `congress` | 100 | 2, 9 | World Congress on turn 101, the two at war |
+| `war` | 210 | 2, 4 | 12 and 13 cities, the two at war |
+| `late` | 217 | 1, 5 | 35 and 42 units, tanks; **not yet run with 2 players** |
+| `end` | 222 | 7, 2 | 3 turns before the victory of seat 7; **not yet run with 2 players** |
+
+
+## Which BGE runs
+
+- **`builds/baseline`** (in the data folder, `BetterGameExperience/testbed`), for every command without a dylib folder. The first
+  line of its `VERSION` is its number and source, the rest lists the fixes in it. The player's installed BGE is not used.
+- The column BGE of RUNS.md names the folder, that line, and switches in `rollover_proxy.cfg` other than the usual two. The file
+  stays as it is in the game's home from run to run: put it back after a test.
+- Only the orchestrator changes the baseline: fixes that are reviewed and proven by runs. Never compare times across two
+  baselines, and name both builds in every comparison.
+- Give your own builds a `VERSION` too: first line `<what>, source <commit>`.
+
+**Which BBG runs:** the installed one from the Steam workshop, with the file of BBG #690 instead of the original (`builds/bbg-pr690`). The column of notes
+in RUNS.md says so. `CIV_BBG=none` for BBG as installed: no longer used, the bug is proven (HANDOVER, rules); with the newest harness it also needs `CIV_CONTROL=1`. Never remove or change the workshop's own files.
+
+## Shared tools
+
+Run from `testbed/`. Run folders are those of `runs/`, addresses those of the arm64 disassembly.
+
+| question | call |
+|---|---|
+| Is one build or setting faster than another? | `tools/ab.sh <result file> <save> <turns> <n> <name>:<folder in builds>:<cfg line>,<cfg line> ...`: alternating runs in game c. Overwrites the cfg of game c |
+| How often does a run fail? | `tools/repeat.sh <label> <n> <save> [dylib folder]`: `bench` in game d, n times, and what ran beside it |
+| Where does the time of a turn go? | `CIV_PROFILE=1 python3 civ.py bench <save> 3`, then `turnprofile.py <run> threads`, `tree`, `flat`, `callers`. Slows turns by half: only the shares count |
+| What does Game Core wait for between players? | a build with `tools/diag/macos_diag_perf.rs`, then `tools/waits.py <stdout.log>` and `tools/stuck.py <stdout.log>` |
+| Who writes to freed memory? | `tools/freewatch.c`, injected with `CIV_INSERT=<dylib>`: how to build it is at its top. **Its first version hung the game itself** (its watchpoint fired for ever, journal/crash.md): suspect the tool before the game |
+| Which code crashed? | `python3 crash.py <file.ips>...`: stack of the thread that crashed |
+| What does the function at an address do? | `tools/dis.sh gc\|exe <hex address>` |
+| Who calls it? | `python3 tools/callers.py gc\|exe <hex address without 0x>...`, once `dis.sh` has run |
+| Which vtables does a class have? | `python3 tools/vt.py gc\|exe <RTTI name>` |
+| Is a save complete? | `python3 tools/save_check.py <file>...`: decompresses it, prints a checksum of its content |
+| A quick build for arm64 | `tools/build.sh <name>`, into `builds/<name>`. For pull requests and the baseline: `macos_dylibs.sh` |
+| Which mods and speed has a save? | `python3 saves.py [save]...` |
+| Does anything need a look? | `python3 watch.py 0` |
+
+## Known traps
+
+- Two games logging on to 2K at the same instant: one is refused, and hosting then hangs. `start` waits 5 s
+  between them and restarts a game that is not logged on.
+- **Windows check of BGE on this Mac**: Homebrew's cargo has no targets. In `proxy` and `startup_proxy`: `PATH="$(dirname "$(rustup which cargo --toolchain stable)"):$PATH" cargo check --target x86_64-pc-windows-gnu --locked`.
+- **All games of a match hang, each sends and none receives** (net_message_debug.log: `timeoutTime > ENET_PEER_TIMEOUT_MINIMUM / 2`, growing): the Mac's address changed. A LAN match keeps the address of its start; on
+  2026-12-27 at 19:03 the wired adapter was unplugged (1227-190156) and the match never recovered. Compare `szPrivateAddress` in net_connection_debug.log with `ifconfig`, then repeat the run. Do not plug or unplug a dock during a match.
+- `SIGTERM` only opens the "Exit to Desktop" dialog. `stop` quits through Lua, then kills.
+- The address of every patch is checked against the bytes of game 1.0.12.54 (arm64). After a game update, the
+  start log (`<home>/stdout.log`) says `FAILED`, and Lua stops answering once in a game.
+- Lua: `a and b:Method and ...` is a syntax error, write `b.Method`. Mods print to the same connection, so
+  scripts mark their lines with `@`.
+- A game nobody drives quits by itself after 10 minutes without a Lua request. Stop yours earlier: an idle game uses 3 to 6 cores.
+- State that GameCore keeps from one game to the next: `resume` with one game restarted shows it, both restarted
+  (`ab`) is the control. BBG adds barbarian camps on turns 3 to 5 of a new match, later only once one is cleared.
+- After a crash macOS shows "Civilization VI quit unexpectedly". Nothing waits for it. Never click Reopen: that starts
+  the player's own game.
+- Quit your own game before a run: it shares the CPU, and the ports of game a.

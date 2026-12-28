@@ -1,0 +1,253 @@
+# Backlog: where things stand
+
+The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
+
+## Now (2026-12-28, evening)
+
+**Waiting for the maintainer of BGE.** Goaterino saw #49 and would rather have the bug tools outside the main repository. The user answered on Discord on 2026-12-28 (direct message, sent 16:28): the tools stay in the user's fork for now
+(branch `bug-report-tools`), overview of all our pull requests, offer to help with merging, question what to start with. No answer yet. No review of any pull request; their CI on the main repository needs Goaterino's approval.
+#49 is still open: close it only when the user says so.
+
+**Next steps, in this order**
+
+1. Answer what Goaterino asks for first, it goes before everything below.
+2. **Notification panel** (`notification-panel-fix`, 5d18897): open the pull request (user's OK needed). Without the fix a hang in the first start, with it 3 of 3 fine. Text: `upload/pr-notification-panel.md`.
+3. **Ban on clearing woods** (`interdiction_recolte`, 2c5169f, macOS only): the difference showed in 1227-192158 and again in the control 1228-105449 (`m_aChopBehaviors`, turn 101); none of the open pull requests fixes it. **The fix has never met a ban
+   in a game.** Run `do=ban@83` with the fix and without (command in journal/sync.md, "Now"), then Windows sites, review, pull request.
+4. **#36 on the Mac:** it keeps the sync hash cache off, because `messages_retenus_mac.rs` and `executions_mac.rs` both check the whole function `0x848ba0`. Reported on #36. One of the two checks has to accept the other's change; offer it if OzrielTheLost agrees.
+5. **The user plays `event_limit=350`** (item 1 below). Nothing on the speed goal ships before that.
+6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
+7. Trade window (`accord_essai`, 74e1ffb): never run. Razed city (A1, below): product code missing.
+
+**Decisions of the user still open:** drop our Pyramids fix 42e8243 for #40 (recommended: #40 passed and covers more, only one can be in a build); whether pull requests may still be opened without asking (the permission was for 2026-12-28).
+
+**Pull requests of OzrielTheLost (31, 32, 34 to 37, 40), tested on Apple Silicon on 2026-12-28.** Reports posted on #34, #36 (with a correction) and #40. Read them before starting a sync fix. Numbers: journal/sync.md.
+- One build of all seven plus #44, #45 and #46 (`oz-all`): 2 matches with 3 seats, 39 turns, a restart and a rejoin each, 0 desyncs. `AI::CityBuild` differed 0 times with `macos_essai=on`, 2 times without.
+- #36 installs on Apple Silicon only with #46. #45 and #32 conflict in `relecture.rs` (Windows): with both, #32's early return must go and its `CONVERSION_FIX` must stay behind the setting.
+- 31, 32, 35 and 37 have no Mac switch of their own. Not tested: a Mac with a PC, Intel Macs.
+
+**Known traps**
+- The host crash while loading (`GameCore_XP2.dll+0x83754`) was our harness, not BGE: a lobby countdown of 0 s started the match twice (5 of 5 crashed, 0 of 6 with one launch). `civ.py` now shortens only the first countdown.
+- GitHub takes no `.Civ6Save`, only zip; a new upload answers 404 for some seconds. Clean a save with `bug_tools/clean_save.py` (branch `bug-report-tools`) before it leaves this Mac.
+- **While GeForce NOW is open** it holds the Steam login: never open, restart or sign in to Steam then. Single player works with `CIV_OFFLINE=1`, two players do not.
+
+**Community:** BBG's Discord "Better Balanced Game Mod" is also BGE's; the user is a member. Channels `bge-changelogs`, `bge-feedback`, `bug-reports`, `beta-build-feedback`. Merges in BBG: Pebbleton2. Never write there without the user's OK for the text.
+BBG 7.6.1 beta (22 Dec) still has the 4 lines that #690 replaces.
+
+Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The games of all agents wait for one another (lock in `civ.quiet`). The user's focus: **desyncs and the speed of late turns.** One topic at a time.
+
+**Topics in detail** (paused unless named under "Next steps")
+
+1. **Limit for held animations: `event_limit=350`** (`testbed-late-speed`, `journal/late_speed.md` there, build `late-3`). Per block of one player: normal speed for the first 175 ms that the game is held, then
+   units 8 times faster; scenery, leaders and icons keep their time. 2 runs of each version, single player, end states all equal per save:
+
+   | version | `late_t136`, 6 turns | `late_t121`, 5 turns |
+   |---|---|---|
+   | normal | 5.22 and 5.23 s | 6.45 and 6.56 s |
+   | `event_limit=350` | 4.07 and 4.08 s | 4.42 and 4.42 s |
+   | units 8 times faster (`event_speed=8`) | 3.64 and 3.63 s | 3.87 and 3.80 s |
+   | whole picture 8 times faster (`early-ai-1`) | 3.69 and 3.67 s | 3.80 and 3.81 s |
+
+   **Missing: the user has not played it** (`tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 late-3`). Open: jumps on long routes, a leader talk while units are fast, wars, two players.
+   All animations of all players at once is not possible: the game starts none while Game Core computes.
+2. **`slow_log=350`** (same branch and build) writes every wait over the limit with its cause, `tools/slow_sum.py` adds up the runs. No "unknown" so far. Longest: fights between two apostles (0.85 s), an
+   apostle's walk (0.61 s), missionary (0.58 s). With the limit only the computing of one AI is above it (up to 0.48 s). Use it in all runs from now on; not tried with two players.
+3. **Root causes of differences between players** (rule in HANDOVER: causes, not repairs; every run with BBG #690).
+   - Congress: the synchronized random numbers part 4 to 9 turns before the congress in 4 of 4 matches without #690 (first on turns 92, 93, 93, 97), in 0 of 3 with it. The congress is only a late symptom. Nothing to add
+     to #690. From now on every multiplayer run compares the random numbers each turn (`testbed-congress`, being built).
+   - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
+     A1, **paused, cause found**: once a city is razed, the requirement "city razed" is always met, so the game drops it and the save lacks it; loading makes it new as "not met", and the AI opinion loses whom it is about. By the
+     code 5 effects can be lost (razed: seen; culture bombed, 3 for liberated cities: not seen). A fix as a test hook: 0 effects differ after a rejoin (1227-210313), the control had the fault. No desync from it seen. Missing:
+     product code on top of `testbed-sync-relays`, the other effects, Windows sites. Next command: `journal/congress.md` on `testbed-congress`, "21:15 A1".
+   - **Fixes in test builds** (`testbed-sync-relays`, details `journal/sync.md` on `testbed-sync`), only active when every machine announces them. Windows: they compile, none was run, only the culture AI fix has its Windows sites.
+     - Culture AI and remembered roads after a load: one game restarted on turn 90, first check 25 archives before (1227-185653), 0 now (1227-192158, 1227-203735). 3 seats with a rejoin: 0 after it (1227-192825).
+     - The AI's rating of the Pyramids: parallel jobs read a number that another job renews at that moment; no reload needed. Fixed: 0 of 20 checks differ (1227-204702), before in 3 of 3 runs of that save. One run so far. Changes
+       the AI's choice slightly; active in single player too, for simplicity (user, 2026-12-27).
+     - World Congress bans clearing woods: the game leaves yield and amount unwritten, so chance memory is compared (turn 101 of 1227-192158). Fix built, not yet seen working.
+     - `AI::Targets` (an open trade window teaches the AI on one machine only): fix built, not run. Barbarians' behaviour tree: diagnostic build queued.
+   - State of every fix with the next command: `journal/sync.md` on `testbed-sync`, "Now". Not run yet: the acceptance test with all fixes and the repair really off.
+   - **Trap:** `reparation_synchro=off` works only in builds with the feature `diag`. All runs up to 1227-204702 had the repair on: a 0 is valid and so is the first check after a restart, later counts above 0 are with repair. The final
+     proof needs a `diag` build.
+     Rare: B1 BBG hooks counted per living player.
+   - Do not watch the clips (user).
+4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): about 0.2 s a turn in single player, end states equal 8 of 8 per save. **Next, after the 10-AI saves:**
+   `mp_calm_t76`, option on the host only, 24 turns. Keep it if there is no desync and at least 0.2 s of 1.67 s are saved, else drop it.
+5. **Game of 10 AIs** (`testbed-ai-game`, `journal/ai_game.md` there, saves `ai10_t*`, one a turn): finished, Canada won on turn 225 by diplomacy. Its scenarios load with 1 player (30, 75, 100, 210, 217,
+   and 219 instead of 222 for the end). In the older 1-player boots no unit moved on turns 76, 101 and 211: the bot ordered too early, repaired. **Next, after the congress:** 2 players on `mid`, `congress`,
+   `war` (each had an alarm, two of them false), `late`, `end`.
+
+**Done since the morning**
+
+- **The 7 reloads of the player's own match** (turns 61, 63, 64, 66, 68, 74, 75; `testbed-reloads`, `journal/reloads.md` there): all lead back to BBG's camp shuffle, which #690 fixes. Shown for 61, 63 and 68,
+  well supported for 64 and 66, inferred for 74 and 75. It returns because the local generator is neither saved nor compared and survives a reload. None was unnecessary. #690 is not tested in a real match.
+  Left over: on 66 and 74 nearly everything differs one turn after a repair in place, perhaps an incomplete repair. Chase it only if real differences are still repaired in place with #690.
+- **Chart of the wait over a game** (`testbed-early-ai`, `tools/wait_curve.py`): seconds a turn without and with `event_speed=8`, `background_saves`, `quick_updates`: turn 2 0.8 and 0.6, 25 1.2 and 0.8,
+  49 1.5 and 0.9, 76 5.0 and 2.3, 101 5.7 and 2.8, 111 5.0 and 3.0, 121 7.3 and 3.6, 136 5.1 and 3.3. Two different games (to 49, from 76), 2 to 4 turns each. Animations are most of it; the AIs compute 0.06 s
+  at the start and 1.2 s at the end. Draw it again from the game of 10 AIs.
+
+**Next**
+
+- Reload by volume on Mac hosts (`resynchro_volume`, active since #46): it counts AI caches and visibility too, a returning player needed 482 of 500 KB. #45 and #31 take most of the worry away. Better: ignore `AI::*`, `BehaviorTree`, `Control::*`, `Visibility::*`.
+- **Bug in BGE's `main`, Windows only, found while reading:** `production_modifiers` and `progression_unites` clear `ST_POL` when their hooks are missing, but `vision_guerre` runs later and sets it again. Own small pull request.
+- Gaps of the Mac version, left from the survey of 28 December: other loading speedups of Windows (journal/mac_loading.md; `liste_parties` built, see the end of this file), pictures of team pings (`BGEPings`: the host leaves the mod out as soon as a Mac plays), points of `analyses/macos/TESTS.md` with a Mac and a PC.
+
+**Started, not finished**
+
+6. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`, nothing with two players. **Not to be shipped like this:** the user played it on 2026-12-27 (`tools/play.py`
+   on `testbed-early-ai`). It speeds up the whole picture, so leader talks, windmills and city icons race; their own moves were fine. Item 1 replaces it; in `late-3` the option speeds up units only.
+7. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
+   written, an independent review, a branch of its own on `main`.
+8. (Notification panel: next step 2.)
+9. (Relays for Apple Silicon: open as #46.)
+10. **Terrain random numbers** (`c0d8e19`): on hold, 6 of 6 rejoins desynced with it.
+11. **Harness**: all `Harness:` commits of the side branches are in `testbed` since 2026-12-28 (0ac00a7). Start new harness branches from `testbed`. `wip/` is unfinished, take pieces only.
+
+**Dropped or on hold** (do not start again without a new reason)
+
+- **AIs during the player's turn** (`early_ai`): stuck at the first talk of an AI in 2 of 2 runs. On hold, [journal/early_ai.md](journal/early_ai.md).
+- `quick_updates` (0.1 s or less) and `parallel_saves` (no gain, `background_saves` replaces it for autosaves): recommended to drop, the user has not objected.
+- **The fix of BBG #690 inside BGE**: only if BGE already patched BBG (user, 2026-12-27). It does not: BGE adapts to BBG's interface, but changes none of its gameplay scripts. Not started; #690 stays the way.
+- `multi_t107` and its crash at turn 109: closed, the save lacked its mods.
+
+**Where the speed goal stands:** `late_t136` 5.2 s without options, 4.1 s with `event_limit=350`, 3.6 s with units 8 times faster (all with `background_saves` and `quick_updates`). Of the 4.1 s, about 2.1 s are
+computing, 0.7 s animations, 0.65 s the handover between players. 10 times faster is not in reach without less computing or AIs that play during the player's turn.
+
+## Pull requests already open
+
+The user's own, opened on 2026-12-26. Both fixes are in the default configuration. Check each run's build and BBG override.
+
+| pull request | what it fixes | in our tests |
+|---|---|---|
+| [BetterBalancedGame#690](https://github.com/CivilizationVIBetterBalancedGame/BetterBalancedGame/pull/690) | Synchronized camp shuffles and turn-based Civilized chances. Resume and rejoin results published. Civilized and Windows remain untested in game | `builds/bbg-pr690`, read by the test games instead of the installed file (`shim.m`, `CIV_BBG`; `CIV_BBG=none` for BBG as installed) |
+| [Civ6-BetterGameExperience#45](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/45) (was fork#1, closed) | Fix desync after a reload or rejoin: AIs forget their World Congress plans (`culture-ai-after-load`, 6addd33), reviewed twice, opened on the main repository on 2026-12-27 | not in `builds/baseline` yet (`builds/pr-cult-n2`) |
+| [Civ6-BetterGameExperience#49](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/49) | Tools for bug reports: compare random numbers, check a save, clean a save (`bug-report-tools`, e863fa6), reviewed twice, opened 2026-12-28 | 36 tests; a cleaned save loaded and played 4 turns |
+| [Civ6-BetterGameExperience#48](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/48) | Mac: startup logos skipped by default (`mac-skip-logos`, da3ddea), opened 2026-12-28 | build `pr-logos`; start to menu 20.5 to 8.8 s, 13 starts, none hung; only for a release that has #43 |
+| [Civ6-BetterGameExperience#47](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/47) | Mac: two pauses on the loading screen (`mac-loading-pauses`, 0ea8ed8), opened 2026-12-28 | build `pr-loading`; turn 136 save 13.6 to 11.5 s, again 11.8 to 10.5 s (2 starts each); two matches with one game on the old pauses: random numbers equal on 11 turns each. Assembly wrapper read by the orchestrator only |
+| [Civ6-BetterGameExperience#46](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/46) | Apple Silicon: queue flush, sync hash cache, sync notes with sync repair were never installed (`mac-relay-room`, 4d491e0; was `8704156`), reviewed, opened 2026-12-28 | build `pr-relays`; 5 matches, 150,138 hashes, 0 wrong (1228-085143 to -091255). A normal return needs 482 of 500 KB before a reload of everyone: merge #45 first |
+| [Civ6-BetterGameExperience#44](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/44) | macOS crash in a TBB thread (`__cxa_pure_virtual`), the one known from real matches | in `builds/baseline` (source 5a2fe5d, the same code). **Not** in `main-fed7526`, `pr-terrain-rng` |
+
+All open and mergeable on 2026-12-28, 16:30, no review yet. On our fork the tests of #45 to #49 passed. Check the build when one changes. The Martyr draw in `scripts/bbg_unitcommands.lua` appears inactive in installed BBG 7.5.1.
+See the [script and manifest checks](journal/sync.md). No condemnation was played.
+
+## On the way to a pull request
+
+| improvement | commit | repository | what is missing |
+|---|---|---|---|
+| Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
+| Notification panel emptied completely, "clear all" button rebuilt | 5d18897 (code `77612a3`), branch `notification-panel-fix`, worktree `.worktrees/pr-notifications`, on `fed7526` | BGE | the user's OK; tried in the game on 2026-12-28 |
+| `background_saves` (off by default, Apple silicon) | `4f22592`, branch `testbed-save-bg` | BGE | loading such a save, quitting and loading meanwhile, review, a branch on `main` |
+| `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
+| `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
+| `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | replaced by `Now` 1, unless that proves impossible |
+
+### event_speed, before the pull request (only if `Now` 1 fails)
+
+Review of 2026-12-26: no sign of a desync and the turn timer uses the system clock, both by reading only. In the game:
+
+1. (In work.) A pair on a second late game: time and final state. `late_t136` was measured again at 4.06 s with the option, same final state; without it only once.
+2. A turn played by hand: own moves and fights at normal speed, those of others faster after ending the turn. Watch camera, sound, interface.
+3. A nuclear strike by bomber and by missile with `wmd_accel` on: normal speed afterwards.
+4. (In work.) Two players, simultaneous turns, the option on one machine only: no desync in 40 and 60 turns. A turn timer is not tested.
+5. Back to the menu, load another game, quit. Quitting is clean in all runs so far.
+
+## Open work
+
+### Variety: bugs that need a certain leader, map or setting (draft in `tools/variety.py`, preview only)
+
+Many desyncs only show in rare situations: the camp desync needs a camp to be placed, the Martyr one a condemned unit with that promotion. Repeating one save
+finds none of the others. So **new test games should differ from each other**, and rare events be provoked instead of waited for.
+
+1. **Read first, it is the cheapest.** Search BBG and the other installed mods for what can differ between two machines: `TerrainBuilder.GetRandomNumber`,
+   `math.random`, `Game.GetLocalPlayer` in gameplay code, values kept in script variables (lost on a rejoin), the order of `pairs`. First pass over BBG 7.5.1:
+   three uses of the first (two fixed by #690, Martyr appears inactive), none of the second. The Macedon timer, a script variable, is kept in a property of the player and
+   read again on loading, so a rejoin is fine. Other variables, the other mods and SQL are not looked at.
+2. **All leaders, none is taken as safe.** Each of the four layers can be the cause:
+   - *BBG, existing leaders:* most changes are in its data files (`sql/Base`, `XP1`, `XP2`, `NFP`, `LP`, `DLC_*`), so nearly every leader differs from the plain
+     game. Code of their own in the scripts too, so these first: Mvemba, Qin (Unifier), Gilgamesh, Ludwig, Julius Caesar, Wu Zetian, Hammurabi, Basil; Inca,
+     Sumeria, Macedon, Byzantium, Russia, Mali, Canada.
+   - *BBG, new leaders* (`sql/BBG_Expanded`: Te Kinich, Trisong, Ahiram, Al Hasan, Thule, Olympia, Vercingetorix, Spearthrower, Goths, Austria, Taino,
+     Stanislaw): they need the separate mod "BBG Expanded", not installed here. **Left out, decided by the user on 2026-12-26:** install it only if reading the code points to a bug.
+     Read on 2026-12-26 (BetterBalancedGameExpanded acbf5c6): none found. Of its 12 gameplay scripts 4 are empty and in the others every hook that
+     starts them is commented out; no unsynchronised generator; the one SQL file with `random()` is not loaded. The effects are database modifiers run by
+     the game itself; those tables were only searched for random and chance, not read line by line. Look again only when a new version has scripts.
+   - *BGE:* rewrites functions of the game that depend on leader and civilization, such as `improvements.rs` (may this player build this improvement: traits,
+     remembered for each player). A wrong shortcut may show with one leader only. Such options have a mode `verify` that computes both ways and counts
+     differences: **run varied games with it, it finds errors without waiting for a desync.**
+   - *The plain game:* assume it has bugs of its own, in any leader's ability. Its Lua uses the unsynchronised generator for maps and in a few
+     windows, which is no danger in itself; its compiled code is not searched.
+3. **Settings read by BBG's scripts:** `BARBS_SETTING` (2 = more camps, 3 = "Civilized"), `BBCC_SETTING`, `BBCC_SETTING_YIELD`, `VICTORY_TRADITIONAL_DOMINATION`,
+   `TRADITIONAL_DOMINATION_LEVEL`. Then map script and size, disaster intensity, city-states, number of AIs, game modes. What multiplayer groups commonly
+   use comes before the exotic.
+4. **Harness:** `new_save <name> <turns> <settings>` already takes settings; leaders and map are missing. Wanted: a run that draws leaders, map and settings
+   from a seed, writes them into RUNS.md, plays about 30 turns with a and b, then a rejoin and 10 more. The seed repeats a failure. Vary everything at
+   once, and only after a failure take things away one at a time.
+5. **Provoke events** through FireTuner on both machines alike or, better, with a save just before them: condemn a Martyr, religious fights, disasters,
+   captured cities, nukes, wonders, great people, emergencies, congress. One save for each, kept as a regression test.
+6. **Whose bug is it?** Repeat a failure with the same seed: with BGE's options off, then without BBG, then the plain game. That decides where the fix goes
+   (a bug of the plain game: through BGE). The harness needs a way to start without BBG and with all options of BGE off.
+7. **Coverage table** in journal/sync.md: which leaders, maps, settings and events have run without a desync, and how many turns.
+
+Speed the same way: a result counts once it holds on at least two different late games, as the share of AIs, city-states and units differs.
+
+
+**Sync**
+1. Test Civilized separately. The turn 6 absence already covers a missed camp shuffle followed by another on turn 7.
+2. Decide whether the BGE reset still helps once BBG #690 is installed. Check mixed builds.
+3. A bot that uses governors, policies, religion, envoys, trade and diplomacy (`tools/bot_next.lua`, never run).
+4. (First ones done with 60 turns, see `Now` 1.) Matches of 50+ turns with several seeds, reloads, a player leaving and coming back.
+5. **World congress differs between players** (seen by the user in real matches). Leads 1 to 3 in journal/streams.md. Not reproduced, cause unknown.
+6. Stuck turn 59 of a real match: guess in journal/sync.md, a log of the client is missing. See 7, possibly the same cause: same ENet warning. macOS no longer has the network log of that hour.
+7. **A match hangs for good when a player's network address changes** (1227-190156, the user unplugged the wired adapter). LAN matches only: ENet drops packets from a new address without a word and never gives a player up; Steam matches
+   drop the player after 20 s. Turn 59 of the user's match was a LAN match and fits too (guess). Fix approved: BGE takes over the new address with a key for each link, and says so after 20 s of silence. **Paused**
+   (2026-12-27, 21:10): code `testbed-reconnect-fix` 9b0c841, build `reconnect-6`. All 5 simulated changes with 2 games on one Mac heal in 3 to 4 s (1227-210102); the old build hung in the 3 it was tried with (1227-201429).
+   One player without the fix: as today, plus the message (1227-205123). **Reviewed 2026-12-28, not ready:** its README promises more protection against strangers than there is, `actif=off` is ignored, never run on two machines, 2,089 lines. The reviewer's test `att_relay_takes_the_place` belongs to the repair. Also missing: 20 plain turns, 3 games, a move while a save is sent. Windows: compiles, not run.
+   Next command: `journal/reconnect.md`, "Now".
+
+**Crash**
+1. (Closed: the crash at turn 109.)
+2. Pure virtual call on a TBB thread, the only crash known from real matches (2 reports): BGE #44, see above. Probable, not proven.
+3. New crashes on the saves of `grow`.
+4. **Notification panel of the game: hang or crash, fix tried in the game (28 December).** `CIV_GAME_NOTIFICATIONS=1 civ.py bench multi_t76 5`: `main-fed7526` hung at the end in the first start
+   (`0xa86fa0`, the function known from before), `pr-notifications` 3 of 3 ok with the same state (7fa12311269d). "Clear all" looked at and pressed by script. Text: upload/pr-notification-panel.md. Before that: `ClearNotifications()` in the game's
+   `NotificationPanel.lua` calls `ReleaseNotificationEntry` while it walks the same list with `ipairs`, so stacked notifications keep an entry. The panel
+   then destroys its controls, and the next callback on a dead one loops for ever or writes into freed memory
+   ("memory corruption of free block", noticed anywhere, often in libcrypto).
+   - Seen: `multi_t76` at the end of autoplay, 7 of 7 runs that finished their turns (the perf journal's 8 of 8 counts one that stuck earlier), also with `builds/baseline`. So not from BGE's speed options.
+   - In the testbed only: `bench` clears until nothing is left (`CLEAR_NOTIFICATIONS` in `civ.py`, commit `18eff00` on `testbed-perf`). 16 of 16 clean since.
+   - Fix `77612a3`: BGE wraps `ClearNotifications` and releases what the game left. It also repairs BGE's own "clear all" button, which was used
+     again after the same destruction. Offline test: passes with the fix, fails without either part. The orchestrator read the diff and repeated the tests.
+   - Reach, by reading only: a change of the local player (autoplay, hotseat with about 4 or more stacked notifications). No trigger found in
+     normal turns of single player or network matches. Loading and rejoining are open. No crash report of a real match is linked to it.
+
+**Speed**, in this order
+1. **The waits between players** (assessed 2026-12-27, nothing built). The exe asks Game Core for the next player only once Game Core is idle and all events are played (`0x10138f850`),
+   so animations and computing never overlap. `multi_t76`, a turn: 5.03 s, 0.76 s of it computing; with all options 2.30 s. Quick movement and quick combat are on already. Candidates:
+   a. others' animations over at once or at the same time (in work, `Now` 1); b. several players in one go when nothing visible happened between them (now about
+   18 to 45 ms of frames for each of 17 players even without animation); c. computing the next player while the last one's animations still play. c is the real parallel one and the riskiest: the
+   map lags behind the state, and the refresh of the interface's copy (`0x10138fe60`) waits for held events. First a and b.
+   **Match between humans with city-states only** (assessed 2026-12-27): first no reloads, then the sync check, then the city-states. The player's match with 2 humans, turns 60 to 74 (network log, whole
+   seconds): 9 normal turns about 3 to 6 s, sync 0 to 2 s, others 2 to 5 s; 6 turns with a reload of everyone about 18 to 22 s. With 11 humans the check alone was 11 to 12 s (below); its cure, the hash cache,
+   is on for Windows hosts since BGE 0.15.0 but never installed on Apple Silicon hosts: `8704156` matters there. Two-player test: 9 city-states 0.55 s of 1.63 s, 0.21 s of it computing.
+2. **Measure a network turn, by part**: AIs, waits, sync check. BGE's analysis of a real match with 11 humans
+   (`analyses/passage_de_tour_reseau/README.md`): turns 50 to 54 took 14 to 17 s, of which **11 to 12 s were the sync check**; after a player came back 59 to
+   97 s. Our bench plays alone and does not see this part. Its proposals: the host's hash cache, larger pieces, a new Steam layer.
+3. Read `rollover/README.md` before profiling again: Windows measurements of the same question, with fixes that BGE already has. It found a
+   cascade of war declarations (2.7 s of one 9 s turn) that computes the yields of every city again and again (`rollover/cascade_guerre.md`).
+4. (On hold.) AIs during the human's turn: one hook starts them, but the first talk of an AI stops everything. [journal/early_ai.md](journal/early_ai.md)
+5. AIs that think less often (option, all players with BGE): which decisions cost most, and how much weaker do they get?
+6. Benchmarks that match real games: single player with the defaults (small map, 6 players, 9 city-states, Prince); multiplayer with several humans,
+   BBG and simultaneous turns. What is popular there exactly still has to be checked (community lobbies), not guessed.
+
+**Harness**
+1. Finish `wip/`: runs overlap and only speed runs are alone (the queue is the bottleneck), dialogs are closed and retried, every run ends with a
+   reason.
+2. `grow`: switch the victories off, save every 5 turns. Late single player saves exist (`late_*`, to turn 136), a late multiplayer one is in work (`mp_calm_*`).
+3. The reference game: AIs only, turn 1 to the end, a save every 5 turns, once the baseline has enough fixes. The user or a review decides when.
+4. Boot took 21 s, 9 s without the logos (#48): about 8 s load every graphics library (`ArtDefManager`, exe `0x1017886e4`, one worker does most of it), the rest is
+   not explained. Easy wins only.
+5. x86_64 (Rosetta) is not covered by the FireTuner patches.
+6. A rented Windows machine, once something is worth testing there. Needs a graphics card. Before renting, check: may the user's Steam account run
+   there beside the Mac, does Windows have the same game version as the Mac (1.0.12.54 here, BGE's Windows notes name .58 and .74), and does the
+   testbed have to be ported (`shim.m` and the start are macOS only)?
+
+Waiting, no pull request: `mac-match-list` (2cfd1cb, build `pr-list`, text ready). Works, but the real list here (17-23 matches) stalled only 163 ms, 74 ms with it; 72 invented matches 571 to 50 ms. Open it when somebody on a Mac reports the freeze.

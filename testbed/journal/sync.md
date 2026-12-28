@@ -1,0 +1,524 @@
+# Journal: desyncs and stuck turns
+
+## Now (2026-12-27, 21:20)
+
+- Stopped on order to do fewer things at once. Only one thing goes on: **a pull request for `analyseurs_charges`**, branch `culture-ai-after-load`, worktree `.worktrees/pr-culture-ai`.
+- All fixes below are commits on `testbed-sync-relays` (worktree `.worktrees/sync-relays`, HEAD 30e8fbc), not pushed. Each has its own bit and off switch (`<name>=off`), all under POL. **Windows: none of them was run.**
+- Every run: BBG #690 (needs `CIV_CONTROL=1`; never `CIV_BBG=none`), Online speed, one lock with the other agents.
+- **`reparation_synchro=off` works only in builds with the feature `diag`.** All runs with sync-relays-1 and sync-src-* below 6 had the repair ON, whatever their command says. A count of 0 stays valid, and so does the first check after a restart. Later counts above 0 are with repair. For a build without repair: `tools/build.sh` without `--no-default-features`.
+- Two matches with the same save and seed do **not** repeat (their random numbers part at the congress on 81), so two matches cannot be compared to show that a fix leaves the AI alone.
+
+### Where each thing stands
+
+`C` stands for `cfg=reparation_synchro=off,sync_notes=debug`; every command is `python3 -u testbed/tools/congress.py …` from `.worktrees/sync` with `go=1 until=random`. sync-src-6d has all six fixes and the repair really off.
+
+| fix | cause | commit | shown | missing, next command |
+|---|---|---|---|---|
+| `analyseurs_charges` (1), macOS and Windows | the game empties four fields of `AI::CultureAi.m_resolutionAnalyzers` after reading them, also from a save | 6a7e5f5, c3c499c | below, 21:25 and 21:10 | review, then the pull request |
+| `routes_memorisees` (2), macOS | a loaded game rebuilds the routes players remember | c9ebb80 | 192158 (sync-src-3): 0 after the restart; without it 191308 | with 4 and all others: `103 save=cong_calm_t81 seed=21 build=sync-src-6d C do=reboot@90` |
+| `couche_commune` (4), macOS | the shared map layer is told what is built, not what disappears | e59eea2 | same runs; 192825: rejoin@85, 0 on b and d | same command |
+| `interdiction_recolte` (8), macOS | a ban on clearing stores no yield and amount, the entry keeps stack memory | 2c5169f | cause read in the code and seen in 192158; **the fix has not met a ban in a game** | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C do=ban@83`, then the same with `,interdiction_recolte=off` |
+| `charges_batisseurs` (16), macOS | race between threads while cities rate the Pyramids | 42e8243 | 204702 (sync-src-4, 3 seats): 0 at 20 checks; without it 193210, 193510, 202554 differed with the same save and seed | one more match with sync-src-6d |
+| `accord_essai` (32), macOS | rating a deal in the open trade window writes cities into `AI::Targets` of the AI, on that machine only (read in the code) | 74e1ffb | unit tests only | `85 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C,accord_essai=off do=trade@82+trade@83` must differ, without the switch must not. `do=trade` itself was never run. |
+| A3, `BehaviorTree.m_definitions` of player 63 | open: links of a node's fields or lengths of the tables | none | nothing yet | `103 save=cong_calm_t81 seed=21 build=sync-diag-4 C,diag_arbres=on do=reboot@90`, then compare `diag_arbres_*.log` in the `bge` folder of a and b |
+
+- **Acceptance test, not run:** all fixes, repair really off, 0 at every check: `103 save=cong_calm_t81 seed=21 build=sync-src-6d C do=reboot@90` and `103 save=cong3_t81 seats=3 seed=33 build=sync-src-6d C do=rejoin@85`.
+- **Control that the fixes leave the AI alone, not run:** one match with other bits on each machine: `97 save=cong_calm_t81 seed=22 build=sync-src-6f C,sources_ici=47 cfg_b=reparation_synchro=off,sync_notes=debug,sources_ici=1`. Bit 1 must be on both (21:10); 16 is left out, it changes the rating of the Pyramids on purpose. Expected: only Visibility.
+- Single player with all fixes, not run: `python3 testbed/civ.py bench late_t136 5 <builds>/sync-src-7d`.
+- Order of the user: the fixes are always active, also in single player and hotseat (30e8fbc). In a network game only those every machine announces.
+- Diagnostics for the above: `testbed/wip/` (`a3_trees_diag.patch` with `diag_arbres_mac.rs`, `pyramids_diag.patch` with `diag_pyramides_mac.rs`, `sources_forced.patch`; all apply on `testbed-sync-relays`; `diffs.py <run>` lists what differed per turn).
+- Missing for Windows: listed per fix at the top of `proxy/src/sources.rs`.
+- Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
+
+## 2026-12-27, 21:50 Reproducers for BBG #690 and BGE #44, the bug without BGE
+
+Sections "How to reproduce", save and zip are in `BetterGameExperience/testbed/upload/` (`pr690.md`, `pr44.md`, `bbg690_barbarian_camps_t3.*`, `civilized.lua`). Nothing uploaded.
+
+- Save: `sync_camps_t3` with the Steam ID (14 times) and the player's Steam name (8 times, found by the scan) replaced by placeholders of the same length. The packed part is unchanged and holds neither, also not in UTF-16 or as a number.
+- **A save with foreign IDs keeps the seat of its host: the match does not start until the host removes that player** (X in the lobby, `Network.KickPlayer(0)`). Host and client then sit in slots 1 and 2.
+- `builds/no-bge`: two empty libraries, so the game runs without BGE. b leaves on turn 4, a plays it alone, b rejoins on 5 without a restart, then on to 11.
+
+| BBG | run (1227-) | result |
+|---|---|---|
+| installed (`CIV_BBG=none`, a control) | 213502 | desync at turn 8; RandCalls.csv differs from turn 8, right after `AddBarbCamps`; b loaded the whole match again on 8 and 10 (16 s a turn) |
+| #690 | 214212 | ok; shuffles on 6 to 10 equal (64, 62, 55, 44, 65), only the rows of turn 5 are missing at b; no reload |
+
+- So **BGE is not needed for the bug** (1 of 1). Without BGE GameCore was at another address after the rejoin, so it had been unloaded.
+- Two starts without a result: 1227-212602 (the harness asked for slot 1, b was in 2), and one where a was gone during the load, no crash report, its log was lost.
+- `RandCalls.csv` needs no option: GameCore creates and enables that log itself, on Windows too (`1805d7c60`); seen with `EnableGameCoreEventLog 0`.
+- Test `race` of #44 at f1b38d7: 78 early waits in 390,783 rounds, 0 in 399,339 through the queue. Beside three games only 4,876 rounds and 0 early waits: no evidence, run it on an idle Mac.
+- `Check_Barbarians()` with "Civilized" outside the game, one player rejoining: about 1,590 of 2,000 games differ, 0 with #690. Not tried in the game.
+
+## 2026-12-27, 21:25 The pull request branch for the culture AI
+
+Branch `culture-ai-after-load` (first a452a19, now 522a1ff, on origin/main fed7526), not pushed. The fix is a fourth part of `partie_chargee`, always on with POL, no setting, no announcement per machine. Windows: `cargo check` only, not run.
+
+| run | build | match | archives that differed |
+|---|---|---|---|
+| 1227-210809 | pr-cult-d (branch, repair really off) | `cong_calm_t81`, restart on 90, to 101 | 90: 7 Visibility; then 0 at 10 checks |
+| 1227-211253 | pr-base-d (origin/main, same) | same | 90: 16 CultureAi, 10 Visibility; 91 to 100: CultureAi of one player at every check |
+| 1227-211739 | pr-cult-n (normal build) | `cong3_t81`, 3 seats, rejoin@84 | no CultureAi; 82: CityBuild (Pyramids), 84: 6 Visibility. No control of the same match |
+| 1227-212041 | pr-cult-n | single player, `late_t136`, 3 turns | ok, no crash |
+
+- Congress on the loaded turn 81: AIs without a choice 72 of 378 lines on origin/main, 0 with the branch.
+- Without the fix, every completed run of `cong_calm_t81` in which a player came back (82, 83 or 90) had 16 CultureAi at the first check: 15 of 15. With it 0 of 3 (192158, 203735, 210809).
+- "Repair off" checked: the log of these two builds has no line `sync repair: installed`; sync-src-4 has it.
+- After a review the commit was amended (522a1ff): a machine without the hooks of `relecture` no longer announces POL. macOS: they count for `ST_POL`. Windows: `relecture` is installed after `vision_guerre`, the last module that sets the bit, and clears it if it fails. A diagnostic `ecouteurs_charges=off` no longer turns the fix off.
+- Last check of 522a1ff, run 1227-213047-congress (pr-cult-n2, normal build): `84 save=cong_calm_t81 seed=20 cfg=relecture_fidele=off,sync_notes=debug do=reboot@82`: no CultureAi on 82 and 83, 5 Visibility on 82, ok. So with the fix 0 of 4.
+- Final text for the pull request: `testbed/upload/pr-culture-ai.md` in the data folder.
+- Not run: missing hooks, x86_64, Windows, any run without BBG.
+
+## 2026-12-27, 21:10 After a load the AIs do not choose in a congress of the same turn
+
+- `cong_calm_t81` and `cong3_t81` load on turn 81 with the first stage of a congress open. **Without `analyseurs_charges` no AI chose an option there: 72 of 378 lines (54 with 3 seats) say `OptionChosen = -1`, one vote each. With c3c499c all AIs chose, 0 lines.** 20 matches without, 7 with it, no exception (`81-stage1-voted.a` of each run folder).
+- Run 1227-205706-congress (sync-src-4f, a with bits 1 to 8, b with none): the congress differed on 81 for exactly this reason: AIs of a chose, those of b did not. It was meant as the control for the AI's play and does not serve for that. From 82 to 96 only one Visibility archive differed at six checks, random numbers equal at all 15 turns (repair on).
+- So this is more than a difference to repair: a player who comes back on the turn of a congress may have AIs that vote otherwise than on the host. That a rejoin does this in a match was not run.
+- The variable is named in the log of run 1227-191308-congress: `m_resolutionAnalyzers`. Its first version (6a7e5f5) never applied to a save.
+
+## 2026-12-27, 20:55 Results of the first four fixes
+
+| run | build | match | archives that differed |
+|---|---|---|---|
+| 185653 | sync-relays-1 (none) | restart on 90 | 25 on 90, 1 on every turn to 102 |
+| 191308 | sync-src-1 | same | 17 on 90, 1 on 91, then 0 |
+| 192158 | sync-src-3 (1, 2, 4) | same | 0 after the restart; six `Player` on 101 |
+| 203735 | sync-diag-2 (1 to 8) | same | 0 at all 13 checks, 90 to 102 |
+| 192825 | sync-src-3 | 3 seats, rejoin@85 | 0 on b and d |
+| 193817 | sync-src-3 | 3 seats, hurt@84 | `Unit 3-1-1310720` on b only, as provoked |
+| 204702 | sync-src-4 (1 to 16) | 3 seats, no reload | 0 at 20 checks on b and d |
+
+- After the ban: other places in the game where a structure is copied from the stack with unwritten parts were searched by script (`testbed/wip/uninit.py`, arm64). Apart from fill bytes and values behind a flag, the ban is the only one found. The script does not see memory from the heap, nor fields skipped in objects.
+
+## 2026-12-27, 20:30 Pyramids: the cause is a race between threads (proven)
+
+`congress.py 91 save=cong3_t81 seats=3 seed=33 go=1 until=random build=sync-diag-2 cfg=…,diag_pyramides=on`, run 1227-202554-congress, BBG #690. The diagnostic build logs every request of the effect (`0x6a3dc0`), every renewal of a city's best improvement, the thread and the calling functions, on all three machines.
+
+- 683 lines on each machine, same calls in the same number. **All requests come from the AI's jobs, none from the interface.**
+- The AI rates the buildings of all cities in jobs that run at the same time on several threads (`0x335308`, then `0x339f48` per tile). The Pyramids are worth the best improvement still to make in any city of the player, and the jobs of these cities renew that number in the same moment.
+- Turn 82, player 2, city 196610: host 4481, both clients 5538. On the host its job came 3 ms before the one of city 65536 had renewed its number: 102012 (turn before) instead of 126076. Exactly this one number then differed in the archive (4561 against 5618).
+- So the guess in the table of 18:47 ("moment depends on the machine") was right, its reason was open; **the interface as the cause is refuted**.
+- Correction for `causes.md` C2: not "only cities of humans", also cities of AIs (AI 5 in the player's match, AI 4 in 1227-185002); always and only the Pyramids; cause is the race above, not the interface.
+- Fix `charges_batisseurs` (42e8243): the numbers are noted before the jobs of a player start, and the jobs use the noted ones. The save holds them, so a loaded game has the same.
+- **It changes the AI a little, also in single player:** on a turn that changes the best improvement of a city, the Pyramids are rated with the number of the turn before. So far each job took whichever was there, mostly the new one.
+
+## 2026-12-27, 20:15 Six `Player` archives on turn 101: the ban on clearing a feature
+
+- Variable `m_aChopBehaviors`, all six majors, run 1227-192158. Client `m_eYield=2065845056, m_iAmount=118`, host `2030472320, 117`.
+- On turn 101 the congress of this match banned clearing woods. The other three matches with a congress on 101 (181828, 185653, 191308) had other resolutions. So neither the restart nor a fix of ours is involved.
+- The effect passes yield -1 and amount 0, but the function that adds the entry (`0x9c0b74`, x86_64 `0x9b7c50`) skips these two for a ban. The entry keeps what was on the stack. Certain from the code.
+- Fix `interdiction_recolte` (2c5169f): the two values are stored.
+
+## 2026-12-27, 19:01 One reload with the repair on: AI::CultureAi of player 8
+
+`congress.py 103 save=cong_calm_t81 seed=20 go=1 until=random build=sync-relays-1 cfg=sync_notes=debug do=camps@82+camps@83+reboot@90+camps@96+camps@97+camps@98+camps@99+camps@100`, run 1227-185653-congress, BBG #690.
+
+- Result ok, random numbers equal on all 19 turns, no desync. The barbarians' BehaviorTree did not differ this time.
+- Turn 90: 16 CultureAi and 9 Visibility archives. From 91 on only CultureAi of player 8, at every check to the end.
+- The host sent all 20 variables of the archive three times and gave up ("stock delta"). The client still found no differing variable. That fits only a reader that changes what it reads: the client reads the host's copy, resets it and compares it with its own reset copy.
+  So the reset of `m_resolutionAnalyzers` is now very likely the cause. The name of the variable is still not in a log.
+- So the repair does not help here. It hides nothing either: each difference is in the log before the repair.
+
+## 2026-12-27, 18:56 Hash cache on, 3 seats, turns 121 to 141; the Pyramids reach a decision
+
+`congress.py 142 save=cong3_t121 seats=3 build=sync-relays-1 go=1 seed=32 cfg=cache_synchro=on,sync_notes=debug`, run 1227-185002-congress, BBG #690.
+
+- Result ok, no desync, no reload of everyone. 101,918 of 101,952 hashes reused for the second client.
+- Host per check: 43 ms for the first client (median, 50 at most), 13 ms for the second (20 at most). So the cache saves 30 ms a turn with 3 seats: works, but nobody notices it.
+- Estimate, not measured: the saving is 30 ms at 5,000 archives for each client after the first. 6 to 10 players: 0.12 to 0.24 s a turn, late in a match with 28,000 archives 0.7 to 1.3 s.
+- **The Pyramids are not harmless.** At the check of turn 126 their rating in a city of AI 4 differed (5326 on b and d, 5248 on the host), and the same two numbers were the price of its order (`Control::Contract.m_extraPresentValue`,
+  `BehaviorTree.m_presentValue`), one check later a tile reservation (`m_reservations`). The game repaired it and the match stayed equal, but another price can choose another order.
+- `causes.md` C2 says "only cities of humans" and names the interface. Both do not hold: AI 5 in the player's match, AI 4 here, always the Pyramids.
+
+## 2026-12-27, 18:47 Causes of the differences
+
+Read from the arm64 GameCore and from the logs of the player's own match (12-26, turns 1-58, no reload in between, before BBG #690) and of our runs.
+
+| class | what differs | cause | how sure |
+|---|---|---|---|
+| AI::Targets `m_knowledgeBase` | an AI knows a city on one machine only | trade screen | data and code |
+| AI::CityBuild `m_buildingEvaluations` | the rating of the **Pyramids** only | read at a moment that depends on the machine | which building: certain. Moment: guessed |
+| Visibility, players | road layer, few tiles | the pass after a load shows today's roads | data and code, field name inferred |
+| Visibility 1000 | improvement layer | removed improvements stay on the running host | data and code |
+| AI::CultureAi | player 8, constant hashes, for ever | the read of an analyser resets its last four fields | code certain, variable very likely |
+| BehaviorTree of the barbarians | `m_definitions`, every turn, same text | links to the shared tables, or their length | narrowed down by the code |
+
+- **AI::Targets.** 24 differences on 11 turns, all in the player's match. On each of these turns the owner of the differing archive is an AI with which one of the two humans had a trade open,
+  and the surplus cities belong to that human and exist on his machine only (turn 30: host talks to 2, 3, 4, 5, and just their archives have the city of player 0).
+  `SendWorkingDeal` lets the AI rate the deal on the machine of the human: `0x768c9c`, `0x427eec`, `0x428350`, `0x4a9dbc`, `0x4a5804`, `0x4a5974`, and there `0x3653e0` adds every city of the partner that the AI does not know yet.
+  Proposal: take the entries out again after a rating that came from the interface, and put entries that were only refreshed back as they were. The human still sees the same offer.
+- **AI::CityBuild.** The table has 37 tiles by 138 buildings. All 30 differing numbers of the player's match are in column 50, `BUILDING_PYRAMIDS`; the same in our runs with BBG #690 (120633, 114135, 144352, 184132).
+  Its effect is one more charge for builders. `AdjustUnitChargesEffect` (`0x6a3dc0`) adds, per builder with charges left, the rating of the best improvement still to make in any city (`m_bestImprovementToMake`, `+0x258`). That rating changes while the turn runs.
+  The task `0x335308` that recalculates hangs on the same event as `m_conversionInfo`, which BGE's `conversions` already treats. Skipping humans as there is not enough: the cities of AI 5 differ too (4 of 22).
+  Proposal: let this one effect use the value from the start of the turn. It changes how an AI rates the Pyramids by a little.
+- **Roads (C1 of `causes.md`).** The pass after a load (`0x82eae8`) runs `0xac9cc8` and `0xac8d8c`: every road of the map (`plot+0x47`) is written by `0xa84dc8` for each player who sees the tile now. The running host writes only when a road is made.
+  Proposal: `partie_chargee` undoes this setter for players other than 1000 during the pass, as it does for improvements.
+- **Visibility 1000 (C1).** `0x737968` puts the new improvement on the tile (`+0x44`) and calls `0x737e8c`, which returns at once for "none". So a removal never reaches layer 1000 and the running host is the stale one.
+  Proposal: write "none" for 1000 there. Then host and loaded game have what is on the map.
+- **AI::CultureAi, `m_resolutionAnalyzers` (A2).** The reader of an analyser (`0x3ea4ac`) reads all its fields and then sets the last four to 0, -1, 0, 0 (`0x3ea5f8`, Windows `180411781`).
+  The other players recalculate them, player 8 does not. A repair goes through the same reader and is reset again. Proposal: skip the reset also during a load; the detour for the re-read in place is already there (`relecture`, both systems).
+  The code is certain; that this variable is the differing one is very likely since 19:01.
+- **BehaviorTree (A3).** The text shows each field's raw index. The hash (`0x868920`) writes the index only if the field is linked to its table and the table is longer than the index, otherwise -1.
+  So the same text with another hash means that links or table lengths differ. The links are lost at each read (`0x33ad0`) and set again by `0x3278c`: after creation from a stream (`0x81ef1c`) and from a listener of the variable (`0x2e62c`).
+  Which of the two is missing after the load: open. Next: log link, length and index of each field for player 63 on both machines. The fix follows from it: link again, or give the table the host's length, at the end of the load.
+- All of them change what the archives hold, so they belong under POL and must be the same on Windows and Mac.
+- Failed idea: the table `+0x4e8` as the per-tile table; it was not needed to find the column.
+
+## 2026-12-27, 18:46 Hash cache in verify, 3 seats, turns 81 to 101
+
+`python3 -u testbed/tools/congress.py 102 save=cong3_t81 seats=3 build=sync-relays-1 go=1 seed=31 cfg=cache_synchro=verify,sync_notes=debug`, run 1227-184132-congress, BBG #690.
+
+- Result ok, no desync, no reload of everyone. 20 checks with 83,848 hashes compared, 0 wrong. In `verify` "reused" is always 0; "checked" shows what `on` would reuse.
+- The host takes 33 ms (median, 40 at most) per client at 3,900 to 4,600 archives.
+- The log still names each difference before the repair: 7 lines, all the Pyramids.
+
+## 2026-12-26, 19:07 Rejoin during a camp shuffle
+
+Same save and players as 18:36. Two LAN clients on one Mac, no process restart during the rejoin.
+Testbed-sync `1311895`, no BGE terrain reset. Logs in `queue/{C2,B2}_rejoin_turn6.log`.
+
+```bash
+B="$HOME/Library/Application Support/BetterGameExperience/testbed/builds"
+CIV_BBG="$B/bbg-pr690" CIV_NOTE="BBG 690, away on turn 6" python3 -u testbed/civ.py rejoin_test sync_camps_t3 none 2 1 5 3 "$B/main-fed7526"
+CIV_BBG=none CIV_NOTE="control, away on turn 6" python3 -u testbed/civ.py rejoin_test sync_camps_t3 none 2 1 5 3 "$B/main-fed7526"
+```
+
+| BBG | post-rejoin runs (1226-) | game state on turns 6–10 | after all reloaded |
+|---|---|---|---|
+| #690 (C2) | 185435, 185633, 185830 | 3/3 clean | unnecessary |
+| installed (B2) | 190032, 190315, 190558 | desync at 10, 8, 10 (10, 34, 10 lines) | 190117 clean, 190357 desync at 12, 190647 desync at 13 |
+
+- `python3 testbed/tools/rejoin_camps.py --before 2 --away 1 --shuffle 1226-{185435,185633,185830}-play` passed all three.
+  Both clients logged 73 draws on turn 4. On 6 a alone shuffled 60 times. Both shuffled on 7 (64, 57, 64 draws
+  respectively). First and third pairs shuffled again on 9 and 10 (65 and 59 draws). Every shared shuffle row matched.
+- B2 checked with the same tool without `--shuffle`. All had `AddBarbCamps` on 4 and 5 on both, 6 on a only,
+  7 on both, then 9 and 10 in the first and third or 8 in the second. Terrain draws are not logged with installed BBG.
+  All three state diffs include the plot hash and barbarian units. After reload, all three had another camp call on both
+  clients on the next turn. Only the first stayed clean across five state comparisons.
+
+## 18:52 The terrain reset alone regresses same-turn rejoining
+
+Installed BBG and `pr-terrain-rng` (`c0d8e19`), same save. All six desynced at turn 6. Only b reset on rejoining,
+after 73 draws. All differences were barbarian units and the plot hash.
+
+| turns away | runs (1226-) | AddBarbCamps on a / b | differing lines | both reloaded, clean on 6–10 |
+|---|---|---|---|---|
+| 0 (D0) | 183805, 184043, 184321 | both 4, 5, 6 | 8 | 183845, 184127, 184400 |
+| 1 (D1) | 184557, 184833, 185110 | 4, 5, 6 / 4, 6 | 12 | 184633, 184911, 185146 |
+
+On reload a reset after 207 draws and b after 134 (D0) or 70 (D1). Both had camp calls on 7, 9 and 10.
+Without the reset the same-turn control was clean 3/3.
+
+## 18:36 Camp draws around a rejoin
+
+One save `sync_camps_t3`, Online, Small Pangaea, `BARBS_SETTING=2` requested, two human slots, four AI.
+Six leaders in the save header are Catherine de Medici, Gitarja, Hammurabi, Laurier, Pedro and Robert the Bruce.
+Both processes start fresh on `main-fed7526`, play from turn 3 to 4, then b returns through the menu without restarting.
+
+| BBG | turns away | post-rejoin runs (1226-) | result | AddBarbCamps on a / b |
+|---|---|---|---|---|
+| installed | 0 | 181354, 181544, 181738 | 3/3 clean over 5 turns | both 4, 5, 6, 7, 9 |
+| installed (B) | 1 | 182449, 182706, 182943 | 3/3 desync at 6, 8 lines differ | 4, 5, 6 / 4, 6 |
+| #690 (C) | 1 | 183215, 183412, 183610 | 3/3 clean over 5 turns | both 4, 6, 7, 9, 10 |
+
+- B, both reloaded from a's save without restarting. 182527 desynced at 7 (21 lines), 182743 and 183019 stayed
+  together for 5 turns. Both games logged `AddBarbCamps` again on turn 7 in all three.
+- C, all three pairs of logs match exactly on the camp and shuffle rows. Each logged 73, 0, 60, 64, 0, 65, 59
+  synchronized shuffle draws on turns 4 through 10 respectively. On turn 5 a logged only the BBG camp check.
+  This tests camp placement after a rejoin. A shuffle during the absence remains untested with #690.
+- The previous 1226-175443 lacked even a post-rejoin camp draw.
+
+## 18:35 Variety, Martyr appears inactive
+
+- In installed BBG 7.5.1 and #690, `scripts/bbg_script.lua:33` comments out the include of `bbg_unitcommands`.
+  The manifest does not load it. `BBGCommand_Burn` is sent only in the legacy UnitPanel, while the manifest
+  selects `unitpanel_bbg.lua`. Run 183215 registered `bbg_script.lua` and no separate unit command script.
+- The draw in `scripts/bbg_unitcommands.lua:142` is inside that dormant handler. Even there the pressure argument
+  is zero. No evidence of a live Martyr desync and no basis yet for changing #690. No condemnation was played.
+  Recheck if the mod re-enables it. Then verify handler execution on both sides before changing the generator,
+  since a synchronized draw on just one machine would itself split the games.
+
+## 18:22 Resume with BBG #690
+
+- On `sync_t3`, five turns, BGE `main-fed7526`, only b restarted. With BBG #690, 1226-182023, -182141 and -182250
+  stayed in sync, as did the control 1226-181912 with both restarted. With BBG as installed, 5 of 5 desynced.
+  Each resume with #690 had 68 synchronized shuffle draws on turn 4. A's log also retains preceding games in the series.
+  No BGE terrain reset was needed in this case. Windows and the original real match remain untested.
+
+## 18:00 Rejoining in the harness
+
+- b leaves through the main menu, a stays on the map, b finds the running game in the LAN list and is back in about 20 s.
+- First attempt (1226-174329) failed by my mistake: `start` waited for a at the main menu and restarted it in the match. Fixed.
+
+## 17:38 Where 7654f5c can split two players who agreed before (reasoned, not run)
+
+1. **A Mac player leaves and rejoins without restarting Civ.** Before: both generators had made the same draws, and still agreed
+   if no camp was added meanwhile. With the fix the one who rejoins starts at 0 and the others go on: they differ at
+   the next camp. Windows with `fresh_gamecore`, and anyone who restarted Civ, should have this problem already.
+2. **One Mac with the fix, one without, neither restarted, same games played together.** Before: same state left over. After a
+   resume, one starts at 0, the other does not. Nothing prevents it: the fix is not behind the POL gate.
+- Not affected, as far as read: a new match (the map seeds the generator after the reset), and a reload of everyone if all
+  have the fix (all at 0).
+- A full cure needs draws from synchronised data on every machine: a reseed each turn, or BBG using `Game.GetRandNum`.
+
+## 17:25 Terrain random numbers
+
+- Cause: `TerrainBuilder.GetRandomNumber` draws from a static generator in GameCore (arm64 `0x1390d88`, x86_64 `0x13dcce0`),
+  seeded only by a new map. macOS BGE never unloads GameCore. BBG shuffles the possible camp tiles with it.
+- Save `sync_t3` (turn 3, BBG 7.5.1, two players), 5 turns, `reload_test`:
+
+| build | restarted | result | runs |
+|---|---|---|---|
+| base | b | desync at turn 4, camp and its 2 units elsewhere: 5 of 5 | 1226-165102, 171016, 171123, 172914, 173026 |
+| base | a and b | ok: 3 of 3 | 1226-170036, 170736, 172754 |
+| fix | b | ok: 4 of 4 | 1226-171702, 171818, 171940, 172058 |
+| fix | a and b | ok: 1 of 1 | 1226-171546 |
+
+- In the fixed runs a's log says "back to their first state (the previous game left seed 0xb028d4ec after 68 draws)".
+- Runs 170158, 170302, 170910 are no result: the harness lost the tuner connection just after a load. Handled since.
+- Failed idea: resume on turn 9 (save `sync_t9`, run 1226-164140, 12 turns): no desync, as BBG had all its camps and added none.
+  Camps are added on turns 3 to 7 of a new match, later only when one was cleared.
+- In run 164140 no archive differed either (`numDeltaArchives=0`): no sign that the other statics GameCore keeps on
+  macOS (counter of GameEffects ids, see analyses/chargement/README.md) matter. One run only.
+
+## 16:55 Three BGE fixes are never installed on Apple Silicon
+
+- `queue flush`, `sync hash cache` and `sync notes` (with it `reparation_synchro` and `resynchro_volume`) log "pas de mémoire
+  exécutable à moins de 120 Mo", in the player's real games too. Measured in every log here.
+- Reason: a `bl` reaches 128 MB, the exe is followed by about 215 MB of its own data, and no free memory was given before it.
+- Work in `patch_mac.rs`: relays go into the empty space after the exe's load commands (7 KB). Commit `8704156`: all three
+  log "installed", and `reload_test` was ok with both restarted (1226-173520) and with b restarted (1226-173649).
+- These features had never run on such a Mac: long matches needed. The hash cache logs "0 reused, 2191 computed" at each
+  sync check, so it saved nothing here.
+
+## 16:55 Stuck turn 59 (logs only)
+
+- The host ended turn 59 at 14:31:53 and waited in `StartGameSyncCheck`. The client still played turn 59 until 14:32:30.
+- Before, 50 minutes without traffic, then "timeoutTime > ENET_PEER_TIMEOUT_MINIMUM / 2 … send_reliable" at 14:30:39 and 14:31:18.
+- Guess: after the pause the link worked only from client to host. No log of the client to prove it. Not a rule of the game.
+
+## 22:15 Host crash after removing the absent player from a save: BGE, not the harness
+
+- Saves for the pull requests: `bge_culture_ai_t81` (BGE main), slot 0 removed in the lobby, host SIGSEGV while loading, GameCore+0x83754
+  = `Game.GetCurrentGameTurn()` with no game object (global 0x1391220 is null).
+- Build with a journal line before every such call in BGE's Lua: the last ones are `partie.lua:577` (host ends the turn of an
+  absent player), then `:520` (`Volume`), then the crash. So `Civ6Proxy_EndTurnFor(0)` very likely ran while the match was still loading
+  and set off a nested `GameCoreEventPublishComplete`. Our tuner had no command in flight (last socket closed 14 s before).
+- With BGE: 3 of 3 crashed (2 `congress.py`, 1 traced) when started 2 s after the removal with the instant countdown; 1 of 1 fine
+  with the normal 10 s countdown and no commands. Why the delay matters is not known.
+- Without BGE: 0 of 5 crashed (2 culture save, 3 camps save), same quick way.
+- Way out for the culture save: host takes seat 1 of the list (swap), client seat 2, then remove "Human", now on a seat of the AI. 1 of 1 with
+  BGE, 1 of 1 without (camps save). Tried with the normal countdown only.
+- Fix idea, not written: `Check` in `partie.lua` does nothing until `LoadScreenClose`. The Windows module has the same shared Lua.
+
+## 22:30 Culture AI pull request: its steps checked with the published save and the changed seats
+
+- Host seat 0, client seat 1, "Human" removed from seat 2 (an AI's in the save), normal countdown, BBG #690, client restarted on turn 82.
+- main fed7526 (1227-221635): 16 `AI::CultureAi` at the check at the end of turn 82. 6addd33 (1227-221958): none. In both 5 `Visibility::Instance`.
+- The next check (end of turn 83) had no differences in both, as the game's sync had repaired them.
+- `NetMessageLogs 1` is the default: the game writes that line itself when it is missing.
+
+## 28 December: OzrielTheLost's pull requests 34, 36 and 40 prepared for the Mac (no game started yet)
+
+- Heads: 34 `cb2db1b`, 36 `97f1ff6` (contains 34), 40 `345a0d0`; all from 0.17.0, not on today's main. Worktrees `.worktrees/ozriel-<n>` on local branches `local/oz-<n>-relays` (head + `8704156`), never pushed.
+- Read before building: nothing in them acts outside the game (no network, process, file write, build script or binary added).
+- Builds, arm64: `oz-<n>` (head as it is), `oz-<n>-relays` (with `8704156`), `oz-<n>-relays-diag` (same, `reparation_synchro=off` really works).
+- Tests: all pass, those that read the installed game included (table in the report: 34 149+140, 36 151+154, 40 154+139 without the relay commit). Compiled for Windows (`cargo check`), not run there. `test_partie`, `test_salon`, `test_sync_notes` fail under Lua 5.5 here as on main, and pass with the loop variables of partie.lua made assignable.
+
+Found by reading:
+
+- **36 cannot work on Apple Silicon as it is.** Both exe halves (bits 4 and 8) ask for memory within 120 MB of `0x1011e4cb8` / `0x10090fe64`; the exe's own data goes on to `0x10f194000`. The three fixes in main that need the same got none in 169 of 169 logs. Expected: `bit 4 refusé`, `bit 8 refusé`, the Mac announces 3, and a PC host then switches both fixes off for everybody. With `8704156` they fit: 7364 bytes are free, they need under 200. Not run.
+- **34 on a Mac is only bits 1 and 2** (free slots, serial numbers). Building missing objects in place and comparing loyalty are Windows only, and a Mac host announces no sync level, so its PC clients do not get them either.
+- 34, 36, 40: a GameCore fix that fails is refused only when the first match loads, after the first lobby announced it. That match would run with the fix on the PCs only. Written in their TESTS.md too.
+- 40: a client that joins in the middle of a turn has no snapshot until the next turn, the host has one. Also in their list of limits. The restart run below measures it.
+- The common rules (sorted slots, serial numbers, listener order, snapshot) and the registers the arm64 relays use: no mistake found. Lua numbers are doubles in the Mac exe too, as 36 assumes.
+
+40 against our `42e8243` (charges_batisseurs):
+
+| | 40 | 42e8243 |
+|---|---|---|
+| Pyramids, more builder charges | yes | yes |
+| Other effect: districts on features (Panama Canal of a mod) | yes | no |
+| Tile reservations that change during the jobs (7 checks) | yes | no |
+| Byte `+0x51` of a tile of another city, never written | yes | no |
+| Same rating outside the jobs | yes, from the snapshot | no, the game's |
+| Moment of the values | start of the turn | when the player's jobs start; 40 says that moment itself differs between machines |
+| Client that joins during a turn | no snapshot until the next turn | nothing to keep, notes are taken again at each start |
+| Single player | off | on |
+| Windows | written, by its author | sites unknown |
+| Intel Mac | no | addresses there, not run |
+
+40 covers more. Both change `0x6a3dc0` and `0x339f48`, and ours checks these functions whole, so only one can be in a build. If 40 passes, ours should be dropped.
+
+New in the harness (`congress.py do=`): `extra_a`/`extra_b` (a unit in one game only), `lists` (order of listeners of three contexts), `draws` (gameplay listeners that draw random numbers). Never run: whether `rawset(LuaEvents, …, nil)` really frees a list is open; if both games print the same order with the switch off, `lists` proves nothing.
+
+Runs, from `.worktrees/sync`, 2 players for 34 and 36, 3 for 40 (the save of 1227-204702), BBG #690:
+
+```
+# 34, on / off / on in one game only
+python3 -u testbed/tools/congress.py 96 save=cong_calm_t81 seed=20 go=1 build=oz-34-relays cfg=macos_essai=on,sync_notes=debug do=extra_b@83+extra_a@86+reboot@90
+python3 -u testbed/tools/congress.py 96 save=cong_calm_t81 seed=20 go=1 build=oz-34-relays cfg=sync_notes=debug do=extra_b@83+extra_a@86+reboot@90
+python3 -u testbed/tools/congress.py 83 save=cong_calm_t81 seed=20 go=1 build=oz-34-relays cfg=macos_essai=on cfg_b=sync_notes=debug
+# 36, as it is (refusals) / on / off
+python3 -u testbed/tools/congress.py 82 save=cong_calm_t81 seed=20 go=1 build=oz-36 cfg=macos_essai=on
+python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=oz-36-relays-diag cfg=macos_essai=on,reparation_synchro=off,sync_notes=debug do=draws@82+lists@83+reboot@86
+python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=oz-36-relays-diag cfg=reparation_synchro=off,sync_notes=debug do=draws@82+lists@83+reboot@86
+# 40, on / off / on with a restart
+python3 -u testbed/tools/congress.py 101 save=cong3_t81 seats=3 seed=33 go=1 until=random build=oz-40-relays-diag cfg=macos_essai=on,reparation_synchro=off,sync_notes=debug
+python3 -u testbed/tools/congress.py 101 save=cong3_t81 seats=3 seed=33 go=1 until=random build=oz-40-relays-diag cfg=reparation_synchro=off,sync_notes=debug
+python3 -u testbed/tools/congress.py 95 save=cong3_t81 seats=3 seed=31 go=1 until=random build=oz-40-relays-diag cfg=macos_essai=on,reparation_synchro=off,sync_notes=debug do=reboot@87
+```
+
+Passed if: `bits des correctifs POL 3 sur 3` (34), `15 sur 15` (36), `16 sur 16` (40) in every game and no `refusé`; 34: with the switch on the `sync repair` lines end within two turns of each `extra`, off they go on; 36: `lists` prints the same order in both games and the random numbers stay equal, off they part; 40: no `AI::CityBuild` in `testbed/wip/diffs.py <run>`, off there is one. One fourth start each is kept for a repeat. These branches lack the culture AI fix: `CultureAi` and Visibility differences after a restart are not theirs. Two Macs say nothing about a Mac with a PC.
+
+## 28 December: relays in the exe's header, prepared as a pull request (no game started yet)
+
+- Branch `mac-relay-room` on fed7526, worktree `.worktrees/pr-mac-relays`, one commit, not pushed. `8704156` with English comments and errors, a lock around the used room, more tests. Builds `pr-relays`, `pr-relays-diag`. Text: `upload/pr-mac-relays.md`, `<RESULTS>` open.
+- Unit tests 141 + 144 pass, with and without `diag`; x86_64-apple-darwin and windows-gnu compile. x86_64 tests cannot run here (no Rosetta).
+- Checked: code put into the header of the test program runs, its header stays the same, unwinding and `dladdr` still work; 15 matches (5 to 22 turns) with the hardened, signed game ran with `8704156`, no crash. The game's file is untouched; its signature allows JIT memory, which all arm64 patches use.
+- Only reasoned: crash reports (they read UUID and load commands, which are copied unchanged). None was written in a match with relays.
+- Next game version with less room: the parts compare the game's functions first, so they stop before asking for room. If they did ask: refused, one log line.
+- Two at once: the loader installs one after the other at start, now also behind a lock. The GameCore proxy has its own record and would use GameCore's header, not the exe's. Space that is not empty is refused.
+- `resynchro_volume`: same rule file, same limits (500 KB, 30 archives), and all archives counted on Windows too. Existing behaviour, not worse on the Mac by reading, so not changed. New for Mac hosts all the same. Seen with relays: 39 archives, 498 KB on turn 81 of 1227-205706 reloaded everyone (sources switched on in one game only, so provoked); 25 archives, 582 KB on turn 90 of 1227-185653 did not, only because the client had left in that turn. 16 to 17 archives of such a return are the culture AI bug (#45).
+- A plain repair writes to the host's log only (`partie : sync: player …`); the chat speaks when everyone is reloaded.
+
+Runs, from `.worktrees/sync`:
+
+```
+python3 -u testbed/tools/congress.py 83 save=cong_calm_t81 seed=20 go=1 build=main-fed7526 cfg=sync_notes=debug
+python3 -u testbed/tools/congress.py 116 save=cong3_t81 seats=3 seed=34 go=1 build=pr-relays cfg=cache_synchro=verify,sync_notes=debug
+python3 -u testbed/tools/congress.py 94 save=cong_calm_t81 seed=20 go=1 build=pr-relays cfg=sync_notes=debug do=hurt@84+reboot@88
+python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=pr-relays cfg=sync_notes=debug,resynchro_volume_archives=1 do=hurt@84
+```
+
+## 2026-12-28 09:00 The host crash came from our instant countdown, not from BGE (corrects 22:15)
+
+- Traced (throwaway build of fed7526 with hooks on GameCore's context): `Network.LaunchGame` ran twice within one second, so the
+  match loaded twice. The second load's content configuration runs on a worker thread and destroys the game (`DllDestroyGameContext`, called
+  from exe+0x139d990 "CONFIGURE_CONTENT") while the main thread sends `GameCoreEventPublishComplete` to the interface. BGE's
+  `partie.lua:520` asks for the turn just then: null pointer. `Civ6Proxy_EndTurnFor` was never called.
+- Why twice: `civ.py` turned every launch countdown into one of 0 s. When the host gets ready, BGE sends its configuration again, the
+  lobby checks again, starts a countdown again, and at 0 s that launches again.
+- With the game's own 10 s the lobby starts the second countdown too, but it does not tick while the match loads.
+- main fed7526, player removed from seat 0, host and client in seats 1 and 2: instant countdown once only 3 of 3 loads fine, the game's countdown
+  2 of 2 fine (one start), before that 1 of 1. Every countdown instant: crashed 4 of 4 with BGE, plus once with the lobby traced.
+- The comparison without BGE at 22:15 said nothing: there the countdown of 10 s was already running, so those matches were launched once.
+- `civ.py` now uses the instant countdown once per lobby. The other testbed branches still have the old line.
+- Not tried: matchmaking, where the game itself uses the countdown of 0 s.
+
+## 28 December: the runs: relays, 36, 40 and 34 all work on the Mac
+
+All with BBG #690, Online speed, Mac against Mac on one arm64 machine. No crash. Drafts for the author: `upload/comment-oz-34.md`, `-36.md`, `-40.md` (not posted).
+
+Relays (`mac-relay-room`, now `4d491e09`: only tests and comments differ from the measured `44d18e5`):
+
+| Run | Result |
+|---|---|
+| 1228-085143, main fed7526 (control) | the three "pas de mémoire exécutable" lines in both games |
+| 1228-085318, 3 players, 35 turns, `cache_synchro=verify` | installed in all games, 150,138 kept hashes checked, 0 wrong |
+| 1228-085926, client restarted, back on 88 | 23 archives, 493,183 bytes repaired, no reload of everyone; then 1 `AI::CultureAi` per turn (#45) |
+| 1228-090650, unit damaged on the client | 1 archive repaired at that turn end, equal afterwards |
+| 1228-091255, same, `resynchro_volume_archives=1` | one reload of everyone, chat message, equal afterwards |
+
+- `hurt` gave 15 damage, which healed before the check: 1228-085926 and -090259 provoked nothing with it. Now 50.
+- The return of a client is close to the limit of 512,000 bytes. #45 takes 16 of the 23 archives away.
+- The queue fix was never seen acting.
+
+36:
+
+| Run | Fixes on | Result |
+|---|---|---|
+| 1228-090519, head as it is | 3 of 15 | bits 4 and 8 refused in both games, as predicted |
+| 1228-092351 and -094150, with relays | 15 of 15 | no desync (to turn 83 and 90) |
+| 1228-092537 and -094516, with relays | none | desync on turn 83 in both, 22 and 26 lines |
+| 1228-095049, build of 34 | 34's two | desync on turn 83, 74 lines: so it is 36's own part that prevents it |
+
+- Provoked by `draws@82`. In -094516 and -095049 the random numbers part at the same draw 47: `PlayerTurnDeactivated` against `GetNextBuyablePlot picker`. -092537 was stopped by the harness before that comparison.
+- `lists` proves nothing: same order with the fix off. `LuaEvents.X = nil` does not free the list of a context. The order of listeners (bit 4) is therefore installed but not shown.
+
+40 (3 players, `reparation_synchro=off`):
+
+| Run | Result |
+|---|---|
+| 1228-090843, on, 20 turns | 0 `AI::CityBuild` |
+| 1228-091514, off, same seed | 5, on turns 82, 89, 90, 100, all `m_buildingEvaluations` |
+| 1228-091926, on, seed 31, client restarted on 87 | 0 in 14 turns; no control with this seed |
+
+- The log lines seen say `0 cases réservées`: the part about reserved tiles may never have been used.
+- 40 passes, so our `42e8243` should be dropped.
+
+34:
+
+| Run | Result |
+|---|---|
+| 1228-092742 on, -093208 off, `extra_b@83+extra_a@86+reboot@90` | both: everyone reloaded after each extra unit, which hides the fix. After the restart one `BehaviorTree` (`m_definitions`) differs at all 6 checks when off, never when on |
+| 1228-093652 on, `used@82+born@84` | same numbers everywhere |
+| 1228-093912, on in the host's game only, so verdict 0 | the AI's trader is 2424849 in one game and 2621459 in the other, desync on turn 83 |
+
+- `used` (new): b alone makes three scouts and removes them. `born` (new) gave the same numbers on turn 84 with the fix off too, as the game had repaired itself by then; the trader built on turn 82 is the evidence.
+- The passing criterion written above (repairs end within two turns) was wrong for 34: the reload ends them with the fix off too.
+
+## 28 December: 31, 32, 34, 35, 36, 37, 40 and our 44, 45, 46 in one build (no game started)
+
+- Worktree `.worktrees/ozriel-all`, branch `local/oz-all`, never pushed: origin/main fed7526, then 34, 35, 36, 37, 40, 31, 32, 44, 45, 46. Build `oz-all` (arm64, not `diag`).
+- Unit tests 173 + 166 pass, 1 left out as always (the race test of 44). windows-gnu compiles, not run. Lua: the same results as main; salon, partie and sync_notes pass once the loop variables of partie.lua are made assignable for Lua 5.5.
+
+| Merge | Conflict | Solved |
+|---|---|---|
+| 34 | `proxy/install.ps1`: two long lines, main added three settings, 34 one | both lists |
+| 34 | `startup_proxy/src/motifs.rs`: both added a function at the same place | both |
+| 35, 36 | none | |
+| 37 | `proxy/install.ps1` again, `startup_proxy/README.md`: two new sections at one place | both |
+| 40, 31, 32 | none | |
+| 44 | `startup_proxy/README.md`: two new sections | both |
+| 45 against 32 | `proxy/src/relecture.rs` (4 places), `proxy/README.md` | below |
+| 46 | none | |
+
+45 and 32 in `relecture.rs` (Windows only; the Mac has `relecture_mac.rs`, which 32 does not touch):
+
+- 45 installs the hooks with `relecture_fidele=off` too, as `partie_chargee` needs one of them. 32 stops before installing them and has 15 vtable or function hooks and 2 relays instead of 4 hooks.
+- Read: every hook of 32 checks the setting itself or does nothing without what a checked one noted (`KEPT`, `HIDDEN`). So the early return can go, as 45 wants.
+- Only the byte patch of 32 (`CONVERSION_FIX`) has no check: it stays behind the setting.
+- Side effect for Windows: 45 withdraws the POL announcement if `relecture` is not installed. With 32 that depends on all its sites, not on 4.
+
+Read for faults that hit the Mac: 32, 35, 37 do nothing there (not ported); 31 does, by the shared rule.
+
+- 31: a client's return over the limit no longer reloads everyone, only a second check over it does. This removes the worry of 482 of 500 KB. The log then says `the host reloads everyone only if the next check is also over the limit`. The test with `resynchro_volume_archives=1` and one damaged unit no longer reloads: the second check is clean. A client that leaves and returns within two turns still counts as in a row (written in their code).
+- 32: a Mac client keeps the losses after a repair that 32 describes for Windows (ships and city tiles, settling places, AI plans). Whether the Mac's reads have the same faults was not checked, except the three already in `relecture_mac.rs`. The religious AI's byte keeps differing with a Mac in the match, as both sides need 32.
+- 35: not ported, so a Mac host may still use old checks in its next match. Not reproduced.
+- 37: a Mac announces no protocol and gets the game's own messages. The options tab shows its two settings, and `creation_sur_place` of 34, on the Mac too, where they do nothing.
+
+Two starts for later, 3 players, 40 turns, client b restarted on turn 90, leaving over the main menu and back on turn 103:
+
+```
+python3 -u testbed/tools/congress.py 121 save=cong3_t81 seats=3 seed=33 go=1 build=oz-all cfg=macos_essai=on,cache_synchro=verify,sync_notes=debug do=reboot@90+rejoin@103
+python3 -u testbed/tools/congress.py 121 save=cong3_t81 seats=3 seed=33 go=1 build=oz-all cfg=cache_synchro=verify,sync_notes=debug do=reboot@90+rejoin@103
+```
+
+- Must be 0 in the first: `DESYNC`, turns with other random numbers, `AI::CityBuild`, `AI::CultureAi`, `BehaviorTree`, `Unit`, `City`, reloads of everyone, `refusé`, `événements non distribués`, hashes that `verify` finds wrong, crash reports. Bits `31 sur 31` in all games.
+- May differ: `Visibility::Instance` (`m_aExplicitLayers`, 4 to 7 archives) at the one check after each return.
+- The second start has only the switch off and is the control: `AI::CityBuild` must appear there, else the first proves nothing about 40. `CultureAi` must stay 0 there too (45 has no switch).
+- Neither start says anything about 32, 35 and 37, nor about 36, which needs `do=draws@82`.
+
+## 28 December: `oz-all` played, 3 players, 40 turns, with the Mac switch on and off
+
+Both ended with `ok`. Client b restarted on turn 90, and left over the main menu and came back on turn 103 (works with 3 players).
+
+| | 1228-104602, `macos_essai=on` | 1228-105449, control |
+|---|---|---|
+| Bits | 31 of 31 in all games | none |
+| Desyncs, turns with other random numbers | 0, 0 of 39 | 0, 0 of 39 |
+| `AI::CityBuild` | 0 | 2 (turns 82, 90) |
+| `AI::CultureAi`, `BehaviorTree`, `Unit`, `City` | 0 | 0 |
+| `Player.m_aChopBehaviors` | 0 | 6 per client on turn 101 |
+| `Visibility::Instance` at the return on 90 / 103 | 8 / 8 | 8 / 7 |
+| Largest repair | 410,824 bytes | 410,824 bytes |
+| Reloads of everyone, `refusé`, undelivered events, crash reports | 0 | 0 |
+| Hashes checked by `verify` | **none, the cache was off** | 176,328, 0 wrong |
+| Turn change, median | 3.63 s | 3.58 s |
+| Return on 90 / 103 (turn change included) | 55.3 / 32.3 s | 53.8 / 32.2 s |
+
+- The control did show `AI::CityBuild`, but only twice.
+- `m_aChopBehaviors` is the known ban on clearing (`interdiction_recolte`, 2c5169f). Only the control's congress on turn 101 had that resolution (DEFORESTATION_TREATY, ban), so the switch did not prevent it. In none of the ten pull requests.
+- `Visibility::Instance` was 8, one more than expected (4 to 7), and only at the check of the return.
+- **New: 36 switches the hash cache off on the Mac.** `messages_retenus_mac.rs` replaces the test at 0x848bec, `executions_mac.rs` then finds another fingerprint for the function 0x848ba0 and installs nothing: `le cache des contrôles de synchro reste coupé`. Also in 1228-092351 and -094150 (36 on), not in the runs with 34 or 40 only. Both check the whole function, so another order alone does not help. Costs time at the host's check, not correctness. The comment on 36 said it needs no change: correction in `upload/comment-oz-36-followup.md`, not posted.
+- The wait for listeners took 57 to 98 ms on average with 3 games on one Mac, up to 2.0 s; one game gave up twice after 2000 ms. The median turn change did not suffer.
