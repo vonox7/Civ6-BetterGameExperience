@@ -34,6 +34,9 @@ jobs:
           (cd startup_proxy && cargo test --release --locked && cargo test --release --locked --no-default-features)
           (cd updater && cargo +stable-x86_64-pc-windows-msvc test --release --locked)
 
+      - name: Bug report tools
+        run: python bug_tools/test_bug_tools.py
+
   # Le lanceur macOS (updater/, même code que l'installeur Windows) : tests, puis le bundle .app
   # universel, signé ad hoc, gardé comme artefact pour l'essayer sur un Mac.
   updater-macos:
@@ -114,6 +117,9 @@ jobs:
       # Fichiers générés à jour, chaque texte dans chaque langue (textes/README.md).
       - name: Textes
         run: python3 textes/gen_textes.py --check --strict
+
+      - name: Bug report tools
+        run: python3 bug_tools/test_bug_tools.py
 
       # La crate de l'installeur, compilée pour Linux (la partie Windows est testée dans le job rust).
       - name: Installeur Linux

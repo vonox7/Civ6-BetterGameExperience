@@ -389,11 +389,31 @@ unsafe extern "system" fn on_request(msg: usize, session: usize) {
     }
 }
 
+/// Diagnostic builds, `reload_test=<turn>`: a reload of everyone with no desync, to try it, even as
+/// the only player. The host's own answer to the turn-end round is the one moment that always comes
+/// with the round open. True when started: that answer is then dropped, the host gives another one
+/// once it has loaded.
+#[cfg(feature = "diag")]
+unsafe fn start_test(player: i32) -> bool {
+    let cfg = crate::options::read_config().map(|(t, _)| t).unwrap_or_default();
+    let turn = crate::resynchro_volume::turn();
+    if !test_due(&cfg, turn) {
+        return false;
+    }
+    let s = if host_ready(&cfg) { start(turn, player) } else { NOT_POSSIBLE };
+    log(&format!("reload: test (reload_test={turn}): {}", if s == CAN_START { "started".into() } else { format!("not possible (state {s})") }));
+    s == CAN_START
+}
+
 /// Replaces `NetGameSyncProcessed::Process`: on the host, not from a player still reloading.
 unsafe extern "system" fn on_ack(msg: usize, session: usize) {
     let player = rd::<i32>(msg + MSG_PLAYER);
     if session != 0 && local_player(session) == host_player(session) && player != local_player(session) && reloading(session, player) {
         log(&format!("reload: player {player}'s answer from before its load dropped"));
+        return;
+    }
+    #[cfg(feature = "diag")]
+    if session != 0 && player == local_player(session) && player == host_player(session) && start_test(player) {
         return;
     }
     let original: Process = std::mem::transmute(ACK_ORIG.load(Ordering::Relaxed));
@@ -507,6 +527,14 @@ pub(crate) unsafe extern "C-unwind" fn lua_state(l: *mut c_void) -> i32 {
 pub(crate) unsafe extern "C-unwind" fn lua_start(l: *mut c_void) -> i32 {
     let Some(h) = crate::options::hks() else { return 0 };
     (h.push_integer)(l, args(l).map_or(NOT_POSSIBLE, |(turn, player)| start(turn, player)));
+    1
+}
+
+/// `Civ6Proxy_ReloadAllTimer(turn)` → 1 if that turn, which starts, follows a reload of everyone
+/// (`take_timer`).
+pub(crate) unsafe extern "C-unwind" fn lua_timer(l: *mut c_void) -> i32 {
+    let Some(h) = crate::options::hks() else { return 0 };
+    (h.push_integer)(l, int_arg(l, 1).is_some_and(take_timer) as i32);
     1
 }
 

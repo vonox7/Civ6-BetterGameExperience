@@ -50,6 +50,12 @@ fn annoncer(a: String) {
     }
 }
 
+/// Le tour noté par `partie.lua` (-1 : inconnu), pour `reload_test`.
+#[cfg(feature = "diag")]
+pub(crate) fn turn() -> i32 {
+    TOUR.load(Ordering::Relaxed)
+}
+
 /// Fin d'un contrôle de fin de tour traité par l'hôte (`sync_notes`) : `archives` réparées pour
 /// `joueur`, `octets` de deltas.
 pub fn apres_controle(joueur: i32, archives: u32, octets: u64) {

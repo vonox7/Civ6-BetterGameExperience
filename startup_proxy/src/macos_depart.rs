@@ -8,7 +8,8 @@
 //!
 //! Les détours vivent dans le proxy de GameCore (proxy/src/depart_mac.rs), qui exporte
 //! `BgdDepartDispo`, `BgdDepartArmer`, `BgdDepartAttendre`, `BgdDepartPartir`, `BgdDepartEtat`,
-//! `BgdDepartFinForcer` et `BgdDepartFinLever`, lus par `dlsym` sur `salon::PROXY`. Les natives
+//! `BgdDepartFinForcer`, `BgdDepartFinLever`, `BgdDepartFinAuto`, `BgdDepartFinReprendre` et
+//! `BgdDepartFinOuvrir`, lus par `dlsym` sur `salon::PROXY`. Les natives
 //! macOS ne rendent qu'une chaîne (macos_options.rs dit pourquoi) : une seule, `Civ6Proxy_MacDepart
 //! (commande, a, b)`, et une cale Lua devant chaque bloc rend les fonctions qu'il attend
 //! (`Civ6RolloverProxy_Depart*`, `Civ6RolloverProxy_Fin*`), des nombres comme sous Windows. La cale
@@ -59,6 +60,8 @@ if Civ6Proxy_MacDepart ~= nil and Civ6RolloverProxy_DepartDispo == nil then
 	Civ6RolloverProxy_FinForcer = function() return BGD_Nombres(BGD_M("fin_forcer")); end
 	Civ6RolloverProxy_FinLever = function() BGD_M("fin_lever"); end
 	Civ6RolloverProxy_FinAuto = function() return BGD_Nombres(BGD_M("fin_auto")); end
+	Civ6RolloverProxy_FinReprendre = function() return BGD_Nombres(BGD_M("fin_reprendre")); end
+	Civ6RolloverProxy_FinOuvrir = function() return BGD_Nombres(BGD_M("fin_ouvrir")); end
 	Civ6RolloverProxy_DepartMemoriser = function(s, m) BGD_M("memoriser", BGD_T(s), BGD_N(m)); end
 	Civ6RolloverProxy_DepartMemoire = function(s) return BGD_Nombres(BGD_M("memoire", BGD_T(s))); end
 end
@@ -146,6 +149,13 @@ unsafe fn commande(cmd: &str, a: &str, b: &str) -> String {
             Some(v @ 0..=1) => v.to_string(),
             _ => String::new(),
         },
+        "fin_reprendre" | "fin_ouvrir" => {
+            let nom = if cmd == "fin_ouvrir" { "BgdDepartFinOuvrir" } else { "BgdDepartFinReprendre" };
+            match export(nom).map(|f| std::mem::transmute::<usize, unsafe extern "C" fn() -> i32>(f)()) {
+                Some(v @ 0..) => v.to_string(),
+                _ => String::new(),
+            }
+        }
         "fin_lever" => {
             if let Some(f) = export("BgdDepartFinLever") {
                 std::mem::transmute::<usize, unsafe extern "C" fn()>(f)();
@@ -249,6 +259,8 @@ mod tests {
             assert_eq!(commande("partir", "x", ""), "0");
             assert_eq!(commande("fin_forcer", "", ""), "0");
             assert_eq!(commande("fin_auto", "", ""), "", "rien sans GameCore");
+            assert_eq!(commande("fin_reprendre", "", ""), "");
+            assert_eq!(commande("fin_ouvrir", "", ""), "");
             assert_eq!(commande("armer", "1", "2"), "");
         }
     }
@@ -269,7 +281,7 @@ mod tests {
         for (i, _) in CALE.match_indices("BGD_M(\"") {
             let cmd: String = CALE[i + 7..].chars().take_while(|c| *c != '"').collect();
             assert!(
-                ["dispo", "armer", "attendre", "partir", "etat", "signaux", "journal", "fin_forcer", "fin_lever", "fin_auto", "memoriser", "memoire"].contains(&cmd.as_str()),
+                ["dispo", "armer", "attendre", "partir", "etat", "signaux", "journal", "fin_forcer", "fin_lever", "fin_auto", "fin_reprendre", "fin_ouvrir", "memoriser", "memoire"].contains(&cmd.as_str()),
                 "{cmd}"
             );
         }

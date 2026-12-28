@@ -66,6 +66,11 @@ const PORTE_SIG: &[Option<u8>] = &sig(&[
 /// Chronos : (départ QPC, cumul en secondes f64, en marche u8).
 const CHRONOS: [(usize, usize, usize); 2] = [(0x18, 0x20, 0x28), (0x30, 0x38, 0x40)];
 
+/// Drapeau du gestionnaire du tour « pas encore de `TurnEnd` depuis le chargement » : levé, il ferme
+/// la porte de la fin de tour automatique (`cmp byte [this+0xe],0` dans la porte elle-même, que la
+/// signature ou l'empreinte vérifie ; elle est seule à le lire).
+const PREMIER_TOUR: usize = 0xe;
+
 /// Publication des événements GameCore vers l'interface, `14006e5d0` dans le projet Ghidra (DX12 ;
 /// `14006e2c0` dans l'exe installé, `14006d2f0` en DX11), appelée à chaque image par
 /// `Civ6App_PublishEvents` quand le thread GameCore est libre. Octets identiques dans les deux exe
@@ -680,6 +685,76 @@ unsafe fn fin_auto() -> Option<bool> {
     Some(f(this) != 0)
 }
 
+/// Chronos à zéro, puis relancés par le code du jeu ; pendant l'attente du départ, ils restent gelés
+/// (`partir` les relancera). `this` et le trampoline ont été vérifiés par l'appelant.
+unsafe fn relancer_a_zero(this: usize) {
+    chronos_a_zero(this);
+    if !ATTENTE.load(Ordering::Relaxed) {
+        let real: unsafe extern "system" fn(usize) = std::mem::transmute(MINUTEUR_TRAMP.load(Ordering::Relaxed));
+        real(this);
+    }
+}
+
+/// Le joueur veut annuler sa fin de tour, minuteur écoulé (rapport BGE-E92A71). Au premier tour après
+/// un chargement, la porte est fermée : le minuteur écoulé ne finit pas le tour, mais l'interface
+/// puis l'exe (`AppRequestTurnUnready`) refusent l'annulation. Les deux lisent ces chronos : remis à
+/// zéro et relancés, l'annulation repasse par le chemin du jeu. 1 si c'est fait, 0 si la porte est
+/// ouverte (refus normal : le minuteur finit le tour), 2 si l'hôte a forcé la fin du tour, 3 pendant
+/// l'attente du départ ; `None` si on ne sait pas.
+unsafe fn fin_reprendre() -> Option<u8> {
+    if fin_auto()? {
+        return Some(0);
+    }
+    if FORCE.load(Ordering::Relaxed) {
+        return Some(2);
+    }
+    if ATTENTE.load(Ordering::Relaxed) {
+        return Some(3);
+    }
+    relancer_a_zero(MINUTEUR_THIS.load(Ordering::Relaxed));
+    log("depart : fin de tour reprise après un chargement, minuteur local remis à zéro");
+    Some(1)
+}
+
+/// Ouvre la porte de la fin de tour automatique au premier tour après un rechargement de tout le
+/// monde : le minuteur y finit le tour comme aux autres. Chronos remis à zéro, le temps du
+/// chargement ne compte pas. 1 si elle vient d'être ouverte, 0 si elle l'était déjà ou reste fermée
+/// pour une autre raison (pas de minuteur) ; `None` si on ne sait pas encore.
+unsafe fn fin_ouvrir() -> Option<u8> {
+    if fin_auto()? {
+        return Some(0);
+    }
+    let this = MINUTEUR_THIS.load(Ordering::Relaxed);
+    *((this + PREMIER_TOUR) as *mut u8) = 0;
+    if fin_auto() != Some(true) {
+        log("depart : fin de tour automatique toujours fermée après le rechargement (pas de minuteur ?)");
+        return Some(0);
+    }
+    relancer_a_zero(this);
+    log("depart : fin de tour automatique ouverte après le rechargement de tous, minuteur à zéro");
+    Some(1)
+}
+
+unsafe fn rendre_etat(l: *mut c_void, etat: Option<u8>) -> i32 {
+    match (hks(), etat) {
+        (Some(h), Some(v)) => {
+            (h.push_number)(l, v as f64);
+            1
+        }
+        _ => 0,
+    }
+}
+
+/// `Civ6RolloverProxy_FinReprendre()` → `fin_reprendre` ; rien si on ne sait pas.
+unsafe extern "C-unwind" fn lua_fin_reprendre(l: *mut c_void) -> i32 {
+    rendre_etat(l, fin_reprendre())
+}
+
+/// `Civ6RolloverProxy_FinOuvrir()` → `fin_ouvrir` ; rien si on ne sait pas encore.
+unsafe extern "C-unwind" fn lua_fin_ouvrir(l: *mut c_void) -> i32 {
+    rendre_etat(l, fin_ouvrir())
+}
+
 /// `Civ6RolloverProxy_FinAuto()` → 1 si la fin de tour automatique de l'exe est ouverte, 0 si elle
 /// est fermée (minuteur écoulé sans effet) ; rien si on ne sait pas.
 unsafe extern "C-unwind" fn lua_fin_auto(l: *mut c_void) -> i32 {
@@ -737,7 +812,7 @@ unsafe extern "C-unwind" fn lua_memoire(l: *mut c_void) -> i32 {
     1
 }
 
-const NATIVES: [(&[u8], LuaCFn); 11] = [
+const NATIVES: [(&[u8], LuaCFn); 13] = [
     (b"Civ6RolloverProxy_DepartDispo\0", lua_dispo),
     (b"Civ6RolloverProxy_DepartArmer\0", lua_armer),
     (b"Civ6RolloverProxy_DepartAttendre\0", lua_attendre),
@@ -747,6 +822,8 @@ const NATIVES: [(&[u8], LuaCFn); 11] = [
     (b"Civ6RolloverProxy_DepartJournal\0", lua_journal),
     (b"Civ6RolloverProxy_FinForcer\0", lua_fin_forcer),
     (b"Civ6RolloverProxy_FinLever\0", lua_fin_lever),
+    (b"Civ6RolloverProxy_FinReprendre\0", lua_fin_reprendre),
+    (b"Civ6RolloverProxy_FinOuvrir\0", lua_fin_ouvrir),
     (b"Civ6RolloverProxy_DepartMemoriser\0", lua_memoriser),
     (b"Civ6RolloverProxy_DepartMemoire\0", lua_memoire),
 ];
@@ -1057,7 +1134,7 @@ mod tests {
         assert!(patch(r"C:\x\ActionPanel_Expansion2.lua", b"x").is_none(), "il inclut ActionPanel.lua, qui reçoit le bloc");
         for (name, _) in NATIVES {
             let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();
-            assert!(BLOC_PARTIE.contains(name) || BLOC_CHAT.contains(name), "{name} posée mais pas utilisée");
+            assert!([BLOC_PARTIE, BLOC_PANNEAU, BLOC_CHAT].iter().any(|b| b.contains(name)), "{name} posée mais pas utilisée");
         }
         for (name, _) in NATIVES_ACCORDS {
             let name = std::str::from_utf8(&name[..name.len() - 1]).unwrap();

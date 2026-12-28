@@ -11,6 +11,9 @@
 -- - OnEndTurnBlockingChanged (sélection de la première unité, fin de tour automatique) est
 --   remis à LocalPlayerTurnBegin, après le départ ;
 -- - les mises à jour du minuteur sont ignorées : la jauge reste dans son état du passage de tour.
+-- Annuler sa fin de tour au premier tour après un chargement (BGE-E92A71) : le minuteur écoulé n'y
+-- finit pas le tour, mais DoEndTurn et l'exe refusent l'annulation. Le proxy le remet à zéro avant
+-- DoEndTurn, seulement dans ce cas (Civ6RolloverProxy_FinReprendre, proxy/src/depart.rs).
 -- Ces gestionnaires sont enregistrés plus tard (LateInitialize, à OnInit) : ce sont ces versions
 -- qui le seront.
 -- ===========================================================================
@@ -59,6 +62,42 @@ local BGD_DepartPanneauOk, BGD_DepartPanneauErr = pcall(function()
 				return;
 			end
 			return BGD_MinuteurBase(...);
+		end
+	end
+
+	-- Tour déjà fini : l'annulation passera-t-elle ? Si le jeu va la refuser (minuteur écoulé, ou tour
+	-- non annulable), une ligne par état dit pourquoi.
+	local etatVu = nil;
+	local function Reprendre()
+		local id = Game.GetLocalPlayer();
+		local p = id ~= nil and id >= 0 and Players[id];
+		if not p or not p:IsAlive() or p:IsTurnActive() then
+			return;
+		end
+		local ecoule, possible = UI.IsTurnTimerElapsed(id), p:CanUnreadyTurn();
+		if possible and not ecoule then
+			return;
+		end
+		local r = nil;
+		if possible and Civ6RolloverProxy_FinReprendre ~= nil then
+			r = Civ6RolloverProxy_FinReprendre();
+		end
+		local etat = Game.GetCurrentGameTurn() .. " : clic après la fin du tour (minuteur écoulé "
+			.. tostring(ecoule) .. ", annulable " .. tostring(possible) .. ", reprise " .. tostring(r) .. ")";
+		if etat ~= etatVu then
+			etatVu = etat;
+			J("tour " .. etat);
+		end
+	end
+
+	if DoEndTurn ~= nil then
+		local BGD_FinBase = DoEndTurn;
+		DoEndTurn = function(...)
+			local ok, err = pcall(Reprendre);
+			if not ok then
+				J("erreur : " .. tostring(err));
+			end
+			return BGD_FinBase(...);
 		end
 	end
 
