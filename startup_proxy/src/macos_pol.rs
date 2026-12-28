@@ -24,7 +24,7 @@
 
 use super::journal::log;
 use super::options::{argument_n, lire, publier, rendre, LuaCFn};
-use super::version::{bits_mac_poses, NIVEAU_DEPARTS, POL_BITS};
+use super::version::{bits_mac_poses, without_ban_fix, NIVEAU_DEPARTS, POL_BITS};
 use std::ffi::{c_char, c_int, c_void};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::OnceLock;
@@ -93,7 +93,7 @@ fn refuses() -> u32 {
 /// session, même si le réglage change entre-temps.
 pub(crate) fn poses() -> u32 {
     static POSES: OnceLock<u32> = OnceLock::new();
-    *POSES.get_or_init(|| bits_mac_poses(lire().is_ok_and(|cfg| essai(&cfg))))
+    *POSES.get_or_init(|| lire().map_or(bits_mac_poses(false), |cfg| bits_mac_poses(essai(&cfg)) & without_ban_fix(&cfg)))
 }
 
 /// Lu par le proxy de GameCore avant de poser ses correctifs à bit (`poser_essais`,
@@ -257,6 +257,15 @@ mod tests {
         assert!(!essai("macos_essai=on\nmacos_essai=off\n"), "dernière occurrence");
     }
 
+    #[test]
+    fn ban_fix_off() {
+        let ban = super::super::version::POL_BIT_INTERDICTION_RECOLTE;
+        assert_eq!(without_ban_fix(""), !0);
+        assert_eq!(without_ban_fix("macos_essai=on\n interdiction_recolte=off \n"), !ban);
+        assert_eq!(without_ban_fix("interdiction_recolte=off\ninterdiction_recolte=on\n"), !0, "last occurrence");
+        assert_eq!(bits_mac_poses(true) & without_ban_fix("interdiction_recolte=off"), POL_BITS & !ban);
+    }
+
     /// `macos_essai=on` pose tous les portages ; sans, seulement les confirmés.
     #[test]
     fn interrupteur() {
@@ -273,7 +282,7 @@ mod tests {
         for t in ["", "x", "-1", "inf", "1e20"] {
             assert_eq!(bits_du_texte(t, 31), 0, "{t}");
         }
-        assert_eq!(POL_BITS & !31, 0, "bits connus de version.rs");
+        assert_eq!(POL_BITS & !63, 0, "bits connus de version.rs");
     }
 
     #[test]
