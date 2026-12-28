@@ -16,7 +16,7 @@ Starts with the user's first message of the day. Written on 2026-12-27, 22:45. R
 | # | hours | what | done when |
 |---|---|---|---|
 | 0 | 0:15 | Keep the Mac awake, look at comments on #44, #45 and #690, check that `main` has not moved | state known |
-| 1 | 1:15 | **Host crash after removing an absent player** (BACKLOG, "New bug in BGE main"). Branch on `origin/main`: BGE leaves absent turns alone until the match is loaded. Must still end turns of players who drop later | quick start: 0 crashes of 5, control crashes; a player who leaves in the match still gets their turns ended; reviewed; pull request |
+| 1 | done 9:00 | Host crash: fault of our harness, no pull request (BACKLOG). The time goes to the blocks below; block 3 before block 2, because 36 needs it | |
 | 2 | 3:00 | **Mac tests of OzrielTheLost's pull requests**: 34, 36, 40, then a short check of 31, 32, 35, 37. Steps in BACKLOG | a table for each: unit tests, installed or not, two-player game with the switch on and off; comments drafted for the evening |
 | 3 | 1:45 | **Three sync features that never install on Apple Silicon** (list A, 1). Rebase `8704156`, long match, a provoked difference, `cache_synchro=verify` | installed in both games, 0 wrong hashes, a provoked difference is repaired; reviewed; pull request |
 | 4 | 0:30 | **Skip the logos on the Mac by default** (list A, 2) | 10 starts of 10 reach the menu, time saved measured; pull request |
@@ -25,8 +25,6 @@ Starts with the user's first message of the day. Written on 2026-12-27, 22:45. R
 | 7 | 0:45 | Evening report: results, pull requests, drafts for Discord and for OzrielTheLost, open decisions; notes, clean up | report ready |
 
 About 15 minutes of reserve. If time runs out: 6 goes first, then 5. If a block ends early: 20 plain turns and the review for the changed network address (`testbed-reconnect-fix`).
-
-**Order:** the crash comes before the Mac tests, because removing a missing player is in many of our own test recipes and would disturb them.
 
 ## List A: what is off or missing on the Mac
 
@@ -50,7 +48,7 @@ From BGE's own table (`analyses/macos/README.md`), its code, and the logs of our
 | # | what | today | how to contribute |
 |---|---|---|---|
 | 1 | No sound (menu, boot, game) | `shim.m`, macOS audio calls | option in BGE for the Mac, off by default; useful with two games or in the background |
-| 2 | Match starts at once instead of after 10 s | `civ.py`, the lobby's own `Launch_Instant` | host option, off by default. First after block 1: the instant start is what showed the crash |
+| 2 | Match starts at once instead of after 10 s | `civ.py`, the lobby's own `Launch_Instant` | host option, off by default. **Must launch only once**: a second countdown at 0 s loads the match twice and crashes the host |
 | 3 | Faster into the menu | logos | list A, 2 |
 | 4 | Several games on one Mac, each with its own saves, options and logs; window position | `civ.py`, `shim.m` | short guide in `analyses/macos/` |
 | 5 | Compare two players' random numbers (`tools/rand_turns.py`, `rejoin_camps.py`), read crash reports with BGE's offsets (`crash.py`), check a save (`save_check.py`), remove Steam ID and name from a save | testbed tools, the last one only as notes | own small pull request with the tools for bug reports |
