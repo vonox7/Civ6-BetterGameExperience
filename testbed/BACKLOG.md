@@ -39,7 +39,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 in our own test `code_runs_in_the_header` (from #46): only the test, not the game. Fix: 6 lines in the test, draft #3 in the fork. GitHub's `updater-macos` failures on #44, #51, #52 mean nothing: no Mac runner was free. That job does not run the tests of `proxy`.
 
 **Match list: open as BGE #53** (28 Dec, with the user's word: "its just a mac-backport"; fork #2 closed).
-**Draft waiting for the user's review:** fork #3 (`test-header-relays`): the crashing test, and by the user's wish GitHub runs the tests of both proxies on macOS as it does on Windows (`updater-macos` tested only the updater and one variant of `startup_proxy`). After a yes: same branch to the main repository, without the summary on top, and close the draft.
+**Draft waiting for the user's review:** fork #3 (`test-header-relays`): the crashing test, and by the user's wish GitHub runs the tests of both proxies on macOS as it does on Windows (`updater-macos` tested only the updater and one variant of `startup_proxy`). Tried on GitHub (runs 52376638965 without the fix, 52376641309 with it): both pass, the crash depends on the linker, so GitHub would not have caught it. After a yes: same branch to the main repository, without the summary on top, and close the draft.
 
 **Windows, for each merged pull request** (looked up in the code, 28 Dec; sent to Goaterino on Discord at 20:12 by the user's wish, no answer yet)
 
