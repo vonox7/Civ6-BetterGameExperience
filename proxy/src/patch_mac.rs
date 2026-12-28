@@ -159,6 +159,81 @@ mod tests {
         assert!(find(&hay, &sig("07")).is_empty());
     }
 
+    /// The room in the game's exe: empty, and over 2048 bytes. The loader's relays are under 64 bytes each.
+    #[test]
+    fn room_in_the_header_of_the_exe() {
+        let Some(home) = std::env::var_os("HOME") else { return };
+        let p = std::path::Path::new(&home).join("Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/MacOS/Civ6_Exe_Child");
+        let Ok(b) = std::fs::read(p) else { return };
+        let be = |o: usize| u32::from_be_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+        for i in 0..be(4) {
+            let t = &b[be(16 + 20 * i)..be(16 + 20 * i) + be(20 + 20 * i)];
+            let (start, end) = unsafe { header_room(t.as_ptr()) }.unwrap();
+            assert!(end - start > 2048, "{start:#x} {end:#x}");
+            assert!(t[start..end].iter().all(|&o| o == 0));
+        }
+    }
+
+    /// A Mach-O header with one segment: a section without content, then one at `first`.
+    fn header(first: u32) -> Vec<u64> {
+        let mut v = vec![0u8; 512];
+        let mut put = |o: usize, x: u32| v[o..o + 4].copy_from_slice(&x.to_le_bytes());
+        put(0, 0xfeed_facf);
+        put(16, 1);
+        put(20, 72 + 2 * 80);
+        put(32, 0x19);
+        put(36, 72 + 2 * 80);
+        put(32 + 64, 2);
+        put(32 + 72 + 80 + 48, first);
+        v.chunks(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect()
+    }
+
+    #[test]
+    fn room_after_the_load_commands() {
+        let room = |h: &[u64]| unsafe { header_room(h.as_ptr() as *const u8) };
+        assert_eq!(room(&header(512)), Some((264, 512)));
+        assert_eq!(room(&header(264)), None, "no room");
+        assert_eq!(room(&header(0)), None, "no section with content");
+        assert_eq!(room(&[0; 64]), None, "not a Mach-O image");
+    }
+
+    #[test]
+    fn slots_in_the_room() {
+        let near = 1 << 20;
+        assert_eq!(slot(0x1000, (264, 512), None, 16, 0x1000, near), Ok(0x1000 + 272));
+        // The next one goes behind the first, 16 byte steps.
+        assert_eq!(slot(0x1000, (264, 512), Some((0x1000, 0x1000 + 290)), 16, 0x1000, near), Ok(0x1000 + 304));
+        assert!(slot(0x1000, (264, 512), Some((0x9000, 0x9100)), 16, 0x1000, near).is_err(), "another image");
+        assert!(slot(0x1000, (264, 280), None, 16, 0x1000, near).is_err(), "too little room");
+        assert!(slot(0x1000, (264, 512), None, 16, 0x1000 + (2 << 20), near).is_err(), "too far");
+    }
+
+    /// In this very process: code put into its own header runs, the header stays as it was, the next
+    /// relay goes behind the first, and a relay too long for the room is refused.
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn code_runs_in_the_header() {
+        let near = code_runs_in_the_header as *const () as usize;
+        let answer = |n: u32| [0x5280_0000 | n << 5, 0xd65f_03c0].iter().flat_map(|m| m.to_le_bytes()).collect::<Vec<u8>>();
+        unsafe {
+            let base = image_base(near).unwrap();
+            // The linker leaves this test binary what room it likes; two relays need 64 bytes at most.
+            let Some((start, end)) = header_room(base as *const u8).filter(|(start, end)| end - start >= 64) else { return };
+            let first = in_header(&answer(42), near, 1 << 27).unwrap();
+            assert!((base + start..base + end).contains(&first));
+            let second = in_header(&answer(7), near, 1 << 27).unwrap();
+            assert!(second >= first + 8);
+            for (at, n) in [(first, 42), (second, 7)] {
+                assert_eq!(std::mem::transmute::<usize, extern "C" fn() -> u32>(at)(), n);
+            }
+            assert_eq!(header_room(base as *const u8), Some((start, end)));
+            // The unwinder and dladdr still find their way in the image.
+            assert!(std::panic::catch_unwind(|| std::panic::resume_unwind(Box::new(1))).is_err());
+            assert_eq!(image_base(near), Some(base));
+            assert!(in_header(&vec![1; end - start], near, 1 << 27).is_err());
+        }
+    }
+
     #[test]
     fn branches() {
         // b 0x42d2c0 en 0x846138 (GameCore arm64, fin de DiplomacyAction::Execute).
@@ -219,7 +294,91 @@ pub unsafe fn executable_near(bytes: &[u8], pres: usize, portee: usize) -> Resul
             munmap(p as *mut c_void, len);
         }
     }
-    Err(format!("pas de mémoire exécutable à moins de {} Mo de {pres:#x}", portee >> 20))
+    in_header(bytes, pres, portee)
+        .map_err(|e| format!("pas de mémoire exécutable à moins de {} Mo de {pres:#x} ({e})", portee >> 20))
+}
+
+/// Image that holds the relays of `in_header`, and the end of the last one. Each dylib of BGE has its
+/// own: the loader uses the exe's header, the GameCore proxy that of GameCore.
+static HEADER_USED: std::sync::Mutex<Option<(usize, usize)>> = std::sync::Mutex::new(None);
+
+/// Last resort of `executable_near`: the empty space between the load commands and the first section
+/// of the image that holds `near`. On arm64 the game's exe leaves no other choice: about 215 MB of its
+/// own data follow it, and nothing is free before it. No room, too far or not empty: an error before
+/// anything is written. If `write_code` fails, the page may already be replaced, but the room does not
+/// count as used. After any error the caller leaves its fix out.
+unsafe fn in_header(bytes: &[u8], near: usize, reach: usize) -> Result<usize, String> {
+    let base = image_base(near).ok_or("image not found")?;
+    let room = header_room(base as *const u8).ok_or("no room in the header")?;
+    let mut used = HEADER_USED.lock().unwrap_or_else(|e| e.into_inner());
+    let at = slot(base, room, *used, bytes.len(), near, reach)?;
+    if std::slice::from_raw_parts(at as *const u8, bytes.len()).iter().any(|&b| b != 0) {
+        return Err("header space not empty".into());
+    }
+    write_code(at, bytes)?;
+    *used = Some((base, at + bytes.len()));
+    Ok(at)
+}
+
+/// Start of the loaded image that holds `address`.
+unsafe fn image_base(address: usize) -> Option<usize> {
+    #[repr(C)]
+    struct DlInfo {
+        fname: *const std::ffi::c_char,
+        fbase: *mut c_void,
+        sname: *const std::ffi::c_char,
+        saddr: *mut c_void,
+    }
+    extern "C" {
+        fn dladdr(addr: *const c_void, info: *mut DlInfo) -> c_int;
+    }
+    let mut info: DlInfo = std::mem::zeroed();
+    (dladdr(address as *const c_void, &mut info) != 0 && !info.fbase.is_null()).then_some(info.fbase as usize)
+}
+
+/// Address of the next `len` bytes in the `room` of the image at `base`, behind what is `used`.
+fn slot(base: usize, room: (usize, usize), used: Option<(usize, usize)>, len: usize, near: usize, reach: usize) -> Result<usize, &'static str> {
+    let free = match used {
+        None => base + room.0,
+        Some((image, end)) if image == base => end,
+        Some(_) => return Err("header of another image already used"),
+    };
+    let at = (free + 15) & !15;
+    if at + len > base + room.1 {
+        return Err("header full");
+    }
+    if at.abs_diff(near) + len >= reach {
+        return Err("header too far");
+    }
+    Ok(at)
+}
+
+/// Offsets in a 64-bit Mach-O image: end of the load commands, start of the first section with content
+/// in the file. None: another format, or no room.
+unsafe fn header_room(image: *const u8) -> Option<(usize, usize)> {
+    const MH_MAGIC_64: usize = 0xfeed_facf;
+    const LC_SEGMENT_64: usize = 0x19;
+    const HEADER: usize = 32;
+    let word = |o: usize| std::ptr::read_unaligned(image.add(o) as *const u32) as usize;
+    if word(0) != MH_MAGIC_64 {
+        return None;
+    }
+    let (count, end) = (word(16), HEADER + word(20));
+    let (mut o, mut first) = (HEADER, usize::MAX);
+    for _ in 0..count {
+        if word(o) == LC_SEGMENT_64 {
+            for s in 0..word(o + 64) {
+                // Offset in the file, zero for a section without content. `__TEXT` starts at 0 in the
+                // file, so for its sections this is also the offset in memory.
+                let offset = word(o + 72 + 80 * s + 48);
+                if offset != 0 {
+                    first = first.min(offset);
+                }
+            }
+        }
+        o += word(o + 4);
+    }
+    (first != usize::MAX && end < first).then_some((end, first))
 }
 
 /// `b` arm64 de `depuis` vers `vers`, s'il est à portée (±128 Mo).
