@@ -23,6 +23,7 @@
 #![cfg_attr(target_arch = "x86_64", allow(dead_code))]
 
 use std::ffi::{c_char, c_void, CStr};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 extern "C" {
     fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
@@ -38,6 +39,20 @@ const TEST: usize = 0x84_8bec;
 const TEST_MOT: u32 = 0x3500_0088;
 const SUITE: usize = 0x84_8bfc;
 const SORTIE: usize = 0x84_8c70;
+
+/// The branch written over the test, 0 if none was.
+static WRITTEN: AtomicU32 = AtomicU32::new(0);
+
+/// Puts the game's test back into `code`, a copy of the bytes from `start` (relative to the image), if it
+/// holds the branch written by `installer`. For `executions_mac.rs`, which checks the same function after us:
+/// any other change stays and still fails its check.
+pub fn restore_test(start: usize, code: &mut [u8]) {
+    let written = WRITTEN.load(Ordering::Acquire);
+    let Some(word) = TEST.checked_sub(start).and_then(|o| code.get_mut(o..o + 4)) else { return };
+    if written != 0 && *word == written.to_le_bytes() {
+        word.copy_from_slice(&TEST_MOT.to_le_bytes());
+    }
+}
 
 /// Un export du chargeur (injecté par `DYLD_INSERT_LIBRARIES`, donc visible de tous), ou 0.
 fn export(nom: &CStr) -> usize {
@@ -95,6 +110,7 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     let p = super::patch::executable_near(&code, base + TEST, 120 << 20)?;
     let saut = super::patch::branche(base + TEST, p).ok_or("page hors de portée, rien posé")?;
     let methode = super::patch::write_code(base + TEST, &saut)?;
+    WRITTEN.store(u32::from_le_bytes(saut), Ordering::Release);
     Ok(format!("la file des messages attend les écouteurs Lua des événements suivis (test {TEST:#x}) ({methode})"))
 }
 
@@ -128,6 +144,32 @@ mod tests {
         assert_eq!(adresse(cible(0x10)), 0x2222);
         assert_eq!(adresse(cible(0x18)), 0x3333);
         assert_eq!((mot(8), mot(0x14), mot(0x1c)), (0xd63f_0200, 0xd61f_0200, 0xd61f_0200));
+    }
+
+    /// `restore_test` undoes our own branch and nothing else.
+    #[test]
+    fn only_our_branch_is_restored() {
+        const OURS: u32 = 0x1400_1234;
+        let start = BOUCLE + 0x20;
+        let o = TEST - start;
+        let with = |word: u32| {
+            let mut v = vec![0xaau8; TAILLE - 0x20];
+            v[o..o + 4].copy_from_slice(&word.to_le_bytes());
+            v
+        };
+        let restored = |mut v: Vec<u8>| {
+            restore_test(start, &mut v);
+            v
+        };
+        assert_eq!(restored(with(OURS)), with(OURS), "nothing was written");
+        WRITTEN.store(OURS, Ordering::Release);
+        assert_eq!(restored(with(OURS)), with(TEST_MOT));
+        assert_eq!(restored(with(OURS + 1)), with(OURS + 1), "somebody else's branch");
+        let mut other = with(OURS);
+        restore_test(0x1000, &mut other[..8]);
+        restore_test(TEST + 4, &mut other);
+        assert_eq!(other, with(OURS), "another function");
+        WRITTEN.store(0, Ordering::Release);
     }
 
     /// La boucle, son test, la constante qui suit chaque message, et la sortie (l'épilogue).
