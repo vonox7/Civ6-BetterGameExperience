@@ -26,7 +26,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **Next, in this order**
 
-1. The user's review of fork #3. #45 and #50 tested by somebody on Windows, then the Windows part of #51.
+1. Answer Goaterino on #53 and #54. #45 and #50 tested by somebody on Windows, then the Windows part of #51.
 2. The one pull request of OzrielTheLost's seven. Speak with OzrielTheLost first, it is their work (user). Start: branch on `origin/main`, merge 34, 35, 36, 37, 32, 40, 31 (order and conflicts: journal/sync.md, `oz-all`), then shrink.
    Ideas: #37 without the sketch exchange (digest, else the game's own full table); addresses and relays of Windows and Mac in one table. Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,619; 40 3,106; 31 114.
 3. Step back before any new speed work: measure the time in the menus and up to the first turn, as Goaterino suggests, next to the turn rollover.
@@ -39,7 +39,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 in our own test `code_runs_in_the_header` (from #46): only the test, not the game. Fix: 6 lines in the test, draft #3 in the fork. GitHub's `updater-macos` failures on #44, #51, #52 mean nothing: no Mac runner was free. That job does not run the tests of `proxy`.
 
 **Match list: open as BGE #53** (28 Dec, with the user's word: "its just a mac-backport"; fork #2 closed).
-**Draft waiting for the user's review:** fork #3 (`test-header-relays`): the crashing test, and by the user's wish GitHub runs the tests of both proxies on macOS as it does on Windows (`updater-macos` tested only the updater and one variant of `startup_proxy`). Tried on GitHub (runs 52376638965 without the fix, 52376641309 with it): both pass, the crash depends on the linker, so GitHub would not have caught it. After a yes: same branch to the main repository, without the summary on top, and close the draft.
+**Tests on the Mac: open as BGE #54** (28 Dec, the user's yes; fork #3 closed; `test-header-relays`): the crashing test, and by the user's wish GitHub runs the tests of both proxies on macOS as it does on Windows (`updater-macos` tested only the updater and one variant of `startup_proxy`). Tried on GitHub (runs 52376638965 without the fix, 52376641309 with it): both pass, the crash depends on the linker, so GitHub would not have caught it.
 
 **Windows, for each merged pull request** (looked up in the code, 28 Dec; sent to Goaterino on Discord at 20:12 by the user's wish, no answer yet)
 
