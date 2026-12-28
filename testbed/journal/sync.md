@@ -316,3 +316,56 @@ Both processes start fresh on `main-fed7526`, play from turn 3 to 4, then b retu
 - main fed7526 (1227-221635): 16 `AI::CultureAi` at the check at the end of turn 82. 6addd33 (1227-221958): none. In both 5 `Visibility::Instance`.
 - The next check (end of turn 83) had no differences in both, as the game's sync had repaired them.
 - `NetMessageLogs 1` is the default: the game writes that line itself when it is missing.
+
+## 28 December: OzrielTheLost's pull requests 34, 36 and 40 prepared for the Mac (no game started yet)
+
+- Heads: 34 `cb2db1b`, 36 `97f1ff6` (contains 34), 40 `345a0d0`; all from 0.17.0, not on today's main. Worktrees `.worktrees/ozriel-<n>` on local branches `local/oz-<n>-relays` (head + `8704156`), never pushed.
+- Read before building: nothing in them acts outside the game (no network, process, file write, build script or binary added).
+- Builds, arm64: `oz-<n>` (head as it is), `oz-<n>-relays` (with `8704156`), `oz-<n>-relays-diag` (same, `reparation_synchro=off` really works).
+- Tests: all pass, those that read the installed game included (table in the report: 34 149+140, 36 151+154, 40 154+139 without the relay commit). Compiled for Windows (`cargo check`), not run there. `test_partie`, `test_salon`, `test_sync_notes` fail under Lua 5.5 here as on main, and pass with the loop variables of partie.lua made assignable.
+
+Found by reading:
+
+- **36 cannot work on Apple Silicon as it is.** Both exe halves (bits 4 and 8) ask for memory within 120 MB of `0x1011e4cb8` / `0x10090fe64`; the exe's own data goes on to `0x10f194000`. The three fixes in main that need the same got none in 169 of 169 logs. Expected: `bit 4 refusé`, `bit 8 refusé`, the Mac announces 3, and a PC host then switches both fixes off for everybody. With `8704156` they fit: 7364 bytes are free, they need under 200. Not run.
+- **34 on a Mac is only bits 1 and 2** (free slots, serial numbers). Building missing objects in place and comparing loyalty are Windows only, and a Mac host announces no sync level, so its PC clients do not get them either.
+- 34, 36, 40: a GameCore fix that fails is refused only when the first match loads, after the first lobby announced it. That match would run with the fix on the PCs only. Written in their TESTS.md too.
+- 40: a client that joins in the middle of a turn has no snapshot until the next turn, the host has one. Also in their list of limits. The restart run below measures it.
+- The common rules (sorted slots, serial numbers, listener order, snapshot) and the registers the arm64 relays use: no mistake found. Lua numbers are doubles in the Mac exe too, as 36 assumes.
+
+40 against our `42e8243` (charges_batisseurs):
+
+| | 40 | 42e8243 |
+|---|---|---|
+| Pyramids, more builder charges | yes | yes |
+| Other effect: districts on features (Panama Canal of a mod) | yes | no |
+| Tile reservations that change during the jobs (7 checks) | yes | no |
+| Byte `+0x51` of a tile of another city, never written | yes | no |
+| Same rating outside the jobs | yes, from the snapshot | no, the game's |
+| Moment of the values | start of the turn | when the player's jobs start; 40 says that moment itself differs between machines |
+| Client that joins during a turn | no snapshot until the next turn | nothing to keep, notes are taken again at each start |
+| Single player | off | on |
+| Windows | written, by its author | sites unknown |
+| Intel Mac | no | addresses there, not run |
+
+40 covers more. Both change `0x6a3dc0` and `0x339f48`, and ours checks these functions whole, so only one can be in a build. If 40 passes, ours should be dropped.
+
+New in the harness (`congress.py do=`): `extra_a`/`extra_b` (a unit in one game only), `lists` (order of listeners of three contexts), `draws` (gameplay listeners that draw random numbers). Never run: whether `rawset(LuaEvents, …, nil)` really frees a list is open; if both games print the same order with the switch off, `lists` proves nothing.
+
+Runs, from `.worktrees/sync`, 2 players for 34 and 36, 3 for 40 (the save of 1227-204702), BBG #690:
+
+```
+# 34, on / off / on in one game only
+python3 -u testbed/tools/congress.py 96 save=cong_calm_t81 seed=20 go=1 build=oz-34-relays cfg=macos_essai=on,sync_notes=debug do=extra_b@83+extra_a@86+reboot@90
+python3 -u testbed/tools/congress.py 96 save=cong_calm_t81 seed=20 go=1 build=oz-34-relays cfg=sync_notes=debug do=extra_b@83+extra_a@86+reboot@90
+python3 -u testbed/tools/congress.py 83 save=cong_calm_t81 seed=20 go=1 build=oz-34-relays cfg=macos_essai=on cfg_b=sync_notes=debug
+# 36, as it is (refusals) / on / off
+python3 -u testbed/tools/congress.py 82 save=cong_calm_t81 seed=20 go=1 build=oz-36 cfg=macos_essai=on
+python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=oz-36-relays-diag cfg=macos_essai=on,reparation_synchro=off,sync_notes=debug do=draws@82+lists@83+reboot@86
+python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=oz-36-relays-diag cfg=reparation_synchro=off,sync_notes=debug do=draws@82+lists@83+reboot@86
+# 40, on / off / on with a restart
+python3 -u testbed/tools/congress.py 101 save=cong3_t81 seats=3 seed=33 go=1 until=random build=oz-40-relays-diag cfg=macos_essai=on,reparation_synchro=off,sync_notes=debug
+python3 -u testbed/tools/congress.py 101 save=cong3_t81 seats=3 seed=33 go=1 until=random build=oz-40-relays-diag cfg=reparation_synchro=off,sync_notes=debug
+python3 -u testbed/tools/congress.py 95 save=cong3_t81 seats=3 seed=31 go=1 until=random build=oz-40-relays-diag cfg=macos_essai=on,reparation_synchro=off,sync_notes=debug do=reboot@87
+```
+
+Passed if: `bits des correctifs POL 3 sur 3` (34), `15 sur 15` (36), `16 sur 16` (40) in every game and no `refusé`; 34: with the switch on the `sync repair` lines end within two turns of each `extra`, off they go on; 36: `lists` prints the same order in both games and the random numbers stay equal, off they part; 40: no `AI::CityBuild` in `testbed/wip/diffs.py <run>`, off there is one. One fourth start each is kept for a repeat. These branches lack the culture AI fix: `CultureAi` and Visibility differences after a restart are not theirs. Two Macs say nothing about a Mac with a PC.
