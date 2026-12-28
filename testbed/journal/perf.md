@@ -7,6 +7,20 @@
 - Unit tests of both crates pass on arm64; `cargo check` passes for x86_64-pc-windows-gnu and x86_64-apple-darwin.
 - **verify: 6 of 6 autosaves byte-identical** in this build (1228-165106-sp-verify-late_t136, turns 136 to 141).
 - Tools: `autosave_check.py` (quit and load while an autosave is written, load of the autosaves), `late_speed_runs.sh steps`.
+- **Two players, 12 turns each, build speed-1** (`slow_log`, turns whose wait is above 1 s, mean in s; one run each, and matches do not repeat exactly):
+
+  | run 1228- | save | option | host: wait / animations / computing | other player: wait / animations | desync |
+  |---|---|---|---|---|---|
+  | 171626 | mp_calm_t76 | none | 1.62 / 0.03 / 0.94 | 1.58 / 0.17 | none |
+  | 172738 | mp_calm_t76 | background_saves=on, host only | 1.43 / 0.05 / 0.73 | 1.37 / 0.17 | none |
+  | 174428 | mp_calm_t76 | event_limit=350, both | 1.59 / 0.03 / 0.92 | 1.51 / 0.11 | none |
+  | 173003 | cong_calm_t101 | event_limit=350, host only | 1.86 / 0.13 / 1.04 | 1.77 / 0.22 | none |
+
+  Random numbers equal on all turns compared. **`event_limit` gains nothing with two players**: animations hold these turns 0.03 to 0.2 s, and it only acts
+  after 175 ms. What is left there is computing (1.0) and handover (0.6). `background_saves` held the host for 39 ms each turn; computing fell by about 0.2 s.
+- **A trap: `Network.LoadGame` from a running game without `Network.LeaveGame()` first crashes the game** (SIGSEGV, exe+0x11c7b98, 1 to 2 s into the load), with and
+  without `background_saves` (1228-171100, 1228-172403, 1228-174151). The load menu leaves first (LoadGameMenu.lua, `OnLoadYes`); the quick load in the same file does not.
+- **Orderly quitting takes more than 3 s** before the game ends its process, so an autosave (0.3 s) is always done by then. To see the wait at `exit`, the writing was held for 8 s.
 
 ## Now (2026-12-27)
 
