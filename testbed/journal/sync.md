@@ -389,3 +389,18 @@ python3 -u testbed/tools/congress.py 116 save=cong3_t81 seats=3 seed=34 go=1 bui
 python3 -u testbed/tools/congress.py 94 save=cong_calm_t81 seed=20 go=1 build=pr-relays cfg=sync_notes=debug do=hurt@84+reboot@88
 python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=pr-relays cfg=sync_notes=debug,resynchro_volume_archives=1 do=hurt@84
 ```
+
+## 2026-12-28 09:00 The host crash came from our instant countdown, not from BGE (corrects 22:15)
+
+- Traced (throwaway build of fed7526 with hooks on GameCore's context): `Network.LaunchGame` ran twice within one second, so the
+  match loaded twice. The second load's content configuration runs on a worker thread and destroys the game (`DllDestroyGameContext`, called
+  from exe+0x139d990 "CONFIGURE_CONTENT") while the main thread sends `GameCoreEventPublishComplete` to the interface. BGE's
+  `partie.lua:520` asks for the turn just then: null pointer. `Civ6Proxy_EndTurnFor` was never called.
+- Why twice: `civ.py` turned every launch countdown into one of 0 s. When the host gets ready, BGE sends its configuration again, the
+  lobby checks again, starts a countdown again, and at 0 s that launches again.
+- With the game's own 10 s the lobby starts the second countdown too, but it does not tick while the match loads.
+- main fed7526, player removed from seat 0, host and client in seats 1 and 2: instant countdown once only 3 of 3 loads fine, the game's countdown
+  2 of 2 fine (one start), before that 1 of 1. Every countdown instant: crashed 4 of 4 with BGE, plus once with the lobby traced.
+- The comparison without BGE at 22:15 said nothing: there the countdown of 10 s was already running, so those matches were launched once.
+- `civ.py` now uses the instant countdown once per lobby. The other testbed branches still have the old line.
+- Not tried: matchmaking, where the game itself uses the countdown of 0 s.

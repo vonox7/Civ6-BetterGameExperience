@@ -454,7 +454,9 @@ def find_and_join(name, player=B):
 def launch(players=None):
     players = players or ALL
     for p in players:  # The lobby's own countdown for games it starts at once, instead of 10 s.
-        p.lua("StagingRoom", "function StartLaunchCountdown() StartCountdown('Launch_Instant') end")
+        # Only the first time: the lobby checks again when BGE sends the host's configuration, and a second launch at once
+        # loads the match twice, which destroys the game while the interface still asks it (host crash, GameCore+0x83754).
+        p.lua("StagingRoom", "local used = false function StartLaunchCountdown() StartCountdown(used and 'Launch' or 'Launch_Instant') used = true end")
     def on_the_map():
         # A change of the configuration, which BGE sends again when the host is ready, unreadies: ask again.
         for p in reversed(players):
