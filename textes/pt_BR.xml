@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_WMD_ACCEL_AIDE" Language="pt_BR">
 			<Text>Apenas com o combate rápido ativado (aba Jogo). Acelera a exibição durante o ataque, sem efeito na partida.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_NOM" Language="pt_BR">
+			<Text>Menos espera pelas unidades de outros jogadores</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_AIDE" Language="pt_BR">
+			<Text>Enquanto você espera seu próximo turno, as unidades de outros jogadores e da IA que se movem ou combatem à vista seguram a partida até o fim da animação. Com esta opção, elas começam em velocidade normal; depois de segurarem o turno de um jogador por metade do tempo escolhido, ficam 8 vezes mais rápidas. Suas próprias unidades mantêm a velocidade durante o seu turno. Apenas visual: sem efeito no andamento da partida nem nos outros jogadores. Pouco ganho quando há poucas unidades à vista.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_BOUTONS_NOM" Language="pt_BR">
 			<Text>Botões de ataque acima das bandeiras das unidades</Text>
 		</Row>

@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_WMD_ACCEL_AIDE" Language="zh_Hans_CN">
 			<Text>仅在开启快速战斗时有效（游戏标签页）。加速打击过程中的显示，不影响游戏。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_NOM" Language="zh_Hans_CN">
+			<Text>减少等待其他玩家单位的时间</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_AIDE" Language="zh_Hans_CN">
+			<Text>在你等待下一回合时，其他玩家和 AI 的单位在视野内移动或战斗，会让游戏停下，直到动画结束。启用此选项后，它们先以正常速度播放；当它们使某个玩家的回合停顿达到所选时间的一半后，速度变为 8 倍。你自己的单位在你的回合中保持原速。仅影响显示：不影响游戏进程和其他玩家。视野内单位较少时，效果不明显。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_BOUTONS_NOM" Language="zh_Hans_CN">
 			<Text>攻击按钮显示在单位旗帜上方</Text>
 		</Row>

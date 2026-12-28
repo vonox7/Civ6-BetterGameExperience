@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_WMD_ACCEL_AIDE" Language="en_US">
 			<Text>Only with quick combat enabled (Game tab). Speeds up the display during the strike, with no effect on the game.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_NOM" Language="en_US">
+			<Text>Shorter wait for other players' units</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_AIDE" Language="en_US">
+			<Text>While you wait for your next turn, units of other players and of the AI that move or fight in view hold up the game until their animation ends. With this option they start at normal speed; once they have held up a player's turn for half of the chosen time, they run 8 times faster. Your own units keep their speed during your turn. Display only: the game's outcome and other players are not affected. Little gain when few units are in view.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_BOUTONS_NOM" Language="en_US">
 			<Text>Attack buttons above unit flags</Text>
 		</Row>

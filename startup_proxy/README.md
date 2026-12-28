@@ -1020,8 +1020,10 @@ Only the machine with BGE is protected; the others notice nothing.
 
 ## A limit for animations between the player's turns on macOS (`event_limit`)
 
-[macos_event_speed](src/macos_event_speed.rs) (`event_limit=<ms>`, `0` by default: off, in `rollover_proxy.cfg` only), macOS
-on Apple silicon. A display setting: only the machine with it is concerned.
+[macos_event_speed](src/macos_event_speed.rs) (`event_limit=<ms>`, off by default), macOS on Apple silicon. In the
+options tab (Interface: "Shorter wait for other players' units", off, 700 or 350 ms), which shows it on such a Mac only
+(`apple_silicon` in [options_proxy.lua](src/options_proxy.lua)). Read when the game starts. A display setting: only the
+machine with it is concerned.
 
 **The problem.** A unit of another player that moves or fights in sight holds its event until its animation ends, and Game
 Core gets the next player only once all events are played. One unit's several short moves are played one after the other.
@@ -1036,6 +1038,8 @@ that, 175 ms. Then they run 8 times faster, until Game Core computes again with 
   leaders, icons, interface and sound keep the game's own time.
 - What Game Core computes, and in which order, stays the same.
 - During a strike sped up by `wmd_accel`, nothing is added.
+- A leader who speaks to the player holds the turn too (event type `0x84`). That is for the player to see, and keeps its
+  speed.
 - `event_speed=N` sets the factor (1 to 1000), `event_speed_moves` and `event_speed_fights` one of the two. Without
   `event_limit` they hold from the first frame on.
 - The functions are checked whole (FNV-1a) at the start: with another version of the game nothing is installed. `actif=off`

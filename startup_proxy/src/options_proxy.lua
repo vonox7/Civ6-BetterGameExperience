@@ -56,6 +56,7 @@ local PROXY_CACHE = {
 -- locaux (feature `diag` des proxys) ; la release ne le compile pas et l'onglet ne le montre pas.
 -- `nouveaute_ui` : ajout d'interface, coupé s'il manque au fichier quand `ui_nouveautes` vaut off
 -- (NOUVEAUTES_UI, proxy/src/lib.rs, même liste) ; sa valeur « off » est le jeu sans l'ajout.
+-- `apple_silicon`: works on Macs with Apple silicon only, not shown elsewhere.
 local PROXY_REGLAGES = {
 	{ titre = "LOC_BGD_OPT_TITRE_GENERAL" },
 	-- Interrupteur général : off, les autres réglages sont grisés (et gardés dans le fichier). Lu
@@ -152,6 +153,13 @@ local PROXY_REGLAGES = {
 			{ "10", "x10" },
 			{ "20", "x20" },
 			{ "40", "x40" },
+		} },
+	-- Read by macos_event_speed.rs. "off" is no number for it: 0, nothing is installed.
+	{ cle = "event_limit", defaut = "off", demarrage = true, apple_silicon = true,
+		choix = {
+			{ "off", "LOC_BGD_OPT_CHOIX_DESACTIVE" },
+			{ "700", "700 ms" },
+			{ "350", "350 ms" },
 		} },
 	{ cle = "ui_boutons", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
@@ -253,9 +261,10 @@ end
 -- Réécrite en `true` par le proxy de démarrage compilé avec la feature `diag` (src/options.rs).
 local PROXY_DIAG = false;
 local PROXY_MACOS = type(Civ6Proxy_MacLire) == "function";
+local PROXY_APPLE_SILICON = Civ6Proxy_AppleSilicon == true;  -- set by macos_options.rs
 for i = #PROXY_REGLAGES, 1, -1 do
 	local r = PROXY_REGLAGES[i];
-	if (r.diag and not PROXY_DIAG) or (r.windows and PROXY_MACOS) then
+	if (r.diag and not PROXY_DIAG) or (r.windows and PROXY_MACOS) or (r.apple_silicon and not PROXY_APPLE_SILICON) then
 		table.remove(PROXY_REGLAGES, i);
 	end
 end

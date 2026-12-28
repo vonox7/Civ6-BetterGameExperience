@@ -68,7 +68,7 @@ end
 -- `loaded` : le proxy de GameCore a déjà lu le fichier (une partie a été lancée) ; `lang` : langue
 -- du jeu (fr_FR par défaut) ; `diag` : proxy compilé avec la feature `diag` (builds locaux), qui
 -- montre les réglages de diagnostic. Sans, l'onglet est celui de la release.
-local function NewScreen(cfgText, installed, loaded, lang, diag, macos)
+local function NewScreen(cfgText, installed, loaded, lang, diag, macos, appleSilicon)
 	local m = { written = {}, popupTexts = {}, popupButtons = {}, built = {}, loaded = loaded, resets = {} };
 	local env = setmetatable({}, { __index = function(_, k) if _G[k] ~= nil then return _G[k]; end return Any; end });
 	env.include = function() end;
@@ -109,6 +109,7 @@ local function NewScreen(cfgText, installed, loaded, lang, diag, macos)
 	-- Le fichier : les lignes écrites s'ajoutent à la fin, la dernière d'une clé l'emporte.
 	m.cfg = cfgText;
 	if macos then env.Civ6Proxy_MacLire = function() end; end
+	env.Civ6Proxy_AppleSilicon = appleSilicon or false;  -- other globals are `Any` here, nil in the game
 	env.Civ6Proxy_LireReglages = function() return m.cfg, installed, m.loaded; end;
 	env.Civ6Proxy_EcrireReglages = function(lines)
 		table.insert(m.written, lines);
@@ -188,7 +189,7 @@ do
 		if not stacks[b.parent] then rows = -100; end
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; else titles = titles + 1; end
 	end
-	Check("57 réglages et 7 titres (crédits compris), dans le panneau", rows == 57 and titles == 7);
+	Check("60 réglages et 7 titres (crédits compris), dans le panneau", rows == 60 and titles == 7);
 
 	-- Options avancées : performances et diagnostic, cachées par défaut derrière un bouton.
 	local function StackOf(name)
@@ -258,7 +259,7 @@ do
 	for _, b in ipairs(m.built) do
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; end
 	end
-	Check("release : 49 réglages", rows == 49);
+	Check("release : 52 réglages", rows == 52);
 	Check("release : réglages de diagnostic absents", m.Row("Journal des scripts et XML chargés") == nil
 		and m.Row("Mesure du coût des épingles") == nil and m.Row("Diagnostic des accords entre joueurs") == nil
 		and m.Row("Profil des zones de l'exe") == nil);
@@ -366,6 +367,19 @@ do
 	m.env.Controls.ConfirmButton.callbacks.LClick();
 	Check("logos : choix écrit, redémarrage demandé", m.written[1] == "sauter_logos=off" and m.RestartShown());
 	Check("logos : réglage présent sous macOS", NewScreen("", 1, 0, nil, nil, true).Row(nom) ~= nil);
+end
+
+do
+	-- event_limit: only on Macs with Apple silicon, off by default, read when the game starts.
+	local name = "Shorter wait for other players' units";
+	Check("event_limit: not on Windows", NewScreen("", 1, 0, "en_US").Row(name) == nil);
+	Check("event_limit: not on Intel Macs", NewScreen("", 1, 0, "en_US", nil, true).Row(name) == nil);
+	local m = NewScreen("", 1, 0, "en_US", nil, true, true);
+	local row = m.Row(name);
+	Check("event_limit: on Apple silicon, off by default", row and row.PullDown.button.text == "Disabled");
+	Check("event_limit: three choices", row and #row.PullDown.entries == 3 and m.Choose(row, "350 ms"));
+	m.env.Controls.ConfirmButton.callbacks.LClick();
+	Check("event_limit: choice written, restart asked", m.written[1] == "event_limit=350" and m.RestartShown());
 end
 
 do

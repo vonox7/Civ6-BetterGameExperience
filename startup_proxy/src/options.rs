@@ -577,6 +577,7 @@ mod tests {
         lib += include_str!("presets_texte.rs");
         lib += include_str!("maths_communes.rs");
         lib += include_str!("resynchro_volume.rs");
+        lib += include_str!("macos_event_speed.rs");
         // Correctifs de stabilité (POL) : pas de réglage joueur. Leurs clés ne sont lues que par les
         // builds de diagnostic (feature `diag`), pour comparer avec le jeu d'origine. Les seuils de
         // la resynchro au volume (hôte seulement) se règlent dans le fichier, sans onglet.
