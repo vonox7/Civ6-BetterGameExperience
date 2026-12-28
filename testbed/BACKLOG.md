@@ -10,8 +10,8 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, build `all-fixes`; the base for all next steps, rules in HANDOVER)
 
-- BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; this testbed.
-- Left out, because not proven or not decided: trade window and remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, all speed options (`event_limit`, `background_saves`, city-states in one batch), our Pyramids fix (40 does the same).
+- BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`, build `speed-1`); this testbed.
+- Left out, because not proven or not decided: trade window and remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, city-states in one batch, `quick_updates`, `parallel_saves`, `early_ai`, our Pyramids fix (40 does the same).
 - BBG #690 is not in it, it belongs to BBG: the test games read it from `builds/bbg-pr690`, a player has to install it separately.
 - Conflicts were small: `macos.rs` (both sides kept). From `testbed` only the folder `testbed/` was taken, as that branch still held an older diagnostic version of #44.
 
@@ -22,9 +22,12 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 3. **Ban on clearing woods: works, in `all-fixes`** (`woods-ban`, c41ba9f, Mac only, own POL bit 32, needs `macos_essai=on`). With a ban in force: 0 archives differ with the fix (1228-164859), 6 `Player` archives per client without it (1228-170252). Not seen: a voted ban with a real target; the cheat `do=ban` sets none.
    **No pull request yet:** a PC in the match turns it off for everyone. The older Windows DLL has the same fault (`AddChopFeatureBehavior`, pattern found once, `75 0d` to `90 90`); needs a current Windows GameCore and somebody with a PC.
 4. **#36 and the sync hash cache on the Mac: solved in `all-fixes`** (24168b0): `executions_mac.rs` now accepts exactly the branch that `messages_retenus_mac.rs` wrote into `0x848ba0`. 1228-164357 (3 players, `do=draws@82+reboot@85`): 44775 checked, 0 differed, 11 checks, random numbers equal on 11 of 11 turns. x86_64: compiles. Not told on #36 yet: offer the commit there, with the user's OK.
-5. **The user plays `event_limit=350`** (item 1 below). Nothing on the speed goal ships before that.
+5. **Speed.** `late_t136`, 6 turns, build `speed-1`, 2 runs each, same end state in all six: nothing on 5.68 and 5.65 s a turn, `background_saves` 5.28 and 5.28, with `event_limit=350` too 4.10 and 4.21. Two players: no desync in 4 matches, `event_limit` gains nothing there, `background_saves` about 0.2 s (one match).
+   - `background_saves`: branch `background-saves` (f689150, on `fork`), text `upload/pr-background-saves.md`. Quit, load and kill during the write: no broken file. Being reviewed; the pull request needs the user's OK.
+   - `animation-limit` (2b5c842, on `fork`): **the user has to play it first**: `python3 testbed/tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 speed-1`.
+   - **Loading a save from inside a running game crashes with our tools, also with empty libraries instead of BGE** (null pointer, exe `0x11c7b98`; 1228-181113). Not #47. Open: BBG, our shim, or the game itself. Loads from the main menu work.
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
-7. Trade window (`accord_essai`, 74e1ffb): never run. Razed city (A1, below): product code missing.
+7. Trade window (`trade-window`): the desync can be reproduced (1228-174729, `do=found@81+trade@81`), the fix was installed but never acted (1228-175732), being looked into. Razed city (A1, below): product code missing.
 
 **Decisions of the user still open:** drop our Pyramids fix 42e8243 for #40 (recommended: #40 passed and covers more, only one can be in a build); whether pull requests may still be opened without asking (the permission was for 2026-12-28).
 
@@ -55,7 +58,7 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
    | units 8 times faster (`event_speed=8`) | 3.64 and 3.63 s | 3.87 and 3.80 s |
    | whole picture 8 times faster (`early-ai-1`) | 3.69 and 3.67 s | 3.80 and 3.81 s |
 
-   **Missing: the user has not played it** (`tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 late-3`). Open: jumps on long routes, a leader talk while units are fast, wars, two players.
+   **Missing: the user has not played it** (`tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 speed-1`). Open: jumps on long routes, a leader talk while units are fast, wars.
    All animations of all players at once is not possible: the game starts none while Game Core computes.
 2. **`slow_log=350`** (same branch and build) writes every wait over the limit with its cause, `tools/slow_sum.py` adds up the runs. No "unknown" so far. Longest: fights between two apostles (0.85 s), an
    apostle's walk (0.61 s), missionary (0.58 s). With the limit only the computing of one AI is above it (up to 0.48 s). Use it in all runs from now on; not tried with two players.
@@ -102,7 +105,7 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
 
 6. **`event_speed`** (`f0592e7`, branch `event-speed`, local): 5.62 to 4.06 s a turn on `late_t136`, nothing with two players. **Not to be shipped like this:** the user played it on 2026-12-27 (`tools/play.py`
    on `testbed-early-ai`). It speeds up the whole picture, so leader talks, windmills and city icons race; their own moves were fine. Item 1 replaces it; in `late-3` the option speeds up units only.
-7. **`background_saves`** (`testbed-save-bg`): 0.4 s a turn, autosaves byte-identical in the game, 7 of 7. Missing: load an autosave it wrote, quit and load while one is being
+7. (`background_saves`: next step 5.)
    written, an independent review, a branch of its own on `main`.
 8. (Notification panel: next step 2.)
 9. (Relays for Apple Silicon: open as #46.)
@@ -142,7 +145,7 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | improvement | commit | repository | what is missing |
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
-| `background_saves` (off by default, Apple silicon) | `4f22592`, branch `testbed-save-bg` | BGE | loading such a save, quitting and loading meanwhile, review, a branch on `main` |
+| `background_saves` (off by default, Apple silicon) | f689150, branch `background-saves`, on `fed7526` | BGE | review, the user's OK |
 | `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
 | `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | replaced by `Now` 1, unless that proves impossible |
