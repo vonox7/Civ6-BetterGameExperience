@@ -1382,6 +1382,26 @@ mod tests {
     }
 
     #[test]
+    fn notifications_videes_en_entier() {
+        let panel = b"local m_notifications = {};\nfunction ReleaseNotificationEntry( a, b, c )\nend\nfunction ClearNotifications()\nend\n";
+        let new = patch_notifications_vidage(panel).unwrap();
+        assert!(new.starts_with(panel) && new.ends_with(NOTIFICATIONS_VIDAGE_BLOCK.as_bytes()));
+        assert!(patch_notifications_vidage(&new).is_err(), "pas deux fois");
+        assert!(patch_notifications_vidage(b"function ClearNotifications() end").is_err());
+        // Le panneau seul : ses compléments (NotificationPanel_…) sont inclus dans le même contexte.
+        let touches = |chunk: &str| FIXES.iter().any(|(file, _, done)| is_file(chunk, file) && done.contains("notifications"));
+        assert!(touches(r"C:\x\Base\Assets\UI\Panels\NotificationPanel.lua"));
+        assert!(touches("ui/replacements/notificationpanel.lua"));
+        assert!(!touches(r"C:\x\DLC\Expansion2\UI\Replacements\NotificationPanel_Expansion2.lua"));
+        assert!(!touches(r"C:\x\MyNotificationPanel.lua"));
+        assert!(!touches(r"C:\x\Base\Assets\UI\ActionPanel.lua"));
+        let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\Panels\NotificationPanel.lua")) else { return };
+        // Avec le bouton « tout effacer », inséré après ce correctif.
+        let new = patch_notifications_vidage(&src).unwrap();
+        assert!(crate::mods_texte::patch_notifications(&new).unwrap().ends_with(NOTIFICATIONS_VIDAGE_BLOCK.as_bytes()));
+    }
+
+    #[test]
     fn mph_sans_immobilisation_des_absents_sous_pol() {
         let Some(src) = read(format!(r"{MPH}\data\MP_helper.lua")) else { return };
         let new = patch_mph_pm(&src).unwrap();

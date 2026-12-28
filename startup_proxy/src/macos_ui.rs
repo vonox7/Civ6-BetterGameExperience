@@ -413,6 +413,21 @@ mod tests {
         assert!(CALE_AVANCEMENT.contains("BGD_Excedent = function"));
     }
 
+    /// NotificationPanel.lua only, not the NotificationPanel_ files it includes, nor another script;
+    /// left alone without the functions the block needs.
+    #[test]
+    fn notifications_videes_en_entier() {
+        let panel = b"local m_notifications = {};\nfunction ReleaseNotificationEntry( a, b, c )\nend\nfunction ClearNotifications()\nend\n";
+        let patched = |nom: &str, src: &[u8]| texte_seul("", nom, src, Lectures::default()).map(|(t, _)| t);
+        let new = patched("notificationpanel.lua", panel).unwrap();
+        assert!(new.starts_with(panel) && new.ends_with(ui_texte::NOTIFICATIONS_VIDAGE_BLOCK.as_bytes()));
+        assert!(patched("notificationpanel.lua", &new).is_none(), "pas deux fois");
+        assert!(patched("notificationpanel.lua", b"function ClearNotifications() end").is_none());
+        for autre in ["notificationpanel_expansion2.lua", "notificationpanel_babylon_heroes.lua", "mynotificationpanel.lua", "worldtracker.lua"] {
+            assert!(patched(autre, panel).is_none(), "{autre}");
+        }
+    }
+
     /// Chaque correctif sur les fichiers du jeu Mac installé (ignoré sans le jeu) : appliqué, et
     /// le texte obtenu passe `luac -p` quand l'original le passe.
     #[test]
@@ -438,6 +453,7 @@ mod tests {
             "pausepanel.lua", "diplomacydealview.lua", "citybannermanager.lua", "espionagesupport.lua", "productionhelper.lua",
             "mappinmanager.lua", "diplomacyactionview.lua", "minimappanel.lua", "selectedunit.lua", "citystates.lua", "citypanel.lua",
             "unitflagmanager.lua", "productionpanel.lua", "greatpeoplepopup.lua", "civilopediapage_greatperson.lua",
+            "notificationpanel.lua",
         ];
         let luac = std::process::Command::new("luac").arg("-v").output().is_ok();
         let compile = |t: &[u8]| {

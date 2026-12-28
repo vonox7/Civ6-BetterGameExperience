@@ -6,18 +6,22 @@
 -- le joueur peut fermer lui-même (les accords et les choix à faire restent). Réécrit : la liste vient
 -- du panneau (m_notifications), sans l'anneau de 100 identifiants du mod, qui pouvait en perdre.
 -- Chaque fermeture est celle d'un clic droit sur la notification.
+-- The button has an instance manager of its own and goes away whenever the panel is emptied: the
+-- panel then destroys all its controls (OnNotificationRefreshRequested), and a button kept in
+-- m_genericItemIM or in m_bouton would be used after that. The next notification makes a new one.
 -- ===========================================================================
 do
 	local BGD_AIDE = BGD_Txt("LOC_BGD_NOTIF_AIDE");
 
 	local BGD_Add_jeu = OnDefaultAddNotification;
 	local BGD_Release_jeu = ReleaseNotificationEntry;
+	local BGD_Clear_jeu = ClearNotifications;
+	local m_boutonIM = InstanceManager:new("ItemInstance", "Top", Controls.ScrollStack);
 	local m_bouton = nil;
 
 	local function BGD_Afficher()
 		if m_bouton ~= nil then
-			-- Le bouton est lui-même une instance du panneau.
-			m_bouton.Top:SetHide(#m_genericItemIM.m_AllocatedInstances <= 1);
+			m_bouton.Top:SetHide(#m_genericItemIM.m_AllocatedInstances == 0);
 		end
 	end
 
@@ -40,7 +44,7 @@ do
 	local function BGD_Creer()
 		local ePlayer = Game.GetLocalPlayer();
 		if ePlayer == nil or ePlayer < 0 then return; end
-		m_bouton = m_genericItemIM:GetInstance();
+		m_bouton = m_boutonIM:GetInstance();
 		if m_bouton == nil then return; end
 		m_bouton.Icon:SetTexture("QueueTrash");
 		m_bouton.Icon:SetToolTipString(BGD_AIDE);
@@ -65,5 +69,13 @@ do
 	function ReleaseNotificationEntry(playerID, notificationID, isShuttingDown)
 		BGD_Release_jeu(playerID, notificationID, isShuttingDown);
 		BGD_Afficher();
+	end
+
+	function ClearNotifications()
+		BGD_Clear_jeu();
+		if m_bouton ~= nil then
+			m_bouton = nil;
+			m_boutonIM:DestroyInstances();
+		end
 	end
 end

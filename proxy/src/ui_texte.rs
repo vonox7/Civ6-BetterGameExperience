@@ -61,6 +61,8 @@ pub(crate) const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
 pub(crate) const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 pub(crate) const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
 pub(crate) const PAUSE_BLOCK: &str = include_str!("ui_pause.lua");
+/// Block of `patch_notifications_vidage` (NotificationPanel.lua). It shows no text.
+pub(crate) const NOTIFICATIONS_VIDAGE_BLOCK: &str = include_str!("ui_notifications_vidage.lua");
 pub(crate) const MPH_PM_DONE: &str = "mouvements des absents laissés au jeu quand leur slot reste humain (protection des départs)";
 pub(crate) const DIAG_ACCORDS_BLOCK: &str = include_str!("ui_diag_accords.lua");
 pub(crate) const ACCORD_OR_BLOCK: &str = include_str!("ui_accord_or.lua");
@@ -696,11 +698,25 @@ pub fn patch_pause(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// NotificationPanel.lua followed by `ui_notifications_vidage.lua`: emptying the panel no longer
+/// leaves entries of stacked notifications that point at destroyed controls. Bug fix, no setting.
+pub fn patch_notifications_vidage(src: &[u8]) -> Result<Vec<u8>, String> {
+    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
+    if has("Civ6RolloverProxy (src/ui_notifications_vidage.lua)") {
+        return Err("déjà corrigé".into());
+    }
+    for pat in ["function ClearNotifications(", "function ReleaseNotificationEntry(", "local m_notifications"] {
+        if !has(pat) {
+            return Err(format!("{pat} introuvable"));
+        }
+    }
+    Ok(append_blocks(src, &[NOTIFICATIONS_VIDAGE_BLOCK]))
+}
 
 pub(crate) type Fix = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// Corrections appliquées dès que l'accroche Lua est posée : fichier, correction, journal.
-pub(crate) const FIXES: [(&str, Fix, &str); 13] = [
+pub(crate) const FIXES: [(&str, Fix, &str); 14] = [
     ("MPHOptions.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("VotePanel.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("DiplomacyActionView.lua", patch_diplomacy_action_view, DIPLOMATIE_DONE),
@@ -714,6 +730,7 @@ pub(crate) const FIXES: [(&str, Fix, &str); 13] = [
     ("ProductionPanel.lua", patch_production_panel, "production en cours affichée au changement de ville, retirée au clic droit"),
     ("GreatPeoplePopup.lua", patch_great_people, "effet d'Imhotep à la vitesse de la partie"),
     ("CivilopediaPage_GreatPerson.lua", patch_pedia_great_person, "effet d'Imhotep à la vitesse de la partie"),
+    ("NotificationPanel.lua", patch_notifications_vidage, "piles de notifications vidées en entier"),
 ];
 
 /// Les cadres que les calques de ui_boutons.xml reproduisent : sans eux, les boutons déplacés ne
