@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_AIDE" Language="pl_PL">
 			<Text>Gdy host ponownie wysyła zdesynchronizowane dane, gra wczytuje je dokładnie tak, jak zapisał je host: operacje jednostek i bonusy śledzone przez SI nie są już podwajane, analizy Kongresu Światowego zachowują swoje wartości, drzewa zachowań SI pozostają połączone, a dane zgodne już z danymi hosta pozostają nietknięte (mniej desynchronizacji kończących się pełnym ponownym wczytaniem). Działa nawet wtedy, gdy inni gracze nie mają tej wersji.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_NOM" Language="pl_PL">
+			<Text>Brakujące obiekty naprawiane bez wczytywania</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="pl_PL">
+			<Text>Gdy host ma obiekty (jednostki, formacje, miasta, dzielnice, szlaki handlowe, modyfikatory, operacje, drzewa zachowań i kontrakty SI), których brakuje w twojej grze, lub odwrotnie, twoja gra tworzy je albo usuwa, zamiast wczytywać całą rozgrywkę od nowa. Jeśli nie da się tego zrobić bezpiecznie, gra wczytuje się jak zwykle. Tylko Gathering Storm. Działa tylko wtedy, gdy host ma wersję BGE, która to obsługuje. Naprawa utrzymuje się tylko wtedy, gdy wszyscy ludzcy gracze mają tę wersję na Windowsie; w przeciwnym razie te same obiekty wracają, aż gra zostanie wczytana od nowa.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="pl_PL">
 			<Text>Ładunki budowniczych na ich fladze</Text>
 		</Row>

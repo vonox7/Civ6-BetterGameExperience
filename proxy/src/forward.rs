@@ -90,6 +90,9 @@ pub(crate) fn real_module() -> usize {
         crate::journal_chokepoints::on_gamecore_loaded(h);
         crate::delaunay::on_gamecore_loaded(h);
         crate::executions::on_gamecore_loaded(h);
+        // Après les autres : sans leurs sites, ils retirent l'annonce des correctifs POL.
+        crate::places_libres::on_gamecore_loaded(h);
+        crate::numeros_serie::on_gamecore_loaded(h);
         h
     })
 }
@@ -133,6 +136,8 @@ macro_rules! forward {
                 crate::echange::reset();
                 crate::depart::reset();
                 crate::rendements_empire::reset();
+                crate::places_libres::reset();
+                crate::numeros_serie::reset();
                 crate::executions::bump();
             }
             if $name == "DllDestroyGameContext" {

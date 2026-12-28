@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_AIDE" Language="es_ES">
 			<Text>Cuando el anfitrión reenvía datos desincronizados, el juego los vuelve a leer exactamente como el anfitrión los escribió: las operaciones de unidades y los impulsos que sigue la IA ya no se duplican, los análisis del Congreso Mundial conservan sus valores, los árboles de comportamiento de la IA siguen enlazados y los datos que ya coinciden con los del anfitrión no se tocan (menos desincronizaciones que acaban en una recarga completa). Funciona aunque los demás jugadores no tengan esta versión.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_NOM" Language="es_ES">
+			<Text>Objetos ausentes reparados sin recarga</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="es_ES">
+			<Text>Cuando el anfitrión tiene objetos (unidades, formaciones, ciudades, distritos, rutas comerciales, modificadores, operaciones, árboles de comportamiento y contratos de la IA) que tu juego no tiene, o al revés, tu juego los crea o los elimina en vez de recargar toda la partida. Si no puede hacerlo sin riesgo, la partida se recarga como siempre. Solo Gathering Storm. Solo se activa si el anfitrión tiene una versión de BGE compatible. Una reparación solo se mantiene si todos los jugadores humanos tienen esta versión en Windows; si no, los mismos objetos vuelven una y otra vez hasta que la partida se recarga.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="es_ES">
 			<Text>Cargas de los constructores en su bandera</Text>
 		</Row>

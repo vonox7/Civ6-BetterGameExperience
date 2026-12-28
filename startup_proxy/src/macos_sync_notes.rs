@@ -159,8 +159,9 @@ unsafe extern "C" fn sur_controle(sync: usize, message: usize) -> u64 {
 unsafe extern "C" fn sur_reparation(sync: usize, reparation: usize, serialiseur: usize, entree: usize, cle: u64, archive: usize) {
     let orig: super::reparation_synchro::DeltaFn = std::mem::transmute(REPARATION.load(Ordering::Relaxed));
     let creation: super::reparation_synchro::CreateFn = std::mem::transmute(CREATION.load(Ordering::Relaxed));
-    if let Some(nom) = nom_du_type(archive) {
-        avec_notes(|n| n.differs(&nom));
+    let nom = nom_du_type(archive);
+    if let Some(nom) = &nom {
+        avec_notes(|n| n.differs(nom));
     }
     // La réparation convergente choisit ce qui part (delta complet, ou celui d'origine).
     super::reparation_synchro::delta(orig, Some(creation), sync, reparation, serialiseur, entree as *const _, cle, archive);
@@ -170,7 +171,7 @@ unsafe extern "C" fn sur_reparation(sync: usize, reparation: usize, serialiseur:
         let taille: unsafe extern "C" fn(usize) -> u64 = std::mem::transmute(rd::<usize>(rd::<usize>(serialiseur) + TAILLE_SERIALISEUR));
         u64::from(taille(serialiseur) as u32)
     };
-    avec_notes(|n| n.repaired(octets));
+    avec_notes(|n| n.repaired(nom.as_deref(), octets));
 }
 
 unsafe extern "C" fn sur_insertion(table: usize, cle: usize) -> usize {

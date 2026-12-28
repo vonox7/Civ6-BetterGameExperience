@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_AIDE" Language="ko_KR">
 			<Text>호스트가 동기화가 어긋난 데이터를 다시 보내면, 게임은 호스트가 기록한 그대로 다시 읽습니다. 유닛 작전과 AI가 추적하는 부스트가 더 이상 두 배가 되지 않고, 세계 의회 분석은 값을 유지하며, AI 행동 트리는 연결된 상태로 남고, 이미 호스트와 같은 데이터는 건드리지 않습니다(전체 다시 불러오기로 끝나는 동기화 오류 감소). 다른 플레이어가 이 버전이 아니어도 작동합니다.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_NOM" Language="ko_KR">
+			<Text>누락된 개체를 다시 불러오지 않고 복구</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="ko_KR">
+			<Text>호스트에 있는 개체(유닛, 진형, 도시, 특수지구, 교역로, 수정자, AI 작전, 행동 트리, 계약)가 내 게임에 없거나 그 반대인 경우, 게임 전체를 다시 불러오는 대신 해당 개체를 만들거나 제거합니다. 안전하게 할 수 없으면 평소처럼 다시 불러옵니다. Gathering Storm 전용. 호스트가 이를 지원하는 BGE 버전을 사용할 때만 활성화됩니다. 모든 인간 플레이어가 Windows에서 이 버전을 사용할 때만 복구가 유지됩니다. 그렇지 않으면 게임을 다시 불러올 때까지 같은 개체가 계속 다시 나타납니다.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="ko_KR">
 			<Text>깃발에 건설자 건설력 표시</Text>
 		</Row>

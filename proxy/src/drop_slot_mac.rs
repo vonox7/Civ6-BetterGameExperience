@@ -130,6 +130,10 @@ unsafe extern "C" fn hook_nouvelle_partie() -> usize {
 pub fn reset() {
     AWAY.store(0, Ordering::Relaxed);
     LEAVING.store(false, Ordering::Relaxed);
+    // Les journaux des correctifs à bit recommencent à chaque partie, comme sous Windows
+    // (forward.rs).
+    super::places_libres_regle::reset();
+    super::numeros_serie_regle::reset();
 }
 
 /// Le slot d'un joueur parti reste humain dans cette partie : détours posés et protection des

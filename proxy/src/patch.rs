@@ -2198,7 +2198,7 @@ pub unsafe fn write_rel32(site: usize, rel: i32) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// The tests read the installed original: its build decides the addresses, once.

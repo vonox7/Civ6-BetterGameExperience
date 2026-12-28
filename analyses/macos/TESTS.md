@@ -100,7 +100,42 @@ Depuis le 2026-12-10, le Mac annonce la version sans `-macos-partiel` par défau
 PC le 2026-12-09, alors avec `macos_pol=on`). `macos_pol=off` remet le suffixe. Au salon, le BGE
 Check doit montrer la même version partout et le lancement `correctifs POL activés` ; dans la
 partie, les lignes des correctifs (`citoyens : …`, `progression des unités : …`, `bsm : …` si BSM
-est là).
+est là). Les correctifs POL à bit restent coupés pour tous tant que le Mac n'a pas
+`macos_essai=on` (section 4 bis) : chez l'hôte PC, l'annonce
+porte `POL bits verdict 0@<jeton>` une fois le Mac connecté, et son journal finit par
+`load: POL bits 0 (launch data)` au chargement puis `pol: POL bits 0 of 31` dans la partie (plus tôt,
+seul au salon, il a bien `pol: POL bits verdict 31`).
+
+## 4 bis. Correctifs à bit portés, pas encore essayés (`macos_essai`, off par défaut)
+
+Les correctifs à bit (`POL_BIT_*`, version.rs) portés sur le Mac sont ceux de `POL_BITS` pour
+macOS (une ligne `MAC_…` par correctif dans version.rs), en arm64 seulement : un Mac Intel, ou le jeu
+sous Rosetta, n'en a aucun, même avec le réglage. Aucun n'a encore tourné sur un Mac : sans réglage,
+le proxy de GameCore ne les pose pas (`correctifs à bit : macos_essai=off, aucun posé`) et le Mac
+n'en annonce aucun, comme avant leur portage. Pour les essayer, mettre `macos_essai=on` dans
+`rollover_proxy.cfg`, sur le Mac seulement, avant de lancer le jeu : le réglage est lu une fois, au
+lancement (`pol : correctifs à bit posés pour cette session : <bits> sur <bits portés>`), et il faut
+relancer le jeu après l'avoir changé.
+
+- au lancement, le journal du Mac doit avoir une ligne `<correctif> (macos_essai) : …` par
+  correctif porté, sans `bit N refusé` (sinon le Mac n'annonce pas ce bit, et le correctif reste
+  coupé pour tous). Les correctifs de GameCore ne se posent qu'au lancement de la première partie :
+  un bit refusé là a déjà été annoncé au premier salon, et cette partie-là se désynchroniserait avec
+  un PC ; les salons suivants ne l'annoncent plus ;
+- en solo, rien ne change : ces correctifs ne s'appliquent qu'en partie réseau, comme sous Windows ;
+- un Mac sans le réglage qui rejoint en cours de partie un PC hôte dont le verdict a plus de bits :
+  l'hôte journalise `partie : POL bits verdict lowered to <bits du Mac>@<jeton> for player <n> (…)`,
+  puis `POL bits lowered: this reload of everyone lowers the POL bits on every machine`, et chaque
+  machine `load: POL bits <bits du Mac> (launch data)` à ce chargement ;
+- avec un PC hôte de la même version, en réseau : l'annonce de l'hôte porte
+  `POL bits verdict <bits du Mac>@<jeton>`, le PC journalise `pol: POL bits <bits du Mac> of 31`
+  et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
+  complète sans désynchro, et la même chose avec le Mac hôte.
+
+Un correctif confirmé ainsi se pose sans le réglage une fois son bit dans `MAC_SANS_ESSAI`
+(proxy/src/version.rs, une ligne) : le Mac le pose et l'annonce par défaut, et son journal ne dit
+plus `(macos_essai)`. `MAC_SANS_ESSAI = POL_BITS` fait de même pour tous les portages et retire
+l'interrupteur.
 
 Reste à confirmer, avec deux Mac puis avec un PC de la même version : partie complète avec POL actif, gros morceaux réseau, une désynchro
 provoquée (rechargement de tous, Mac client puis Mac hôte), un joueur qui part, le départ

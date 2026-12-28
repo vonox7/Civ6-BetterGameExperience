@@ -319,6 +319,10 @@ unsafe fn installer() {
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
     }
+    // Le réglage `macos_essai` est lu ici, une fois pour la session (`pol::poses`).
+    if version::POL_BITS != 0 {
+        log(&format!("pol : correctifs à bit posés pour cette session : {} sur {}", pol::poses(), version::POL_BITS));
+    }
 }
 
 extern "C" fn demarrage() {

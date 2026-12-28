@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_AIDE" Language="ja_JP">
 			<Text>ホストが同期ずれしたデータを再送したとき、ゲームはホストが書いたとおりに正確に読み直します。ユニットの作戦やAIが追跡するブーストが二重にならず、世界会議の分析は値を保ち、AIの行動ツリーはリンクされたままで、すでにホストと同じデータには手を加えません（完全な再読み込みに至る同期ずれが減ります）。他のプレイヤーがこのバージョンでなくても機能します。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_NOM" Language="ja_JP">
+			<Text>不足オブジェクトを再読み込みなしで修復</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="ja_JP">
+			<Text>ホストにあるオブジェクト（ユニット、編隊、都市、区域、交易路、モディファイア、AIの作戦、行動ツリー、契約）が自分のゲームにない場合、またはその逆の場合、ゲーム全体を再読み込みする代わりに、それらを作成または削除します。安全にできないときは、通常どおり再読み込みします。Gathering Stormのみ。ホストが対応するバージョンのBGEを使用している場合にのみ有効です。修復が保たれるのは、人間のプレイヤー全員がWindowsでこのバージョンを使用している場合だけです。そうでない場合は、ゲームが再読み込みされるまで同じオブジェクトが何度も現れます。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="ja_JP">
 			<Text>労働者の残り回数を旗に表示</Text>
 		</Row>

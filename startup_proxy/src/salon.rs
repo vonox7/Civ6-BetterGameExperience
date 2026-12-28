@@ -6,6 +6,7 @@
 //! contexte ses fonctions natives (`NATIVES`) : `Civ6Proxy_Version()`, `Civ6Proxy_Jeton()`,
 //! `Civ6Proxy_Journal(texte)`, `Civ6Proxy_FixerPol(actif, raison)`,
 //! `Civ6Proxy_FixerDeparts(actif, raison)`, `Civ6Proxy_NiveauDeparts()`,
+//! `Civ6Proxy_FixerSynchro(joueur)`, `Civ6Proxy_NiveauSynchro()`,
 //! `Civ6Proxy_VersionInstallee()` et d'autres.
 //!
 //! **Le BGE Check.** Après la lecture de `StagingRoom.xml` (ou de celui de MPH), `patch_staging_xml`
@@ -29,6 +30,12 @@
 //! export `BgdDepartsActifs`, tenu par l'interface aux mêmes moments que `BgdPolActifs`, d'après un
 //! second verdict de l'hôte (`salon.lua`).
 //!
+//! **Les bits des correctifs POL** : les correctifs POL que tous les portages n'ont pas ont un bit
+//! chacun (`POL_BITS`, version.rs). Chaque machine annonce ceux de son portage (`BGD_POL_BITS`, rien
+//! sur un Mac qui n'en pose aucun, sans `Civ6Proxy_PolBits`), l'hôte ne garde que ceux de tous les
+//! humains, et chacun de ces correctifs ne s'applique qu'avec les correctifs POL et son bit
+//! (`salon.lua`). Export `BgdPolBits`, tenu par l'interface aux mêmes moments que `BgdPolActifs`.
+//!
 //! Une machine qui n'appliquerait pas ces correctifs ne doit pas s'annoncer : `Civ6Proxy_Version()`
 //! rend alors nil et la raison (proxy de GameCore absent, désactivé, d'une autre version que ce
 //! proxy, ou correctifs non posés).
@@ -40,9 +47,9 @@
 //! chargé, sinon par sa marque `BgdVersion=<version>` dans le fichier (`version_du_fichier`).
 
 use crate::options::{hks, publish_natives, push_str, Natives};
-use crate::version::{NIVEAU_DEPARTS, VERSION};
+use crate::version::{NIVEAU_DEPARTS, POL_BITS, VERSION};
 pub(crate) use crate::salon_texte::*;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 /// Correctifs POL actifs pour la partie en cours (voir l'en-tête). Désactivés tant que l'interface
@@ -60,6 +67,20 @@ static DEPARTS: AtomicBool = AtomicBool::new(false);
 
 pub fn departs_actifs() -> bool {
     DEPARTS.load(Ordering::Relaxed)
+}
+
+/// Bits des correctifs POL du verdict de l'hôte pour la partie en cours, limités à ceux de ce portage
+/// (voir l'en-tête). Aucun tant que l'interface n'a rien dit.
+static BITS: AtomicU32 = AtomicU32::new(0);
+
+/// Bits des correctifs POL actifs : aucun sans les correctifs POL.
+pub fn pol_bits() -> u32 {
+    if pol_actifs() { BITS.load(Ordering::Relaxed) } else { 0 }
+}
+
+/// Le correctif POL du bit `bit` (`POL_BIT_*`, version.rs) est-il actif ?
+pub fn pol_bit(bit: u32) -> bool {
+    pol_bits() & bit != 0
 }
 
 /// La partie chargée est en réseau, en direct : ni solo, ni hotseat, ni PlayByCloud. Posé par
@@ -354,6 +375,38 @@ unsafe extern "C-unwind" fn lua_fix_departs(l: *mut std::ffi::c_void) -> i32 {
     0
 }
 
+/// Bits passés par l'interface ("31", "31.0" : un nombre Lua), limités à ceux de ce portage.
+fn bits_du_texte(texte: &str) -> u32 {
+    texte.trim().parse::<f64>().ok().filter(|b| b.is_finite() && *b >= 0.0 && *b <= f64::from(u32::MAX)).map_or(0, |b| b as u32) & POL_BITS
+}
+
+/// `Civ6Proxy_FixerPolBits(bits, raison)` : les bits du verdict de l'hôte, lus par le proxy de
+/// GameCore avec l'état POL (`pol_bits`). Ceux que ce portage n'a pas sont ignorés. Journalisé quand
+/// ils changent.
+unsafe extern "C-unwind" fn lua_fix_pol_bits(l: *mut std::ffi::c_void) -> i32 {
+    let bits = arg_str(l, 1).map_or(0, |v| bits_du_texte(&v));
+    if BITS.swap(bits, Ordering::Relaxed) != bits {
+        let raison = arg_str(l, 2).unwrap_or_default();
+        crate::log(&format!("pol: POL bits verdict {bits} of {POL_BITS} ({raison})"));
+    }
+    0
+}
+
+/// `Civ6Proxy_PolBits()` → `POL_BITS`, les bits des correctifs POL de ce portage. Sa présence dit au
+/// salon que cette machine les annonce : le Mac ne la pose pas.
+unsafe extern "C-unwind" fn lua_pol_bits(l: *mut std::ffi::c_void) -> i32 {
+    let Some(h) = hks() else { return 0 };
+    (h.push_integer)(l, POL_BITS as i32);
+    1
+}
+
+/// `Civ6Proxy_PolBitsActifs()` → les bits des correctifs POL actifs sur cette machine (0 sans POL).
+unsafe extern "C-unwind" fn lua_pol_bits_state(l: *mut std::ffi::c_void) -> i32 {
+    let Some(h) = hks() else { return 0 };
+    (h.push_integer)(l, pol_bits() as i32);
+    1
+}
+
 /// `Civ6Proxy_NiveauDeparts()` → `NIVEAU_DEPARTS`, le niveau de la protection des départs de ce
 /// proxy.
 unsafe extern "C-unwind" fn lua_niveau_departs(l: *mut std::ffi::c_void) -> i32 {
@@ -438,6 +491,10 @@ pub const NATIVES: Natives = &[
     (lua_fix_pol, b"Civ6Proxy_FixerPol\0"),
     (lua_fix_departs, b"Civ6Proxy_FixerDeparts\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
+    (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
+    (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
+    (lua_pol_bits, b"Civ6Proxy_PolBits\0"),
+    (lua_fix_pol_bits, b"Civ6Proxy_FixerPolBits\0"),
     (lua_version_installee, b"Civ6Proxy_VersionInstallee\0"),
     (lua_medias, b"Civ6Proxy_MediasPings\0"),
     (lua_unknown_exe, b"Civ6Proxy_ExeInconnu\0"),
@@ -449,6 +506,8 @@ const CHARGEMENT_NATIVES: Natives = &[
     (lua_fix_pol, b"Civ6Proxy_FixerPol\0"),
     (lua_fix_departs, b"Civ6Proxy_FixerDeparts\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
+    (lua_pol_bits, b"Civ6Proxy_PolBits\0"),
+    (lua_fix_pol_bits, b"Civ6Proxy_FixerPolBits\0"),
     (lua_partie_reseau, b"Civ6Proxy_PartieReseau\0"),
 ];
 const PARTIE_NATIVES: Natives = &[
@@ -456,6 +515,9 @@ const PARTIE_NATIVES: Natives = &[
     (lua_pol_state, b"Civ6Proxy_PolActifs\0"),
     (lua_departs_state, b"Civ6Proxy_DepartsActifs\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
+    (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
+    (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
+    (lua_pol_bits_state, b"Civ6Proxy_PolBitsActifs\0"),
     (lua_garde, b"Civ6Proxy_GardeMessages\0"),
     (lua_wipes, b"Civ6Proxy_GardeWipes\0"),
     (lua_double_load_refused, b"Civ6Proxy_DoubleLoadRefused\0"),
@@ -467,6 +529,7 @@ const PARTIE_NATIVES: Natives = &[
     (crate::relink::lua_drop_test, b"Civ6Proxy_RelinkDropTest\0"),
     (crate::sync_notes::lua_notes, b"Civ6Proxy_SyncNotes\0"),
     (crate::reload_all::lua_ready, b"Civ6Proxy_ReloadAllReady\0"),
+    (crate::baisse_bits::lua_baisser, b"Civ6Proxy_BaisserBitsPol\0"),
     (crate::reload_all::lua_state, b"Civ6Proxy_ReloadAllState\0"),
     (crate::reload_all::lua_start, b"Civ6Proxy_ReloadAllStart\0"),
     (crate::reload_all::lua_recheck, b"Civ6Proxy_ReloadAllRecheck\0"),
@@ -507,6 +570,8 @@ pub unsafe fn prepare_partie(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
     crate::relink::new_game();
     crate::rejoin::new_game();
     crate::sync_notes::new_game();
+    crate::creation_sur_place::nouvelle_partie();
+    crate::baisse_bits::nouvelle_partie();
     publish_natives(l, PARTIE_NATIVES, "partie");
     patch_in_game_lua(src)
 }
@@ -544,6 +609,23 @@ mod tests {
             assert!(crate::patch::known_build(version, date).is_ok(), "{dossier}");
         }
         assert_eq!(date_edition(&[0u8; 0x400]), None, "pas un en-tête PE");
+    }
+
+    #[test]
+    fn bits_des_correctifs_pol() {
+        use crate::version::*;
+        let tous = [POL_BIT_PLACES_LIBRES, POL_BIT_NUMEROS_SERIE, POL_BIT_ECOUTEURS_LUA, POL_BIT_ATTENTE_ECOUTEURS, POL_BIT_ANALYSE_VILLES];
+        assert!(tous.iter().all(|b| b.is_power_of_two()), "un bit chacun");
+        assert_eq!(tous.iter().fold(0, |a, b| a | b).count_ones() as usize, tous.len(), "aucun bit partagé");
+        // Windows a tous ces correctifs ; un nombre Lua passe intact (entier ou flottant).
+        assert_eq!(POL_BITS, tous.iter().fold(0, |a, b| a | b));
+        assert!(POL_BITS < 1 << 24, "exact dans un nombre Lua même flottant simple");
+        assert_eq!(bits_du_texte("31"), 31 & POL_BITS);
+        assert_eq!(bits_du_texte(" 5.0 "), 5);
+        assert_eq!(bits_du_texte("4096"), 0, "bit inconnu de ce portage");
+        for faux in ["", "-1", "abc", "1e40", "nan"] {
+            assert_eq!(bits_du_texte(faux), 0, "{faux}");
+        }
     }
 
     #[test]

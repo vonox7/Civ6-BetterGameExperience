@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_AIDE" Language="fr_FR">
 			<Text>Quand l'hôte renvoie des données désynchronisées, le jeu les relit exactement comme l'hôte les a écrites : les opérations des unités et les boosts suivis par l'IA ne sont plus doublés, les analyses du Congrès mondial gardent leurs valeurs, les arbres de comportement de l'IA restent liés et les données déjà identiques à celles de l'hôte ne sont pas touchées (moins de désynchronisations qui finissent en rechargement complet). Fonctionne même si les autres joueurs n'ont pas cette version.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_NOM" Language="fr_FR">
+			<Text>Objets manquants réparés sans rechargement</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="fr_FR">
+			<Text>Quand l'hôte a des objets (unités, formations, villes, quartiers, routes commerciales, modificateurs, opérations, arbres de comportement et contrats de l'IA) que votre jeu n'a pas, ou l'inverse, votre jeu les crée ou les retire au lieu de recharger toute la partie. S'il ne peut pas le faire sans risque, la partie se recharge comme d'habitude. Gathering Storm seulement. Actif seulement si l'hôte a une version de BGE qui le prend en charge. Une réparation ne tient que si tous les joueurs humains ont cette version sous Windows ; sinon, les mêmes objets reviennent jusqu'à ce que la partie se recharge.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="fr_FR">
 			<Text>Charges des bâtisseurs sur leur drapeau</Text>
 		</Row>

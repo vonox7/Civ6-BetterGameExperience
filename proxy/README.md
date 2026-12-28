@@ -912,6 +912,32 @@ un joueur peut le couper sans gêner les autres.
 Voir aussi `reparation_synchro`, `relecture_sur_place` et `maths_communes` dans
 [startup_proxy](../startup_proxy/README.md).
 
+## Places et numéros des objets après une réparation sur place (correctifs POL)
+
+Les conteneurs à places de GameCore (unités, formations, villes, quartiers, IA de ville, opérations
+et arbres de comportement de l'IA…) donnent à un nouvel objet la première de leurs places libres, et
+au-dessus de la place un numéro de série tiré d'un compteur du conteneur. Ni la liste des places
+libres ni le compteur ne sont dans l'instantané de synchronisation, seulement dans la sauvegarde.
+Quand un client crée ou retire sur place un objet que l'hôte n'a pas (`creation_sur_place`, proxy de
+démarrage), sa liste et son compteur ne suivent plus ceux de l'hôte : ses objets suivants prennent un
+autre numéro, le contrôle les trouve d'un seul côté, et la réparation recommence à chaque tour. Deux
+modules, correctifs POL à bit (voir « Correctifs POL à bit ») : actifs seulement quand POL l'est et
+que tous les joueurs les ont (un Mac en arm64 avec `macos_essai=on`, ou une fois leur bit dans
+`MAC_SANS_ESSAI`), en réseau, sans réglage :
+
+- [places_libres](src/places_libres.rs) : une place rendue prend son rang dans la liste, triée par
+  numéro, au lieu de passer en tête. La liste ne dépend plus de l'ordre des destructions, que la
+  réparation ne suit pas, et un nouvel objet prend la plus petite place libre. Les huit fonctions de
+  libération, une par type de conteneur, sont remplacées.
+- [numeros_serie](src/numeros_serie.rs) : la série d'un nouvel objet est au moins une base tirée du
+  tour de jeu (16 séries par tour, jusqu'au tour 1023). Deux compteurs qui ont divergé se retrouvent
+  au premier objet d'un tour dont la base dépasse les deux, le tour suivant en général. Les numéros
+  restent croissants dans le temps. Les quinze prises de place sont remplacées ; le tour est lu comme
+  `Game.GetCurrentGameTurn` le lit.
+
+Sans tous leurs sites (une GameCore non reconnue), la machine n'annonce pas les correctifs POL.
+Journal : `places libres : …`, `numéros : …`.
+
 ## Tour d'un joueur absent qui reste fini (POL)
 
 [absent_reactivation](src/absent_reactivation.rs), rapport BGE-4EB5B0. Quand l'hôte finit le tour
@@ -1012,6 +1038,20 @@ démarrage).
 - **Le compteur** est augmenté avant et après chaque exécution. C'est celui du proxy de démarrage
   (exports `BgdMessagesGameCore` et `BgdSuiviMessages`). Le déchargement du proxy coupe le cache
   avant de remettre les deux appels.
+
+## Correctifs POL à bit
+
+Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*`,
+[src/version.rs](src/version.rs)) et ne s'appliquent que si `pol::bit(POL_BIT_…)` est vrai : les
+correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
+proxy de démarrage, d'après une annonce à part au salon, voir
+[startup_proxy/README.md](../startup_proxy/README.md)). Le Mac a ceux de ses portages (`POL_BITS`
+pour macOS), pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on`
+([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis), ou une fois confirmés,
+quand leur bit est dans `MAC_SANS_ESSAI` (version.rs ; `MAC_SANS_ESSAI = POL_BITS` retire
+l'interrupteur). Sans, avec un Mac, ils sont coupés pour tous et les autres correctifs POL restent
+actifs. Un portage qui reçoit un de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
+coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 
 ## Limites du prototype
 

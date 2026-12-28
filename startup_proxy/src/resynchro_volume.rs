@@ -112,3 +112,7 @@ pub(crate) unsafe extern "C-unwind" fn lua_resync(l: *mut c_void) -> i32 {
     1
 }
 
+/// Le tour noté par `partie.lua` (-1 avant le premier).
+pub fn tour() -> i32 {
+    TOUR.load(Ordering::Relaxed)
+}

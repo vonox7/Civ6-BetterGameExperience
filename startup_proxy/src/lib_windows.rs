@@ -16,6 +16,7 @@ mod noms;
 mod pe;
 
 mod absent_turn;
+mod baisse_bits;
 mod chargeur;
 mod options_texte;
 mod salon_texte;
@@ -38,6 +39,10 @@ mod snapshots;
 mod reparation_synchro;
 mod cache_synchro;
 mod relecture_sur_place;
+mod archives;
+mod creation_sur_place;
+mod loyaute;
+mod synchro_commune;
 mod maths_communes;
 mod medias;
 mod rejoin;
@@ -97,6 +102,13 @@ pub extern "system" fn BgdDepartsActifs() -> u32 {
     salon::departs_actifs() as u32
 }
 
+/// Export lu par le proxy de GameCore avant chaque correctif POL à bit (`POL_BIT_*`, version.rs) : les
+/// bits actifs, aucun sans les correctifs POL (voir `salon`).
+#[no_mangle]
+pub extern "system" fn BgdPolBits() -> u32 {
+    salon::pol_bits()
+}
+
 /// Export lu par le proxy de GameCore : 1 si la partie chargée est une partie en réseau en direct
 /// (ni solo, ni hotseat, ni PlayByCloud), posé à chaque écran de chargement (voir `salon`).
 #[no_mangle]
@@ -129,6 +141,15 @@ pub(crate) fn test_exe(installed: &str, index: usize, name: &str) -> String {
         Err(_) if index / 2 == 2 => format!(concat!(env!("CARGO_MANIFEST_DIR"), r"\..\binaires_jeu\1.0.12.54\{}"), name),
         Err(_) => format!("{var} not set"),
     }
+}
+
+/// Tests: the Gathering Storm GameCore of the 1.0.12.74 game, found from `CIV6_EXE_74_DIR` like the exes
+/// (or in the installed game when unset).
+#[cfg(test)]
+pub(crate) fn test_gamecore() -> String {
+    let jeu = std::env::var("CIV6_EXE_74_DIR").map(|d| format!(r"{d}\..\..\.."));
+    let jeu = jeu.unwrap_or_else(|_| r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI".into());
+    format!(r"{jeu}\DLC\Expansion2\Binaries\Win64\GameCore_XP2_FinalRelease.dll")
 }
 
 pub(crate) fn log(msg: &str) {
@@ -205,6 +226,10 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             // Après sync_notes : il redirige les deux mêmes appels, reparation_synchro s'enchaîne au sien.
             reparation_synchro::install();
             relecture_sur_place::install();
+            creation_sur_place::install();
+            // Après ces deux derniers : il redirige le même appel que reparation_synchro, et son refus passe
+            // par le détour de creation_sur_place.
+            loyaute::install();
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
