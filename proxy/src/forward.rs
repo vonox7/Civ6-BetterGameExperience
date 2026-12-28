@@ -139,6 +139,7 @@ macro_rules! forward {
                 crate::absent_reactivation::reset();
                 crate::conversions::reset();
                 crate::empilement::reset();
+                crate::relecture::reset();
                 crate::echange::reset();
                 crate::depart::reset();
                 crate::rendements_empire::reset();
