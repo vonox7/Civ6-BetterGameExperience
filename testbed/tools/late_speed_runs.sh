@@ -14,13 +14,13 @@ case ${1:-first} in
 steps)
     B=slow_log=350
     for round in 1 2; do
-        run late_t136 none background_saves=off $NEW
-        run late_t136 saves background_saves=on $NEW
+        run late_t136 none background_saves=off,event_limit=0 $NEW
+        run late_t136 saves background_saves=on,event_limit=0 $NEW
         run late_t136 saves-limit background_saves=on,event_limit=350 $NEW
     done;;
 limit)   run late_t136 limit-d event_limit=350,event_diag=on,slow_log=350 $NEW;;
 first)
-    run late_t136 control-d event_diag=on,slow_log=350 $NEW
+    run late_t136 control-d event_limit=0,event_diag=on,slow_log=350 $NEW
     run late_t136 limit-d event_limit=350,event_diag=on,slow_log=350 $NEW;;
 series)
     for round in 1 2; do for save in late_t136 late_t121; do
