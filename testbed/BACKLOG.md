@@ -10,8 +10,9 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, build `all-fixes`; the base for all next steps, rules in HANDOVER)
 
-- BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`, build `speed-1`); this testbed.
-- Left out, because not proven or not decided: trade window and remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, city-states in one batch, `quick_updates`, `parallel_saves`, `early_ai`, our Pyramids fix (40 does the same).
+- BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; trade window; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`, build `speed-1`); this testbed.
+- Left out, because not proven or not decided: remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, city-states in one batch, `quick_updates`, `parallel_saves`, `early_ai`, our Pyramids fix (40 does the same).
+- **Acceptance match passed** (1228-182341, 28 Dec): 3 players, 39 turns, restart and rejoin, automatic repair off: no difference except what a returning player sees, which heals by itself. Next: other leaders, maps and wars.
 - BBG #690 is not in it, it belongs to BBG: the test games read it from `builds/bbg-pr690`, a player has to install it separately.
 - Conflicts were small: `macos.rs` (both sides kept). From `testbed` only the folder `testbed/` was taken, as that branch still held an older diagnostic version of #44.
 
@@ -27,7 +28,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
    - `animation-limit` (2b5c842, on `fork`): **the user has to play it first**: `python3 testbed/tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 speed-1`.
    - **Loading a save from inside a running game crashes with our tools, also with empty libraries instead of BGE** (null pointer, exe `0x11c7b98`; 1228-181113). Not #47. Open: BBG, our shim, or the game itself. Loads from the main menu work.
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
-7. Trade window (`trade-window`): the desync can be reproduced (1228-174729, `do=found@81+trade@81`), the fix was installed but never acted (1228-175732), being looked into. Razed city (A1, below): product code missing.
+7. **Trade window: works, in `all-fixes`** (`trade-window`, e7720ce; Mac only, no bit, off with `accord_essai=off`): `AI::Targets` differs at 0 of 3 checks (1228-181537), without it at 3 of 3 (1228-181943). Clean branch `trade-window-desync` (264179b, setting `trade_window`), text `upload/pr-trade-window.md`; the pull request needs the user's OK. Razed city (A1, below): product code missing.
 
 **Decisions of the user still open:** drop our Pyramids fix 42e8243 for #40 (recommended: #40 passed and covers more, only one can be in a build); whether pull requests may still be opened without asking (the permission was for 2026-12-28).
 
