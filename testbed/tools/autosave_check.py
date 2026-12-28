@@ -11,7 +11,9 @@
 slow_save.c holds the writing in 2 to 4, so that all this happens in the middle of it: 3 s, and 8 s for the quit, as the game takes more than 3 s to
 shut down before it ends its process (1228-170931). With `quit` only 1 and 2, with `load` only 3 to 5, with the states
 of the last control and the first save in place of the autosave of 2. With `inside-off` or `inside-on` only: another save loaded from
-the handler of an event and without leaving the game first, which crashed it in 1228-171100; `off` is the control without background_saves.
+the handler of an event, without the menu and without leaving the game first, which crashed it in 1228-171100; `off` is the control without background_saves.
+With `menu` only: a load through the game's menu, without background_saves.
+CIV_CFG=<line,line> adds options of BGE to all games.
 After each game: the autosaves are whole (every one is unpacked) and no temporary file is left.
 """
 import hashlib, json, os, re, shutil, signal, struct, sys, time, zlib
@@ -75,7 +77,7 @@ def begin(name, option, file=None, slow=False):
     os.environ.pop("CIV_INSERT", None)
     if slow: os.environ["CIV_INSERT"] = str(civ.build("slow_save", "tools/slow_save.c"))
     C.stop(); began, run = time.time(), civ.new_run(f"autosave-{name}")
-    cfg.write_text(f"maj_auto=off\njob_queue=on\nbackground_saves={option}\nslow_log=350\n")
+    cfg.write_text(f"maj_auto=off\njob_queue=on\nbackground_saves={option}\nslow_log=350\n" + os.environ.get("CIV_CFG", "").replace(",", "\n") + "\n")
     C.start(build); civ.menu(C, build)
     if file:
         shutil.copy(file, BED / "saves/autosave_check.Civ6Save")
@@ -101,9 +103,16 @@ def turn_over():
     return False
 
 
-# The game's load menu leaves the running game first (LoadGameMenu.lua, OnLoadYes). Without that it crashes at exe+0x11c7b98, with any options.
-LOAD = """Network.LeaveGame() Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.SINGLE_PLAYER, IsAutosave = false,
+LOAD = """Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STORAGE, Type = SaveTypes.SINGLE_PLAYER, IsAutosave = false,
         IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_NONE)"""
+
+
+def load_by_menu():
+    """As a player: the game's load menu lists the saves, one is chosen, "Load", "Yes"."""
+    C.lua("LoadGameMenu", "UIManager:QueuePopup(ContextPtr, PopupPriority.Current)", 30)
+    choose = """(function() for i, f in ipairs(g_FileList or {}) do if string.find(tostring(f.Name), 'testbed') then g_iSelectedFileEntry = i return 'found' end end return 'none' end)()"""
+    if check(wait(lambda: C.ask("LoadGameMenu", choose) == "found", 30, 0.2), "the load menu lists the save"):
+        C.lua("LoadGameMenu", "OnActionButton() OnLoadConfirmModCompatibility()", 30)
 
 
 def load_other(inside=False):
@@ -111,10 +120,10 @@ def load_other(inside=False):
     shutil.copy(BED / "saves" / f"{save}.Civ6Save", C.saves("Single") / "testbed.Civ6Save")
     turn = C.turn()
     if inside:
-        C.lua("InGame", AT_NEXT_TURN % LOAD.replace("Network.LeaveGame() ", ""))
+        C.lua("InGame", AT_NEXT_TURN % LOAD)
         return end_until(lambda: not C.pid() or C.turn() == first)
     if check(end_until(lambda: any(auto.glob("BGE_autosave_*"))), "an autosave is being written"):
-        C.lua("InGame", LOAD, 30)
+        load_by_menu()
 
 
 def finish(began, run, expected=None, temporary=0):
@@ -140,6 +149,11 @@ civ.quiet([C]); old = cfg.read_bytes() if cfg.exists() else None
 try:
     civ.build_shim(), civ.steam(), civ.keep_preference()
     states = {}
+    if "menu" in sys.argv[3:]:
+        game = begin("menu", "off"); first = C.turn(); check(turn_over(), f"turn {C.turn()} reached")
+        shutil.copy(BED / "saves" / f"{save}.Civ6Save", C.saves("Single") / "testbed.Civ6Save"); load_by_menu()
+        check(wait(lambda: not C.pid() or C.turn() == first, 60) and C.pid(), "the other save is loaded")
+        time.sleep(3); finish(*game); raise StopIteration
     for option in ("off", "on"):
         if f"inside-{option}" in sys.argv[3:]:
             game = begin(f"inside-{option}", option); first = C.turn(); check(turn_over(), f"turn {C.turn()} reached")
@@ -168,16 +182,18 @@ try:
 
     for f in auto.glob("*.Civ6Save"):
         if f != left: f.unlink()
+    os.environ["SLOW_SAVE_MS"] = "8000"
     game = begin("load", "on", left, slow=True)
     check(C.turn() == start and state() == states[start], f"{left.name if left else save} loads, turn {C.turn()}, state as in the control")
     for _ in range(2): check(turn_over(), f"turn {C.turn()} reached"); check(state() == states[C.turn()], f"turn {C.turn()}: state as in the control")
     load_other()
-    if check(wait(lambda: not C.pid() or C.turn() == first, 60) and C.pid(), "the other save is loaded"):
+    loaded = wait(lambda: not C.pid() or C.turn() == first, 60)
+    shutil.copy(auto / f"AutoSave_{start + 3:04d}.Civ6Save", BED / "saves/autosave_during.Civ6Save")
+    if check(loaded and C.pid(), "the other save is loaded"):
         C.lua("LoadScreen", "if not ContextPtr:IsHidden() then OnActivateButtonClicked() end"); time.sleep(3); ready()
         check(state() == states[first], "its state is that of the control")
-        shutil.copy(during := auto / f"AutoSave_{start + 3:04d}.Civ6Save", BED / "saves/autosave_during.Civ6Save")
         check(turn_over() and state() == states[first + 1], "and the turn after it")
-    finish(*game, expected="a save or load waited")
+    finish(*game, expected="(a save or load|listing the saves) waited"); del os.environ["SLOW_SAVE_MS"]
 
     game = begin("kill", "on", BED / "saves/autosave_during.Civ6Save", slow=True)
     check(C.turn() == start + 3, f"autosave written during the load loads, turn {C.turn()}")

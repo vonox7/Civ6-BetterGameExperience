@@ -18,8 +18,19 @@
 
   Random numbers equal on all turns compared. **`event_limit` gains nothing with two players**: animations hold these turns 0.03 to 0.2 s, and it only acts
   after 175 ms. What is left there is computing (1.0) and handover (0.6). `background_saves` held the host for 39 ms each turn; computing fell by about 0.2 s.
-- **A trap: `Network.LoadGame` from a running game without `Network.LeaveGame()` first crashes the game** (SIGSEGV, exe+0x11c7b98, 1 to 2 s into the load), with and
-  without `background_saves` (1228-171100, 1228-172403, 1228-174151). The load menu leaves first (LoadGameMenu.lua, `OnLoadYes`); the quick load in the same file does not.
+- **Crash when our script loads a save from a running single player game** (SIGSEGV at 0x18, main thread, exe `0x11c7b98` <- `0x11c74e4` <- `0x1390b34` <- `0x1398838`,
+  the last one in `LoadGameViewState`'s step). **Not from #47, `event_limit` or `background_saves`**: the build `main-fed7526`, which has none of them, crashes at the
+  same addresses (1228-175432). The BGE frame in the reports of `speed-1` is `chargement::step`, the wrapper of #47 around that step; it only calls the game's own.
+
+  | run 1228- | build | load called by | background_saves | result |
+  |---|---|---|---|---|
+  | 171100 | speed-1 | handler of LocalPlayerTurnBegin | on, writing held for 3 s | crash |
+  | 172403 | speed-1 | the same | off | crash |
+  | 174151 | speed-1 | tuner | on, held | crash |
+  | 175246 | speed-1 | tuner, `Network.LeaveGame()` first | on, held | crash |
+  | 175432 | main-fed7526 | handler of LocalPlayerTurnBegin | not in the build | crash |
+
+  Corrected: an earlier version of this entry said that `LeaveGame()` first avoids it. It does not (175246).
 - **Orderly quitting takes more than 3 s** before the game ends its process, so an autosave (0.3 s) is always done by then. To see the wait at `exit`, the writing was held for 8 s.
 
 ## Now (2026-12-27)
