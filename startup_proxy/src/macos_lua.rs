@@ -94,6 +94,7 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
             "presets : nombre de cités-États gardé quand la taille de carte ne change pas",
         )),
         super::recherche_dirigeants::SCRIPT_SOLO => Some((super::recherche_dirigeants::patch_lua_solo(source), "configuration solo : recherche de dirigeants ajoutée")),
+        super::liste_parties::SCRIPT => Some((super::liste_parties::patch_lua(source), "liste des parties : un seul affichage par image")),
         super::salon::SCRIPT_PARTIE => Some((
             super::depart::partie(l, super::rapport::suivi_lua(l, super::salon::partie_lua(l, source))),
             "partie : relais du verdict, suivi des rapports de bug et départ simultané ajoutés",

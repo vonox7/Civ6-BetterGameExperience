@@ -240,10 +240,16 @@ end);
 Expect("Add en erreur : originale réinscrite, rien de modifié", Intact(s));
 
 -- Le vrai Lobby.lua, s'il est là (pas dans la CI) : les hypothèses du bloc tiennent-elles ?
-local JEU = "/steamapps/common/Sid Meier's Civilization VI/Base/Assets/UI/FrontEnd/Multiplayer/Lobby.lua";
+local JEU = "/steamapps/common/Sid Meier's Civilization VI/";
+local LOBBY_LUA = "Base/Assets/UI/FrontEnd/Multiplayer/Lobby.lua";
+local MAISON = os.getenv("HOME") or "";
 local vrai;
-for _, racine in ipairs({ (os.getenv("HOME") or "") .. "/.local/share/Steam", "C:/Program Files (x86)/Steam" }) do
-	local f = io.open(racine .. JEU, "rb");
+for _, dossier in ipairs({
+	MAISON .. "/.local/share/Steam" .. JEU,
+	"C:/Program Files (x86)/Steam" .. JEU,
+	MAISON .. "/Library/Application Support/Steam" .. JEU .. "Civ6.app/Contents/Assets/",
+}) do
+	local f = io.open(dossier .. LOBBY_LUA, "rb");
 	if f ~= nil then
 		vrai = "\n" .. f:read("*a");
 		f:close();

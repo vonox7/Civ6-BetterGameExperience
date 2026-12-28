@@ -53,6 +53,8 @@ mod salon;
 mod salon_texte;
 #[path = "recherche_dirigeants.rs"]
 mod recherche_dirigeants;
+#[path = "liste_parties.rs"]
+mod liste_parties;
 #[path = "macos_presets.rs"]
 mod presets;
 #[path = "presets_texte.rs"]

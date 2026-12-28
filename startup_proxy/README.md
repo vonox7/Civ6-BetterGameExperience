@@ -335,10 +335,11 @@ tout de suite et remplace celui en attente ; si l'écran est caché, l'attente e
 PlayByCloud, qui n'affiche déjà qu'à la fin de la réception, ne change pas. S'il manque une des
 fonctions attendues (autre version du fichier, mod), rien n'est modifié.
 
-Pas de réglage : c'est un bug, sans effet sur la synchro. Windows et Proton seulement. Remesuré
-en jeu le 2026-12-22 sur la même machine : quatre rafales de 31, 33, 36 et 33 parties, images les plus
-longues de 0,22, 0,20, 0,28 et 0,20 s, contre 3,8, 2,7 et 3,2 s avant (rafales de 37, 33 et 38
-parties). Test : `tests/test_liste_parties.lua`.
+Pas de réglage : c'est un bug, sans effet sur la synchro. Windows, Proton et macOS (par
+[src/macos_lua.rs](src/macos_lua.rs), le même bloc). Remesuré en jeu sous Proton le 2026-12-22, sur la
+même machine : quatre rafales de 31, 33, 36 et 33 parties, images les plus longues de 0,22, 0,20, 0,28
+et 0,20 s, contre 3,8, 2,7 et 3,2 s avant (rafales de 37, 33 et 38 parties). Test :
+`tests/test_liste_parties.lua`.
 
 ## Choix d'un dirigeant plus rapide
 
