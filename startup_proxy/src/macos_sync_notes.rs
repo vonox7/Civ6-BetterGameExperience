@@ -113,6 +113,7 @@ pub fn installed() -> bool {
 /// Nouvelle partie (l'interface de la partie se charge).
 pub fn new_game() {
     *NOTES.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    super::resynchro_volume::nouvelle_partie();
 }
 
 /// Les notes depuis le dernier appel, séparées par « ; » (vide sans elles), pour
