@@ -16,6 +16,8 @@
 
   So the "27 %" and "32 %" of `event_limit` hold for a camera over many units of others; right after a load it is about 4 %. In the game that the user played with 350 (1228-193257) animations still
   held 0.7 to 2.2 s a turn: a player's camera sees more than ours does now. Computing is the same everywhere (2.35 to 2.41 s).
+- **What an autosave costs on this Mac (M4 Pro, 28 Dec, the user asked):** turn 136 to 141, 2.8 MB: with `background_saves` it holds the turn for 0.10 s, and 0.30 s of compressing and writing run beside the game. Without it the turn takes 0.34 s longer (4.40 to 4.06 s, normal view),
+  so about 0.45 s in all; 0.52 s in `verify` mode, which does more. Smaller games (1.1 to 1.4 MB: turns 1 to 59, and the `cong*` matches to turn 119): 0.04 to 0.05 s held, 0.08 to 0.14 s beside the game. The size of the game decides, not the turn number alone.
 - **`event_limit` in the options tab** (branch `animation-limit`): off, 700, 350 ms, Interface, Apple silicon only. Tried in the game with build pr-animation-limit: shown, chosen, written, active after the
   restart. Every test game now runs with 350 unless its cfg names `event_limit` or an `event_speed`; builds that do not know it do not get the line.
 - **Event type 0x84 is a leader who talks to the player**: 4 waits of 1.3 to 3.5 s in 1228-193257, and DiplomacyManager.csv has exactly 4 statements to player 0 in the same turns, from the same players
