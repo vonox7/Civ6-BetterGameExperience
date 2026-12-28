@@ -169,9 +169,9 @@ entrées. Si la liste du jeu change de forme, elle reste telle quelle (journal :
 
 ## Passer les logos au démarrage (`sauter_logos`)
 
-Activé par défaut sous Windows et Steam Play, désactivé par défaut sous macOS, et l'onglet y montre
-« désactivé » tant que la clé manque au fichier. Jusqu'à la 0.17.0, l'activer sous macOS bloquait le
-démarrage : l'exe n'enchaîne pas quand le logo de 2K ne s'ouvre pas (corrigé dans macos_logos.rs). Pour revoir les deux logos, désactiver le réglage dans
+Activé par défaut sous Windows, Steam Play et macOS. Jusqu'à la 0.17.0, il était désactivé par défaut
+sous macOS, où l'activer bloquait le démarrage : l'exe n'enchaîne pas quand le logo de 2K ne s'ouvre
+pas (corrigé dans macos_logos.rs). Pour revoir les deux logos, désactiver le réglage dans
 **Options → BetterGameExperience**, puis relancer le jeu. Le réglage général `actif=off`
 les laisse aussi s'afficher. La cinématique d'introduction garde son réglage `PlayIntroVideo`.
 

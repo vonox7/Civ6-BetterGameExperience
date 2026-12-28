@@ -128,10 +128,10 @@ unsafe extern "C" fn ouvrir_options(nom: *const c_char, options: *const c_void, 
     original(nom, options, drapeaux)
 }
 
-/// Coupé par défaut sous macOS, `sauter_logos=on` pour l'activer : jusqu'à la 0.17.0, il bloquait le
-/// démarrage (voir l'en-tête). L'onglet d'options montre ce défaut (`defauts_macos`, macos_options.rs).
+/// On by default, as on Windows (logos.rs); `sauter_logos=off` plays the logos. It was off by default
+/// on macOS up to 0.17.0, because it could hang the start (see the header).
 fn active(cfg: &str) -> bool {
-    !actif_off(cfg) && cfg.lines().filter_map(|l| l.trim().strip_prefix("sauter_logos=")).last().map(str::trim) == Some("on")
+    !actif_off(cfg) && cfg.lines().filter_map(|l| l.trim().strip_prefix("sauter_logos=")).last().map(str::trim) != Some("off")
 }
 
 /// Remplace les deux imports, au chargement, avant toute vidéo.
@@ -210,9 +210,11 @@ mod tests {
 
     #[test]
     fn reglage() {
-        assert!(!active(""), "coupé par défaut sous macOS");
+        assert!(active(""), "on by default, as on Windows");
+        assert!(active("maj_auto=off\n"));
         assert!(active("sauter_logos=on\n"));
         assert!(!active("sauter_logos=off\n"));
+        assert!(!active("sauter_logos=on\r\n sauter_logos=off \r\n"));
         assert!(!active("actif=off\n"));
         assert!(active("sauter_logos=off\nsauter_logos=on\n"));
     }

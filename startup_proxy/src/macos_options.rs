@@ -234,25 +234,6 @@ pub unsafe fn options_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         let at = texte.len() - super::options_texte::lua_block().len();
         texte.splice(at..at, CALE.bytes());
     }
-    defauts_macos(texte)
-}
-
-/// Entrée de `sauter_logos` dans options_proxy.lua, et ce qu'elle devient sous macOS : le chargeur
-/// ne saute les logos qu'avec `sauter_logos=on` (macos_logos.rs). L'onglet montre ainsi la valeur
-/// appliquée quand la clé manque au fichier, et « Réinitialiser » y revient.
-const LOGOS_DEFAUT: &str = r#"{ cle = "sauter_logos", defaut = "on","#;
-const LOGOS_DEFAUT_MACOS: &str = r#"{ cle = "sauter_logos", defaut = "off","#;
-
-/// Le bloc de l'onglet avec les valeurs par défaut propres à macOS. Entrée introuvable : texte
-/// laissé tel quel (le test `defaut_des_logos` le signale).
-fn defauts_macos(mut texte: Vec<u8>) -> Vec<u8> {
-    let ancre = LOGOS_DEFAUT.as_bytes();
-    match texte.windows(ancre.len()).rposition(|w| w == ancre) {
-        Some(at) => {
-            texte.splice(at..at + ancre.len(), LOGOS_DEFAUT_MACOS.bytes());
-        }
-        None => log("options : entrée sauter_logos introuvable, défaut de l'onglet laissé à on"),
-    }
     texte
 }
 
@@ -321,14 +302,6 @@ mod tests {
             eprintln!("absent, test sauté : {}", p.display());
         }
         r
-    }
-
-    #[test]
-    fn defaut_des_logos() {
-        let bloc = super::super::options_texte::lua_block();
-        assert_eq!(bloc.matches(super::LOGOS_DEFAUT).count(), 1, "entrée sauter_logos d'options_proxy.lua changée");
-        let t = String::from_utf8(super::defauts_macos(bloc.as_bytes().to_vec())).unwrap();
-        assert!(t.contains(super::LOGOS_DEFAUT_MACOS) && !t.contains(super::LOGOS_DEFAUT));
     }
 
     #[test]
