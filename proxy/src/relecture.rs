@@ -203,7 +203,8 @@
 //! a déjà activé des listes, ou DeltaDesyncCallback, que le chargement ne lance pas) : le chargement
 //! d'une partie, qui lit dans des objets neufs, reste celui du jeu d'origine, et l'hôte ne relit rien.
 //! Ce n'est donc pas un correctif POL : un client qui a ce proxy converge vers l'hôte, que les autres
-//! joueurs l'aient ou non.
+//! joueurs l'aient ou non. Seule exception, la remise à zéro des analyseurs, que `partie_chargee` fait
+//! sauter aussi pendant un chargement (`keep_while_loading`, POL).
 //!
 //! - **Conversions de l'IA religieuse** (`AI::Religious.m_conversionInfo`, refaites à chaque tour
 //!   par `1804ec440`), une écriture et non une lecture. Chaque entrée (`0x40` octets) est montée
@@ -217,8 +218,8 @@
 //!   le contrôle la trouve différente comme avant. Il suit le réglage du module : rien n'est posé
 //!   avec `relecture_fidele=off`, et il n'est posé qu'une fois tous les détours du module en place.
 //!
-//! Réglage : `relecture_fidele=on|off` (on par défaut). Les sites sont vérifiés avant d'en poser un
-//! seul.
+//! Réglage : `relecture_fidele=on|off` (on par défaut) ; les détours sont posés dans les deux cas,
+//! pour `partie_chargee`. Les sites sont vérifiés avant d'en poser un seul.
 
 use crate::exe::rd;
 use crate::patch::{self, Site};
@@ -842,7 +843,7 @@ static ON: AtomicBool = AtomicBool::new(true);
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static TRAMPS: [AtomicUsize; HOOKED] = [const { AtomicUsize::new(0) }; HOOKED];
 /// Octet de décision du relais de la remise à zéro : non nul pendant la relecture d'un vecteur
-/// d'analyseurs en service.
+/// d'analyseurs en service, ou la lecture d'un joueur d'une partie chargée.
 static KEEP: AtomicUsize = AtomicUsize::new(0);
 /// Objet en service (planificateur des villes, gestionnaire de victoire) qu'un delta relit, et l'IA de
 /// son joueur d'avant la lecture : sa remise à neuf est sautée. `RESET_SKIPPED` dit qu'elle l'a été.
@@ -867,6 +868,18 @@ pub fn set_enabled(on: bool) {
 /// Nouvelle partie : les joueurs à qui une relecture avait retiré des cases sont ceux d'une autre.
 pub fn reset() {
     HIDDEN.store(0, Ordering::Relaxed);
+}
+
+pub fn installed() -> bool {
+    BASE.load(Ordering::Relaxed) != 0
+}
+
+/// Called around the read of a player of a loaded game (`partie_chargee`): its analyzers keep the
+/// values of the save.
+pub unsafe fn keep_while_loading(keep: bool) {
+    if installed() {
+        *(KEEP.load(Ordering::Relaxed) as *mut u8) = keep as u8;
+    }
 }
 
 fn say(msg: String) {
@@ -932,9 +945,10 @@ unsafe extern "system-unwind" fn analyzers_read_hook(stream: usize, vec: usize) 
     let n: u32 = if vec != 0 { rd(vec + ANALYZERS_COUNT) } else { 0 };
     let keep = ON.load(Ordering::Relaxed) && n != 0;
     let flag = KEEP.load(Ordering::Relaxed) as *mut u8;
-    *flag = keep as u8;
+    let before = *flag;
+    *flag = before | keep as u8;
     let r = orig(stream, vec);
-    *flag = 0;
+    *flag = before;
     if keep {
         say(format!("re-read: {} resolution analyzer(s) kept the values they read", rd::<u32>(vec + ANALYZERS_COUNT)));
     }
@@ -1925,10 +1939,6 @@ unsafe fn build_teams_relay(page: usize, hook: usize) {
 // ------------------------------------------------------------------ pose
 
 pub unsafe fn on_gamecore_loaded(base: usize) {
-    if !ON.load(Ordering::Relaxed) {
-        log("re-read: off (relecture_fidele=off), no hooks");
-        return;
-    }
     if let Err(e) = patch::check(base, &SITES).and_then(|_| patch::check(base, &CALLED)) {
         log(&format!("re-read: unexpected game version, no hooks: {e}"));
         return;
@@ -2009,10 +2019,15 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
             }
         }
     }
-    let mut entry = patch::as_loaded(CONVERSION_ENTRY.address, CONVERSION_ENTRY.expected);
-    entry[CONVERSION_FIX_AT..CONVERSION_FIX_AT + CONVERSION_FIX.len()].copy_from_slice(&CONVERSION_FIX);
-    patch::restore_at(base + patch::rva(CONVERSION_ENTRY.address), &entry);
-    log(&format!("re-read: {} hooks installed, religious AI conversion flag cleared", SITES.len()));
+    // The setting turns off the corrections, not the hooks: `partie_chargee` needs them.
+    if ON.load(Ordering::Relaxed) {
+        let mut entry = patch::as_loaded(CONVERSION_ENTRY.address, CONVERSION_ENTRY.expected);
+        entry[CONVERSION_FIX_AT..CONVERSION_FIX_AT + CONVERSION_FIX.len()].copy_from_slice(&CONVERSION_FIX);
+        patch::restore_at(base + patch::rva(CONVERSION_ENTRY.address), &entry);
+        log(&format!("re-read: {} hooks installed, religious AI conversion flag cleared", SITES.len()));
+    } else {
+        log(&format!("re-read: {} hooks installed, relecture_fidele=off", SITES.len()));
+    }
 }
 
 pub unsafe fn on_proxy_unload() {

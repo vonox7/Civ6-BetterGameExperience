@@ -1,7 +1,7 @@
 //! Une partie chargée calcule comme la partie en cours, sous macOS : le pendant de
 //! partie_chargee.rs (voir son en-tête : `visibilite_chargee`, `ecouteurs_charges`,
-//! `preferences_chargees`). Correctif POL, les trois sous-correctifs toujours actifs (pas de
-//! réglage, comme la release Windows).
+//! `preferences_chargees`, analyseurs de résolutions). Correctif POL, les quatre sous-correctifs
+//! toujours actifs (pas de réglage, comme la release Windows).
 //!
 //! Retrouvé dans GameCore_XP2 arm64 (Civ6 Aspyr 1.4.6), adresses relatives à l'image :
 //! - **Améliorations mémorisées.** Setter `0xa84b5c(gestionnaire, joueur, case, amélioration)` ->
@@ -32,6 +32,9 @@
 //!   `1804b44a0`) le remet à zéro juste après (`0x717bfc`). IndexList : données `+0x430`, nombre
 //!   `+0x440` (`u32`, `+0x10` dans `0x2bdaf0`), valeur par défaut `+0x448` ; joueur en `+0x98`.
 //!   Tout est Windows + 8.
+//! - **Analyseurs de résolutions.** La lecture d'un joueur lit ceux d'une sauvegarde par `0x3fe598` /
+//!   `0x3f5020`, pas par la lecture du vecteur d'un delta, mais chacun par la même fonction : la
+//!   remise à zéro que détourne relecture_mac.rs est sautée pendant toute la lecture du joueur.
 //!
 //! En x86_64 (Mac Intel, Rosetta), compilation à part, même découpage sauf l'écriture de la
 //! mémoire d'une case, coupée autrement par clang. Relevé depuis les mêmes constantes et appelants :
@@ -60,7 +63,7 @@
 #![cfg_attr(target_arch = "aarch64", allow(dead_code))]
 
 use super::journal::log;
-use super::{patch, pol};
+use super::{patch, pol, relecture};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
@@ -317,6 +320,11 @@ unsafe extern "C" fn post_load_hook(events: usize) -> u64 {
             "partie chargée : préférences d'IA de {cleared} grand(s) stratège(s) remises à zéro après leur lecture ; valeurs du profil retirées (joueur, nombre) : {profiles:?}"
         ));
     }
+    if !relecture::installed() {
+        log("loaded game: resolution analyzers not kept (re-read hooks missing)");
+    } else if pol {
+        log(&format!("loaded game: resolution analyzers of {} player(s) kept as saved", lock(&PLAYER_MARKS).len()));
+    }
     lock(&PLAYER_MARKS).clear();
     r
 }
@@ -394,7 +402,9 @@ unsafe extern "C" fn player_read_hook(stream: usize, player: usize, x2: usize, x
         lock(&PLAYER_MARKS).push((id, marks.clone()));
     }
     *lock(&READ_MARKS) = Some(marks);
+    relecture::keep_while_loading(true);
     let r = orig(stream, player, x2, x3);
+    relecture::keep_while_loading(false);
     *lock(&READ_MARKS) = None;
     r
 }

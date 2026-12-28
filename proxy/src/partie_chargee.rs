@@ -5,7 +5,7 @@
 //! Une machine qui charge une sauvegarde (rechargement après une désynchro, retour dans la partie)
 //! doit retrouver la partie que fait tourner l'hôte. La comparaison d'une partie en cours avec une
 //! partie rechargée (contrôle `testSync` juste après le rechargement, puis contrôles de synchro des
-//! tours suivants) a trouvé trois écarts dus au chargement lui-même :
+//! tours suivants) a trouvé quatre écarts dus au chargement lui-même :
 //!
 //! - **Améliorations mémorisées** (`visibilite_chargee`). Après un chargement, la première étape de
 //!   la passe post-chargement (`18063def0` -> `18025cb50`) écrit chaque amélioration de la carte
@@ -46,22 +46,28 @@
 //!   lecture du grand stratège, ce tableau est désormais remis à zéro comme dans une nouvelle
 //!   partie ; les listes du leader, appliquées à la fin de la lecture du joueur, et les stratégies,
 //!   au tour suivant, s'y ajoutent comme sur l'hôte.
+//! - **Analyseurs de résolutions** (`AI::CultureAi.m_resolutionAnalyzers`). La lecture d'un analyseur
+//!   remet à 0, -1, 0 et 0 les quatre derniers champs qu'elle vient de lire (voir `relecture`). Après
+//!   un chargement, chaque IA perdait donc ce qu'elle avait calculé pour le Congrès mondial, que
+//!   l'hôte garde, et ne choisissait aucune option si le Congrès avait lieu ce tour-là. La remise à
+//!   zéro est sautée pendant la lecture d'un joueur. Trouvé et mesuré sous macOS.
 //!
 //! La divergence des barbares un tour après un rechargement venait d'ailleurs : du contrôle de
 //! synchro du tour chargé, que l'hôte compare à son tour suivant et auquel il répond par des deltas
 //! qui écrasent sur place le nouvel arbre de comportement des barbares du client. `rejoin.rs` saute
 //! ce contrôle.
 //!
-//! Les trois changent ce que calcule une machine qui charge : ce sont des correctifs POL, appliqués
+//! Les quatre changent ce que calcule une machine qui charge : ce sont des correctifs POL, appliqués
 //! seulement quand `pol::actifs()` (tous les humains ont ce proxy à la même version, ou partie
-//! locale), et seulement si les six sites ont les octets attendus. Chaque chargement de la partie,
+//! locale), et seulement si les six sites ont les octets attendus. Les analyseurs passent par les
+//! détours de `relecture` : sans eux, la machine n'annonce pas les correctifs POL (`forward`). Chaque chargement de la partie,
 //! le premier compris, suit la même règle sur toutes les machines. Pas de réglage joueur : seuls les
 //! builds de diagnostic (feature `diag`) lisent `visibilite_chargee=on|off`,
 //! `ecouteurs_charges=on|off` et `preferences_chargees=on|off` (on par défaut tous les trois).
 
 use crate::exe::rd;
 use crate::patch::{self, Site};
-use crate::{log, pol};
+use crate::{log, pol, relecture};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -170,6 +176,8 @@ const GS_PREFS_DEFAULT: usize = 0x440;
 
 static VISIBILITY: AtomicBool = AtomicBool::new(true);
 static LISTENERS: AtomicBool = AtomicBool::new(true);
+/// Players read with their analyzers kept, since the last load.
+static ANALYZERS: AtomicU32 = AtomicU32::new(0);
 static PREFERENCES: AtomicBool = AtomicBool::new(true);
 static BASE: AtomicUsize = AtomicUsize::new(0);
 static TRAMPS: [AtomicUsize; 6] = [const { AtomicUsize::new(0) }; 6];
@@ -303,6 +311,12 @@ unsafe extern "system-unwind" fn post_load_hook(game: usize) -> u64 {
             "loaded game: AI preferences of {cleared} grand strategy object(s) cleared after their read, as in a new game; AI profile values dropped (player, count): {profiles:?}"
         ));
     }
+    let kept = ANALYZERS.swap(0, Ordering::Relaxed);
+    if !relecture::installed() {
+        log("loaded game: resolution analyzers not kept (re-read hooks missing)");
+    } else if pol {
+        log(&format!("loaded game: resolution analyzers of {kept} player(s) kept as saved"));
+    }
     lock(&PLAYER_MARKS).clear();
     r
 }
@@ -378,16 +392,21 @@ unsafe fn event_tails() -> Vec<(usize, usize)> {
 
 unsafe extern "system-unwind" fn player_read_hook(stream: usize, player: usize, r8: usize, r9: usize) -> usize {
     let orig: PlayerReadFn = std::mem::transmute(tramp(2));
-    if !(LISTENERS.load(Ordering::Relaxed) && pol::actifs()) {
+    if !pol::actifs() {
         return orig(stream, player, r8, r9);
     }
-    let marks = event_tails();
-    let id = player_id(player);
-    if id >= 0 {
-        lock(&PLAYER_MARKS).push((id, marks.clone()));
+    if LISTENERS.load(Ordering::Relaxed) {
+        let marks = event_tails();
+        let id = player_id(player);
+        if id >= 0 {
+            lock(&PLAYER_MARKS).push((id, marks.clone()));
+        }
+        *lock(&READ_MARKS) = Some(marks);
     }
-    *lock(&READ_MARKS) = Some(marks);
+    ANALYZERS.fetch_add(1, Ordering::Relaxed);
+    relecture::keep_while_loading(true);
     let r = orig(stream, player, r8, r9);
+    relecture::keep_while_loading(false);
     *lock(&READ_MARKS) = None;
     r
 }
@@ -522,10 +541,6 @@ unsafe extern "system-unwind" fn gs_read_hook(gs: usize, stream: usize) {
 // ------------------------------------------------------------------ pose
 
 pub unsafe fn on_gamecore_loaded(base: usize) {
-    if !VISIBILITY.load(Ordering::Relaxed) && !LISTENERS.load(Ordering::Relaxed) && !PREFERENCES.load(Ordering::Relaxed) {
-        log("loaded game: off (visibilite_chargee=off, ecouteurs_charges=off, preferences_chargees=off), no hooks");
-        return;
-    }
     if let Err(e) = patch::check(base, &SITES).and_then(|_| patch::check(base, &[GET_REMEMBERED])) {
         log(&format!("loaded game: unexpected game version, no hooks (POL fix unavailable): {e}"));
         return;

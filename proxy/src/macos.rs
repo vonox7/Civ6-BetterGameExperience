@@ -285,6 +285,16 @@ unsafe fn poser_correctifs() {
             }
         }
     }
+    let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
+    // Le client relit fidèlement ce que l'hôte renvoie (deltas, données de création) : pas POL. Mais
+    // ses détours gardent aussi les analyseurs d'une partie chargée (partie_chargee_mac.rs, POL).
+    match relecture::installer(base, &cfg) {
+        Ok(m) => log(&format!("relecture : {m}")),
+        Err(e) => {
+            log(&format!("relecture : {e}"));
+            tous = false;
+        }
+    }
     if tous {
         STATUS.fetch_or(ST_POL, Ordering::Relaxed);
     }
@@ -295,7 +305,6 @@ unsafe fn poser_correctifs() {
         Ok(m) => log(&format!("conversions : {m}")),
         Err(e) => log(&format!("conversions : {e}")),
     }
-    let cfg = journal::data_dir().and_then(|d| std::fs::read_to_string(d.join("rollover_proxy.cfg")).ok()).unwrap_or_default();
     // Propre au Mac, hors correctifs POL : posé sauf `hachage_pc=off`.
     if hachage::demande(&cfg) {
         match hachage::installer(base) {
@@ -355,12 +364,6 @@ unsafe fn poser_correctifs() {
     match executions::installer(base) {
         Ok(m) => log(&format!("executions : {m}")),
         Err(e) => log(&format!("executions : {e}")),
-    }
-    // Le client relit fidèlement ce que l'hôte renvoie (deltas, données de création) : hors
-    // correctifs POL, comme sous Windows.
-    match relecture::installer(base, &cfg) {
-        Ok(m) => log(&format!("relecture : {m}")),
-        Err(e) => log(&format!("relecture : {e}")),
     }
     // Lecture seule, pour l'interface (compteur d'avancement) : hors correctifs POL.
     match avancement::installer(base) {

@@ -980,7 +980,9 @@ les builds de diagnostic, pour comparer avec le jeu d'origine) :
   améliorations mémorisées des joueurs (seule la machine qui charge le faisait) ; les écouteurs
   d'événements connectés en fin de lecture d'un joueur le sont à son début, comme sur une machine qui
   n'a pas rechargé ; les préférences de grande stratégie de l'IA sont remises à zéro après la lecture,
-  comme dans une nouvelle partie (Sejong gardait −75 % de points de prophète).
+  comme dans une nouvelle partie (Sejong gardait −75 % de points de prophète) ; les analyseurs de
+  résolutions du Congrès mondial gardent les valeurs de la sauvegarde (l'IA les perdait, et ne
+  choisissait rien si le Congrès avait lieu au tour chargé).
 
 Côté client, avec un réglage (`relecture_fidele`, options avancées, section Performances, activé par défaut) : pas POL,
 un joueur peut le couper sans gêner les autres.
@@ -1059,7 +1061,8 @@ un joueur peut le couper sans gêner les autres.
     ranimé personne : le client seul voit l'annonce « joueur ranimé », et son IA diplomatique en
     reçoit l'événement.
 
-  Le chargement d'une partie, qui lit dans des objets neufs, ne change pas.
+  Le chargement d'une partie, qui lit dans des objets neufs, ne change pas (sauf la remise à zéro des
+  analyseurs, voir `partie_chargee`).
 
   Sur l'hôte comme sur le client, avec le même réglage, et seulement si tous les détours de
   `relecture` sont posés : l'IA religieuse (`AI::Religious.m_conversionInfo`, `1804ec440`)
