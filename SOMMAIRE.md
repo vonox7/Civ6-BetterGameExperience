@@ -21,6 +21,8 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   d'un joueur ; [rapport_worker](rapport_worker/README.md) : le relais
   Cloudflare qui reçoit les rapports et les publie dans le forum Discord, et
   [ANALYSE.md](rapport_worker/ANALYSE.md) : récupérer un rapport (`rapports.ps1`) et l'analyser ;
+- [bug_tools](bug_tools/README.md) (English) : scripts Python pour les rapports de bug : premier tirage aléatoire
+  différent entre deux joueurs, contrôle d'une sauvegarde, sauvegarde sans SteamID ni noms ;
 - [updater](updater/README.md) : l'installeur `BetterGameExperience_V<version>.exe` et l'installeur
   Linux (même crate, [Linux](updater/README.md#linux-proton), [install.sh](install.sh)), et [release](release/README.md) :
   le manifeste signé des releases ;
