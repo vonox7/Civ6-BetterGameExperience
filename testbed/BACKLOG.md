@@ -8,9 +8,9 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 (branch `bug-report-tools`), overview of all our pull requests, offer to help with merging, question what to start with. No answer yet. No review of any pull request; their CI on the main repository needs Goaterino's approval.
 #49 is still open: close it only when the user says so.
 
-**What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, build `all-fixes`; the base for all next steps, rules in HANDOVER)
+**What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, newest build `all-fixes-4`; the base for all next steps, rules in HANDOVER)
 
-- BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; trade window; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`, build `speed-1`); this testbed.
+- BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; trade window; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`); this testbed.
 - Left out, because not proven or not decided: remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, city-states in one batch, `quick_updates`, `parallel_saves`, `early_ai`, our Pyramids fix (40 does the same).
 - **Acceptance match passed** (1228-182341, 28 Dec): 3 players, 39 turns, restart and rejoin, BGE's repair off (the game's own always runs): 78 of 80 checks found nothing, the other two only what a returning player sees, `Visibility::Instance`, about 400 KB each. Next: other leaders, maps and wars.
 - Second scenario (1228-185234, `cong_calm_t81`, conquest of a city-state, trade, restart): 38 of 40 checks clean, after the return a decision tree of an AI seat and its unit differed once. **Cause found** (1228-190341, `tree-after-return`): the AI's list of reachable tiles is built at the start of a turn and is not in the save, so after a load in the middle of a turn `Move Unit` fails on that machine. The game's fault, repaired by the game; proposal in the journal, low priority. The same match before (1228-184116): the returning player was given a wrong port and never got in, once in dozens of returns. Both in journal/sync.md, last section.
@@ -25,9 +25,9 @@ The only place for the state of the work. Details and exact commands: `Now` in t
    **No pull request yet:** a PC in the match turns it off for everyone. The older Windows DLL has the same fault (`AddChopFeatureBehavior`, pattern found once, `75 0d` to `90 90`); needs a current Windows GameCore and somebody with a PC.
 4. **#36 and the sync hash cache on the Mac: solved in `all-fixes`** (24168b0): `executions_mac.rs` now accepts exactly the branch that `messages_retenus_mac.rs` wrote into `0x848ba0`. 1228-164357 (3 players, `do=draws@82+reboot@85`): 44775 checked, 0 differed, 11 checks, random numbers equal on 11 of 11 turns. x86_64: compiles. Not told on #36 yet: offer the commit there, with the user's OK.
 5. **Speed.** `late_t136`, 6 turns, build `speed-1`, 2 runs each, same end state in all six: nothing on 5.68 and 5.65 s a turn, `background_saves` 5.28 and 5.28, with `event_limit=350` too 4.10 and 4.21. Two players: no desync in 4 matches, `event_limit` gains nothing there, `background_saves` about 0.2 s (one match).
-   - `background_saves`: branch `background-saves` (f689150, on `fork`), text `upload/pr-background-saves.md`. Quit, load and kill during the write: no broken file. Being reviewed; the pull request needs the user's OK.
-   - `animation-limit` (2b5c842, on `fork`): **the user has to play it first**: `python3 testbed/tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 speed-1`.
-   - **Loading a save from inside a running game crashes with our tools, also with empty libraries instead of BGE** (null pointer, exe `0x11c7b98`; 1228-181113). Not #47. Open: BBG, our shim, or the game itself. Loads from the main menu work.
+   - `background_saves`: branch `background-saves` (a340ce8, on `fork`), reviewed, all points fixed: a lost autosave shows a message in the game, and the game then writes the next one itself. Text `upload/pr-background-saves.md`; the pull request needs the user's OK. Not repeated after the fixes: times, two players, quitting.
+   - `animation-limit` (2b5c842, on `fork`): **the user has to play it first**: `python3 testbed/tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 all-fixes-4`.
+   - Loading a save from inside a running game works. The crashes of 28 December were our tool: `civ.load` clicked the load screen away before its button was there. Fixed. **Idea for the loop:** load this way instead of restarting the game between runs.
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
 7. **Trade window: works, in `all-fixes`** (`trade-window`, e7720ce; Mac only, no bit, off with `accord_essai=off`): `AI::Targets` differs at 0 of 3 checks (1228-181537), without it at 3 of 3 (1228-181943). Clean branch `trade-window-desync` (264179b, setting `trade_window`), played by itself (1228-183151 on: 0 of 2 turns differ, 1228-183645 off: 2 of 2, same 40 answers), text `upload/pr-trade-window.md`; **the pull request needs only the user's OK.** Razed city (A1, below): product code missing.
 
@@ -60,7 +60,7 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
    | units 8 times faster (`event_speed=8`) | 3.64 and 3.63 s | 3.87 and 3.80 s |
    | whole picture 8 times faster (`early-ai-1`) | 3.69 and 3.67 s | 3.80 and 3.81 s |
 
-   **Missing: the user has not played it** (`tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 speed-1`). Open: jumps on long routes, a leader talk while units are fast, wars.
+   **Missing: the user has not played it** (`tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 all-fixes-4`). Open: jumps on long routes, a leader talk while units are fast, wars.
    All animations of all players at once is not possible: the game starts none while Game Core computes.
 2. **`slow_log=350`** (same branch and build) writes every wait over the limit with its cause, `tools/slow_sum.py` adds up the runs. No "unknown" so far. Longest: fights between two apostles (0.85 s), an
    apostle's walk (0.61 s), missionary (0.58 s). With the limit only the computing of one AI is above it (up to 0.48 s). Use it in all runs from now on; not tried with two players.
@@ -82,8 +82,7 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
      proof needs a `diag` build.
      Rare: B1 BBG hooks counted per living player.
    - Do not watch the clips (user).
-4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md` there, build `bundle-1`): about 0.2 s a turn in single player, end states equal 8 of 8 per save. **Next, after the 10-AI saves:**
-   `mp_calm_t76`, option on the host only, 24 turns. Keep it if there is no desync and at least 0.2 s of 1.67 s are saved, else drop it.
+4. **City-states in one batch** (`batch_city_states`; `testbed-bundle`, `journal/bundle.md`): about 0.2 s a turn in single player. With two players nothing (1.49 s with and without, 1228-190909 and -191703, no desync), because **the option never acted there**; why was not looked into. Dropped for now, not disproved.
 5. **Game of 10 AIs** (`testbed-ai-game`, `journal/ai_game.md` there, saves `ai10_t*`, one a turn): finished, Canada won on turn 225 by diplomacy. Its scenarios load with 1 player (30, 75, 100, 210, 217,
    and 219 instead of 222 for the end). In the older 1-player boots no unit moved on turns 76, 101 and 211: the bot ordered too early, repaired. **Next, after the congress:** 2 players on `mid`, `congress`,
    `war` (each had an alarm, two of them false), `late`, `end`.
@@ -147,7 +146,7 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | improvement | commit | repository | what is missing |
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
-| `background_saves` (off by default, Apple silicon) | f689150, branch `background-saves`, on `fed7526` | BGE | review, the user's OK |
+| `background_saves` (off by default, Apple silicon) | a340ce8, branch `background-saves`, on `fed7526` | BGE | the user's OK |
 | `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
 | `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | replaced by `Now` 1, unless that proves impossible |

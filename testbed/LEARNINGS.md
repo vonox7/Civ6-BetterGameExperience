@@ -78,3 +78,4 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
   #690 of the user already fixed, and listed its cure as an idea nobody had written.
 - One place for each fact, one branch for each file: copies of the same state in four files soon contradicted each other.
 - A test that patches its own binary depends on the linker: with Homebrew's cargo `write_code` lay on the page it replaced (SIGBUS), with rustup's not. Try both before calling a fix broken. (28 Dec)
+- A crash with a BGE frame in the stack is not yet BGE's: run it once with two empty dylibs in place of BGE (build `no-bge`). On 28 December that cleared #47 in one run; the fault was `civ.load`, which left the load screen before its button was there. (28 Dec)
