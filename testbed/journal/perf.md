@@ -43,6 +43,11 @@
   run; the rename was made to fail by a folder of that name). The game wrote the next autosave itself. `verify`: 4 of 4 equal (1228-183420) and 4 of 4 (1228-184751), build speed-2.
   **`Events.StatusMessage` must not be sent from a script of ours**: sent inside the handler of another event it hung the game, 2 of 2 (1228-184924, `hang.sample` in 1228-185845): Game Core waits for the lock
   of the event queue, a job for Game Core's Lua lock, the main thread for the job. INFERRED: an error in the call leaves the lock taken. The block now calls the panel's own function: no hang (1228-190209).
+  Load asked for in the menu while an autosave is written (held 8 s): waits 2943 ms, loads, turns 136 and 137 in the control's states, all files whole (1228-191211); kill: 1228-191415. Both build speed-3.
+- **City-states in one batch (`batch_city_states`): dropped.** Two players, `mp_calm_t76`, 24 turns, build `bundle-1`, on the host only (1228-190909) against off (1228-191703). No desync, random numbers equal.
+  Host, turns 77 to 83: wait 1.49 s with and 1.49 s without, city-states 0.46 s in both; turns 76 to 96: 1.52 and 1.53 s. **It never acted**: installed on the host, but not one line "player 6 and the next 8", which single
+  player writes every turn (1227-122859). Why its condition (`passes`) is not met in a network game was not looked into. So this says nothing about what a batch would save there, only that the option as it is
+  saves nothing. Not brought to `speed`, no branch `city-batch`: it also needs `early_ai_mac.rs`, which was left out on purpose.
 - **`background_saves`, files when the game is left while one is written** (`autosave_check.py`, writing slowed down): quitting waits for it (3635 ms, 1228-174021);
   a load asked for in the menu waits (2986 ms, 1228-181400) and the three autosaves are whole; the one written meanwhile loads later with the control's state on turn 138, and the
   game goes on (1228-181805); killed while one is written: nothing under the final name, the others whole, one temporary file (1228-181805), which the next start removes (1228-181908).
