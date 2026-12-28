@@ -571,7 +571,7 @@ mod tests {
         lib += include_str!("textes_directs.rs");
         lib += include_str!("sqlite_sans_stats.rs");
         lib += include_str!("vsync.rs");
-        lib += include_str!("fin_chargement.rs");
+        lib += include_str!("fin_chargement_regle.rs");
         lib += include_str!("pool.rs");
         lib += include_str!("remap_leger.rs");
         lib += include_str!("presets_texte.rs");

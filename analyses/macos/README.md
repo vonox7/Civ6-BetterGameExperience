@@ -285,7 +285,8 @@ GameCore, exe : l'exe du jeu).
 | `maths_communes` | exe (ucrtbase) | non | sans objet | le Mac a sa bibliothèque mathématique |
 | `rendements`, `improvements`, `delaunay` | GC | non | **portés le 2026-12-17** (rendements_mac.rs, improvements_mac.rs, delaunay_mac.rs) | discrets par défaut ; `rendements=verify`, `ameliorations=verify`, `delaunay_rapide=verifier` en partie. Le Delaunay du Mac n'a pas le goulet de Windows (matrice d'adjacence) : seules ses allocations sont reprises, gain non mesuré |
 | `journal_chokepoints` | GC | non | absent | diagnostic seulement |
-| `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `fin_chargement`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `vsync`, `pool`, `assets`, `bdd`, `config_gardee`, `localisation`, `ramasse_miettes`, `zones` | exe | non | absents | performance du chargement de l'exe DX11/DX12, propre à Windows |
+| `fin_chargement`, and the 500 ms sleep of the loading screen (Mac only) | exe | no | ported on 2026-12-28 (macos_chargement.rs; common rules in fin_chargement_regle.rs) | time of a load with and without; load during a match |
 | `relais`, `wine`, `win`, `pe`, `maj`, `http`, `chargeur` | exe | — | sans objet | plomberie Windows ; le lanceur macOS fait la mise à jour |
 
 ### relink : relevé (2026-12-20)

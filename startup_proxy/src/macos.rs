@@ -136,6 +136,8 @@ mod ecouteurs_lua;
 mod attente_ecouteurs_regle;
 #[path = "macos_attente_ecouteurs.rs"]
 mod attente_ecouteurs;
+#[path = "macos_chargement.rs"]
+mod chargement;
 #[path = "rapport_texte.rs"]
 mod rapport_texte;
 #[path = "macos_rapport.rs"]
@@ -331,6 +333,9 @@ unsafe fn installer() {
         log(&format!("logos : {e}"));
     }
     poser_essais(slide);
+    if let Err(e) = chargement::installer(mh, slide) {
+        log(&format!("load: {e}"));
+    }
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
     }
