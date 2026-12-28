@@ -121,6 +121,9 @@ mod numeros_serie_regle;
 #[path = "messages_retenus_mac.rs"]
 mod messages_retenus;
 
+#[path = "analyse_villes_regle.rs"]
+#[allow(dead_code)]
+mod analyse_villes_regle;
 #[path = "analyse_villes_mac.rs"]
 mod analyse_villes;
 
