@@ -16,13 +16,15 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 | # | started | left to do |
 |---|---|---|
 | 1 | Saves for the open pull requests | **done.** #45, #46, #47, #51, #52 and BBG #690 have one; the three new ones (#47, #51, #52) were loaded after cleaning; #44 and #48 need none. #50 has none: two own saves (`ai10_t76`, `cong3_t121`) went through without the fix (1228-193258, -194059), and `multi_t76`, which hangs, is a real match with another person |
-| 2 | Animation limit (`event_limit`) | the user played it and likes it: switch in the options tab, off by default, on in the testbed; then the pull request (user's OK) |
-| 3 | Match list on the Mac (`mac-match-list`, 2cfd1cb) | finished, text ready; bring it onto the new main, then the pull request (user's OK) |
+| 2 | Animation limit (`event_limit`) | **built** (`animation-limit` 097e57f): "Shorter wait for other players' units" in the options tab, off / 700 / 350 ms, Apple silicon only; on in the testbed. Text `upload/pr-animation-limit.md`; the pull request needs the user's OK. **It saves 0.2 s a turn with the camera on the own unit, 1.3 s over the land of others** |
+| 3 | Match list on the Mac (`mac-match-list`, 9b980aa) | finished, on the new main, tests pass, text ready; the pull request needs the user's OK |
 | 4 | New BGE main in `all-fixes` | done (edce6ec), unit tests pass; one match still to play |
-| 5 | Message after 20 s without an answer from a player | code exists in `testbed-reconnect-fix`; cut out, test, pull request (user's OK). Last, only if 1 to 3 are done |
+| 5 | Message after 20 s without an answer from a player | parked: Steam and Epic drop a player after 20 s anyway, so it would only help in LAN matches |
 | 6 | Woods ban (c41ba9f), #36 beside the hash cache (24168b0) | nothing on their own: both go into the one pull request above, they build on #34 and #36 |
 
 Open pull requests fit the new main and each other, but for two pairs at one place each (both sides only add lines): #44 with #52 in `startup_proxy/src/macos.rs`, #45 with #51 in `proxy/src/macos.rs`. **Once one of a pair is merged, bring the other onto main the same day.**
+
+**Found on the way, not started:** on BGE's main, Confirm in the options can fail in `savePingPrefs`; volume and keys of the team pings may then not be saved, the other settings are.
 
 **Tomorrow:** the one pull request. Start: branch on `origin/main`, merge 34, 35, 36, 37, 32, 40, 31 (order and conflicts: journal/sync.md, `oz-all`), then shrink. Ideas: #37 without the sketch exchange (digest, else the game's own full table); addresses and relays of Windows and Mac in one table.
 Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,619; 40 3,106; 31 114. Speak with OzrielTheLost first, it is their work (user).
@@ -44,9 +46,9 @@ Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,61
 3. **Ban on clearing woods: works, in `all-fixes`** (`woods-ban`, c41ba9f, Mac only, own POL bit 32, needs `macos_essai=on`). With a ban in force: 0 archives differ with the fix (1228-164859), 6 `Player` archives per client without it (1228-170252). Not seen: a voted ban with a real target; the cheat `do=ban` sets none.
    **No pull request yet:** a PC in the match turns it off for everyone. The older Windows DLL has the same fault (`AddChopFeatureBehavior`, pattern found once, `75 0d` to `90 90`); needs a current Windows GameCore and somebody with a PC.
 4. **#36 and the sync hash cache on the Mac: solved in `all-fixes`** (24168b0): `executions_mac.rs` now accepts exactly the branch that `messages_retenus_mac.rs` wrote into `0x848ba0`. 1228-164357 (3 players, `do=draws@82+reboot@85`): 44775 checked, 0 differed, 11 checks, random numbers equal on 11 of 11 turns. x86_64: compiles. Not told on #36 yet: offer the commit there, with the user's OK.
-5. **Speed.** `late_t136`, 6 turns, build `speed-1`, 2 runs each, same end state in all six: nothing on 5.68 and 5.65 s a turn, `background_saves` 5.28 and 5.28, with `event_limit=350` too 4.10 and 4.21. Two players: no desync in 4 matches, `event_limit` gains nothing there, `background_saves` about 0.2 s (one match).
+5. **Speed.** (Camera over the middle of the map in all these runs, see the table at the top.) `late_t136`, 6 turns, build `speed-1`, 2 runs each, same end state in all six: nothing on 5.68 and 5.65 s a turn, `background_saves` 5.28 and 5.28, with `event_limit=350` too 4.10 and 4.21. Two players: no desync in 4 matches, `event_limit` gains nothing there, `background_saves` about 0.2 s (one match).
    - `background_saves`: branch `background-saves` (a340ce8, on `fork`), reviewed, all points fixed: a lost autosave shows a message in the game, and the game then writes the next one itself. Text `upload/pr-background-saves.md`; **open as BGE #52** (2026-12-28). Not repeated after the fixes: times, two players, quitting.
-   - `animation-limit` (2b5c842, on `fork`): **played by the user on 28 Dec (1228-193257), looks good**: becomes an opt-in setting. Seen there: an event of type `0x84` held turns 136 to 138 for 1.3 to 3.5 s, the limit does not cover it.
+   - `animation-limit` (2b5c842, on `fork`): **played by the user on 28 Dec (1228-193257), looks good**: becomes an opt-in setting. The waits of 1.3 to 3.5 s in that game (event `0x84`) were leaders talking to the player: left as they are.
    - Loading a save from inside a running game works. The crashes of 28 December were our tool: `civ.load` clicked the load screen away before its button was there. Fixed. **Idea for the loop:** load this way instead of restarting the game between runs.
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
 7. **Trade window: open as BGE #51** (2026-12-28), in `all-fixes` (`trade-window`, e7720ce; Mac only, no bit, off with `accord_essai=off`): `AI::Targets` differs at 0 of 3 checks (1228-181537), without it at 3 of 3 (1228-181943). Clean branch `trade-window-desync` (264179b, setting `trade_window`), played by itself (1228-183151 on: 0 of 2 turns differ, 1228-183645 off: 2 of 2, same 40 answers), text `upload/pr-trade-window.md`. Razed city (A1, below): product code missing.
@@ -140,7 +142,7 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
 - **The fix of BBG #690 inside BGE**: only if BGE already patched BBG (user, 2026-12-27). It does not: BGE adapts to BBG's interface, but changes none of its gameplay scripts. Not started; #690 stays the way.
 - `multi_t107` and its crash at turn 109: closed, the save lacked its mods.
 
-**Where the speed goal stands:** `late_t136` 5.2 s without options, 4.1 s with `event_limit=350`, 3.6 s with units 8 times faster (all with `background_saves` and `quick_updates`). Of the 4.1 s, about 2.1 s are
+**Where the speed goal stands** (camera over the middle of the map; with a normal view the limit saves about 0.2 s)**:** `late_t136` 5.2 s without options, 4.1 s with `event_limit=350`, 3.6 s with units 8 times faster (all with `background_saves` and `quick_updates`). Of the 4.1 s, about 2.1 s are
 computing, 0.7 s animations, 0.65 s the handover between players. 10 times faster is not in reach without less computing or AIs that play during the player's turn.
 
 ## Pull requests already open
