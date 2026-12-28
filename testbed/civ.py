@@ -914,6 +914,10 @@ def load(save, player="c"):
                    IsQuicksave = false, Directory = SaveDirectories.DEFAULT}
         Network.LoadGame(g, ServerType.SERVER_TYPE_NONE)""")
     need(wait(p.turn, 60, 1), f"{player}: in game")
+    if not os.environ.get("CIV_EARLY_CLICK"):  # As a player: the button comes once the game is ready. Clicked away earlier, the next load in this game crashes it.
+        began = time.time()
+        need(wait(lambda: p.ask("LoadScreen", "Controls.ActivateButton:IsHidden()") == "false", 60, 0.2), f"{player}: the button of the load screen")
+        print(f"{player}: button of the load screen after {time.time() - began:.1f} s", flush=True)
     p.lua("LoadScreen", "OnActivateButtonClicked()")
 
 

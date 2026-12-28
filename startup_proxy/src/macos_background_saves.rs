@@ -13,8 +13,8 @@
 //!
 //! The game goes on as if the file were written. What could notice waits for the thread: the next autosave (before it
 //! deletes old ones), any request to save or load (`0x101310d04`), listing the folder (`opendir`), quitting. Until the
-//! rename, the final name is absent or holds the old file, never a part of the new one. A failure of the thread is
-//! logged, and all later saves are written by the game, which reports errors itself.
+//! rename, the final name is absent or holds the old file, never a part of the new one. If the thread fails, the player
+//! gets a message in the game, and all later saves are written by the game, which reports errors itself.
 //!
 //! With `verify`, the game writes its file itself, as without this option. The thread builds ours in
 //! `BetterGameExperience/save_check` and logs whether the two are equal. The player's files are only read.
@@ -23,7 +23,7 @@
 //! for x86_64. All functions relied on are checked whole (FNV-1a) at the start.
 
 use super::journal::{data_dir, log};
-use super::options::lire;
+use super::options::{lire, publier, rendre, LuaCFn};
 use super::salon_texte::actif_off;
 use super::{macho, patch};
 use std::cell::Cell;
@@ -124,6 +124,8 @@ const VERIFY: u8 = 2;
 static MODE: AtomicU8 = AtomicU8::new(OFF);
 /// Something went wrong: the game writes its autosaves itself until it is restarted.
 static BROKEN: AtomicBool = AtomicBool::new(false);
+/// For the player: why an autosave was not written, until the game has shown it.
+static NOTICE: Mutex<Option<String>> = Mutex::new(None);
 static SLIDE: AtomicUsize = AtomicUsize::new(0);
 static LINES: AtomicU32 = AtomicU32::new(0);
 static ORIGINAL_AUTOSAVE: AtomicUsize = AtomicUsize::new(0);
@@ -161,6 +163,12 @@ fn note(text: &str) {
 fn give_up(why: &str) {
     BROKEN.store(true, Relaxed);
     log(&format!("background saves: {why}. The game writes its autosaves itself until it is restarted"));
+}
+
+/// An autosave is lost: the player learns it in the game, not only from the log.
+fn lost(why: &str) {
+    *locked(&NOTICE) = Some(why.to_string());
+    give_up(&format!("autosave NOT written, {why}"));
 }
 
 fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -340,8 +348,18 @@ struct Job {
     folder: Option<(u64, u64)>,
 }
 
-static ACTIVE: AtomicBool = AtomicBool::new(false);
+/// The save on its way. Locked before its progress, never after it.
 static JOB: Mutex<Option<Arc<Job>>> = Mutex::new(None);
+
+/// Both at once: whoever sees that it is done finds no job any more, and a late one never removes the next.
+fn finished(job: &Arc<Job>) {
+    let mut current = locked(&JOB);
+    locked(&job.progress).done = true;
+    if current.as_ref().is_some_and(|j| Arc::ptr_eq(j, job)) {
+        *current = None;
+    }
+    job.changed.notify_all();
+}
 
 fn folder(path: &Path) -> Option<(u64, u64)> {
     std::fs::metadata(path).ok().map(|m| (m.dev(), m.ino()))
@@ -349,9 +367,6 @@ fn folder(path: &Path) -> Option<(u64, u64)> {
 
 /// Waits until no save is on its way. False if that takes too long.
 fn wait(what: &str) -> bool {
-    if !ACTIVE.load(Acquire) {
-        return true;
-    }
     let Some(job) = locked(&JOB).clone() else { return true };
     let began = Instant::now();
     let progress = locked(&job.progress);
@@ -368,7 +383,6 @@ fn start(content: Content, task: Task) {
     };
     let job = Arc::new(Job { progress: Mutex::default(), changed: Condvar::new(), folder: place });
     *locked(&JOB) = Some(job.clone());
-    ACTIVE.store(true, Release);
     let work = Arc::new(Mutex::new(Some((content, task))));
     let run = {
         let (work, job) = (work.clone(), job.clone());
@@ -377,9 +391,7 @@ fn start(content: Content, task: Task) {
             if let Some((content, task)) = taken {
                 carry_out(&job, content, task);
             }
-            locked(&job.progress).done = true;
-            ACTIVE.store(false, Release);
-            job.changed.notify_all();
+            finished(&job);
         }
     };
     let here = run.clone();
@@ -406,7 +418,11 @@ fn carry_out(job: &Job, content: Content, task: Task) {
                 )),
                 Err(e) => {
                     let _ = std::fs::remove_file(&temporary);
-                    give_up(&format!("{name} NOT written, {e}"));
+                    if locked(&job.progress).cancelled {
+                        note(&format!("{name} given up, {e}")); // The player has been told.
+                    } else {
+                        lost(&format!("{name}: {e}"));
+                    }
                 }
             }
             sweep(&temporary);
@@ -600,11 +616,15 @@ unsafe extern "C-unwind" fn autosave_hook(turn: usize, b: usize, c: usize, d: us
     let began = Instant::now();
     if !wait("the next autosave") {
         // The job may still hold the lock for its rename, which then comes first.
-        if let Some(job) = locked(&JOB).as_ref() {
-            locked(&job.progress).cancelled = true;
+        let mut late = false;
+        if let Some(job) = locked(&JOB).take() {
+            let mut progress = locked(&job.progress);
+            late = !progress.done;
+            progress.cancelled = late;
         }
-        ACTIVE.store(false, Release);
-        give_up("the last autosave is not finished after 10 s");
+        if late {
+            lost("the last one was not finished after 10 s");
+        }
     }
     if BROKEN.load(Relaxed) || autosave() {
         return original(turn, b, c, d);
@@ -615,6 +635,10 @@ unsafe extern "C-unwind" fn autosave_hook(turn: usize, b: usize, c: usize, d: us
     let result = original(turn, b, c, d);
     SAVE.with(|s| s.set(std::ptr::null_mut()));
     super::event_speed::slow_log::saved(began);
+    if let Target::Ours(_, temporary, _) = save.target {
+        let _ = std::fs::remove_file(temporary);
+        lost("the game did not hand it over");
+    }
     note(&format!("the autosave of turn {} held the game for {:.0} ms", turn as u32, began.elapsed().as_secs_f64() * 1e3));
     result
 }
@@ -636,6 +660,12 @@ unsafe extern "C-unwind" fn state_hook(stream: usize) -> usize {
         }
     }
     original(stream)
+}
+
+/// Is the placeholder where the state belongs, and nothing else?
+fn intact(bytes: &[u8], begin: usize, end: usize) -> bool {
+    let place = begin.checked_add(PLACEHOLDER).filter(|&e| e == end).and_then(|_| bytes.get(begin..end));
+    place.is_some_and(|p| p[..4] == (MAGIC.len() as u32).to_le_bytes() && p[4..] == MAGIC)
 }
 
 /// The path of the file that the object has open.
@@ -702,16 +732,41 @@ unsafe fn open_temporary(object: usize, path: *const u32, original: unsafe exter
 
 unsafe extern "C-unwind" fn open_hook(object: usize, path: *const u32) -> u32 {
     let original: unsafe extern "C-unwind" fn(usize, *const u32) -> u32 = std::mem::transmute(ORIGINAL_OPEN.load(Acquire));
-    if let Some(save) = current().filter(|s| s.complete.is_some() && !s.verify && matches!(s.target, Target::Game)) {
-        let size = match &save.state {
-            State::Raw(raw) => raw.len(),
-            _ => RESERVED,
-        };
-        if let Some(target) = open_temporary(object, path, original, size) {
-            save.target = target;
-            return 0;
+    if let Some(save) = current().filter(|s| !s.verify && matches!(s.target, Target::Game)) {
+        if let Some((stream, begin, end)) = save.complete {
+            // All that can go wrong with the content comes before any file is opened: opening the final name empties an
+            // older save. An error here makes the game report the save as failed, and it leaves its files alone.
+            let [data, len] = read::<[usize; 2]>(stream + STREAM_BUFFER);
+            if data == 0 || !intact(std::slice::from_raw_parts(data as *const u8, len), begin, end) {
+                save.complete = None;
+                lost("the game state is not where it should be");
+                return 1;
+            }
+            let size = match &save.state {
+                State::Raw(raw) => raw.len(),
+                _ => RESERVED,
+            };
+            let mut state = std::mem::replace(&mut save.state, State::Compressed(Vec::new())).settled();
+            if state.is_ok() {
+                if let Some(target) = open_temporary(object, path, original, size) {
+                    save.target = target;
+                } else {
+                    note("no temporary file, written on the game's thread");
+                    state = state.and_then(State::compress).map(State::Compressed);
+                }
+            }
+            match state {
+                Ok(state) => save.state = state,
+                Err(e) => {
+                    save.complete = None;
+                    lost(&e);
+                    return 1;
+                }
+            }
+            if matches!(save.target, Target::Ours(..)) {
+                return 0;
+            }
         }
-        note("no temporary file, written on the game's thread");
     }
     // Closes the temporary file first, if one is open.
     original(object, path)
@@ -737,29 +792,24 @@ unsafe extern "C-unwind" fn write_hook(object: usize, buffer: *const [usize; 2])
         return result;
     }
     let target = std::mem::replace(&mut save.target, Target::Game);
-    let mut whole = MAGIC.len().to_le_bytes()[..4].to_vec();
-    whole.extend(MAGIC);
-    let failure = if end != begin + PLACEHOLDER || bytes.get(begin..end) != Some(&whole[..]) {
+    let failure = if !intact(bytes, begin, end) {
         "the game state is not where it should be".to_string()
     } else {
-        match (state.settled(), target) {
-            (Ok(state), Target::Ours(file, temporary, to)) => {
+        match target {
+            Target::Ours(file, temporary, to) => {
                 start(content(state), Task::Replace { file, temporary, to });
                 return 0;
             }
-            (Ok(state), Target::Game) => match content(state).build() {
+            Target::Game => match content(state).build() {
                 Ok(all) => return original(object, &[all.as_ptr() as usize, all.len()]),
                 Err(e) => e,
             },
-            (Err(e), target) => {
-                if let Target::Ours(_, temporary, _) = target {
-                    let _ = std::fs::remove_file(temporary);
-                }
-                e
-            }
         }
     };
-    give_up(&format!("autosave NOT written, {failure}"));
+    if let Target::Ours(_, temporary, _) = target {
+        let _ = std::fs::remove_file(temporary);
+    }
+    lost(&failure);
     // The game would delete an empty file, and with it an older save of this name.
     *((object + FILE_SIZE) as *mut usize) = 1;
     1
@@ -772,7 +822,7 @@ unsafe extern "C-unwind" fn request_hook(a: usize, b: usize, c: usize, d: usize,
 }
 
 unsafe extern "C" fn opendir_hook(path: *const c_char) -> *mut c_void {
-    if ACTIVE.load(Acquire) && !path.is_null() {
+    if !path.is_null() {
         let place = locked(&JOB).as_ref().and_then(|j| j.folder);
         if place.is_some() && place == folder(Path::new(OsStr::from_bytes(CStr::from_ptr(path).to_bytes()))) {
             wait("listing the saves");
@@ -794,6 +844,48 @@ unsafe extern "C" fn exit_hook(code: c_int) -> ! {
 unsafe extern "C" fn fast_exit_hook(code: c_int) -> ! {
     at_exit();
     _exit(code)
+}
+
+// ---- The message in the game ----
+
+/// The panel with the lines at the top of the screen that the game uses for gossip and lost connections, in single player
+/// too. The block calls the panel's own function: the game's event for such a line, sent by a script while others are
+/// handled, left the game waiting for its own locks for ever.
+pub const PANEL: &str = "statusmessagepanel.lua";
+const NOTICE_BLOCK: &str = r#"
+-- BetterGameExperience: an autosave that could not be written (startup_proxy/src/macos_background_saves.rs).
+if Civ6Proxy_AutosaveLost ~= nil then
+	local function Show()
+		local why = Civ6Proxy_AutosaveLost();
+		if why ~= nil and why ~= "" then
+			OnStatusMessage("[COLOR_RED]BGE - An autosave was NOT written (" .. why .. "). Please save the game yourself. From now on the game writes its autosaves without BGE.[ENDCOLOR]", 20, ReportingStatusTypes.DEFAULT);
+		end
+	end
+	for _, name in ipairs({ "LocalPlayerTurnBegin", "GameCoreEventPublishComplete" }) do
+		if Events[name] ~= nil then Events[name].Add(function() pcall(Show); end); end
+	end
+end
+"#;
+
+/// Why an autosave was lost, once; "" if there is nothing to tell.
+unsafe extern "C-unwind" fn autosave_lost(l: *mut c_void) -> c_int {
+    let why = locked(&NOTICE).take().unwrap_or_default();
+    // Into a line of the interface: no markup from a file name or a system message.
+    rendre(l, &why.replace(['[', ']'], " "))
+}
+
+const NATIVES: [(LuaCFn, &str); 1] = [(autosave_lost, "Civ6Proxy_AutosaveLost\0")];
+
+/// The panel with the message, only with the option on.
+pub unsafe fn panel_lua(l: *mut c_void, source: &[u8]) -> Option<Vec<u8>> {
+    if MODE.load(Relaxed) == OFF {
+        return None;
+    }
+    if !publier(l, &NATIVES) {
+        log("background saves: no message in the game, a lost autosave is only logged");
+        return None;
+    }
+    Some([source, NOTICE_BLOCK.as_bytes()].concat())
 }
 
 fn fnv(bytes: &[u8]) -> u64 {

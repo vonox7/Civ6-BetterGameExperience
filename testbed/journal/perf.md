@@ -18,10 +18,13 @@
 
   Random numbers equal on all turns compared. **`event_limit` gains nothing with two players**: animations hold these turns 0.03 to 0.2 s, and it only acts
   after 175 ms. What is left there is computing (1.0) and handover (0.6). `background_saves` held the host for 39 ms each turn; computing fell by about 0.2 s.
-- **Loading a save from a running single player game crashes here, also without BGE** (SIGSEGV at 0x18, main thread, exe `0x11c7b98` <- `0x11c74e4` <- `0x1390b34` <-
-  `0x1398838`, 1 to 2 s into the load). **Not from #47, `event_limit`, `event_speed::frame` or `background_saves`**: with two empty libraries in place of BGE (build `no-bge`) the game
-  crashes at the same 12 addresses (1228-181113). `0x1398838` is in `LoadGameViewState`'s step; it updates the camera, which reads through a null pointer (`[camera+0x290]`).
-  The BGE frame `libBGE_Chargeur+0x34b2c` of `speed-1` is `chargement::step` (nm; atos only says "deduplicated symbol"), the wrapper of #47 around that step, which calls the game's own.
+- **Loading a save from a running game: the crash was ours, neither BGE's nor the game's.** `civ.load` clicked the load screen of the *first* load away as soon as the turn
+  number could be read, before its button is there. A player cannot do that. If it waits for the button (1.3 s more), a load through the game's menu runs through (1228-183915; 1228-190031: loaded in 12 s, turns 136 and 137 in the control's states, build speed-2).
+  Why (read in the exe): the event "game started" sets a flag of `LoadGameViewState` (`+0x4d8`, at `0x101397bbc`), and each step of that state updates the view while it is set. Only a step clears it, once the view
+  is ready; `Begin` does not. A load screen closed too early leaves it set. The next load then updates a view that is already shut down: its shutdown (`0x10138e614`) has set the camera's settings to null
+  (`[camera+0x290]`, cleared by `0x1011c5c58`), and `0x1011c7b98` reads through that. SIGSEGV at 0x18, `0x11c7b98` <- `0x11c74e4` <- `0x1390b34` <- `0x1398838`, with BGE and without.
+  `civ.load` now waits for the button; `CIV_EARLY_CLICK=1` brings the old way back.
+  The crashes (all with the early click):
 
   | run 1228- | build | how it was loaded | options | result |
   |---|---|---|---|---|
@@ -34,11 +37,17 @@
   | **181113** | **no-bge** | the load menu | no BGE | **crash** |
   | 181248 | speed-1 | the load menu, after 12 s of rest | none | crash |
 
-  **Open**: whether the game does this for every player, or only with BBG (7.5.1 + #690), this save (late_t136) or our `shim.dylib` (it changes two places in the tuner's code).
-  All runs had these three, and the menu's functions were called by the tuner, not clicked. The next step would be the same run without BBG, then a click by hand without the shim.
-  So a load from a running game has **not** been seen to work with #47, nor without it. Loads from the main menu work in all runs.
-  180342 does not count: the script had chosen the save without the menu's `SetSelected`, so nothing was loaded; 180001 has no log for the same reason.
-  Two earlier versions of this entry (the handler, the missing `LeaveGame`) were wrong.
+  Three earlier versions of this entry (the handler, the missing `LeaveGame`, perhaps the game itself) were wrong. The run without BBG was not needed any more.
+  For the loop: a load inside the running game takes 8 s, without a restart of the game.
+- **`background_saves` after the review** (build speed-3): a lost autosave is told in the game, by the panel for gossip and lost connections, in single player too (1228-190209, picture `message.png` in the
+  run; the rename was made to fail by a folder of that name). The game wrote the next autosave itself. `verify`: 4 of 4 equal (1228-183420) and 4 of 4 (1228-184751), build speed-2.
+  **`Events.StatusMessage` must not be sent from a script of ours**: sent inside the handler of another event it hung the game, 2 of 2 (1228-184924, `hang.sample` in 1228-185845): Game Core waits for the lock
+  of the event queue, a job for Game Core's Lua lock, the main thread for the job. INFERRED: an error in the call leaves the lock taken. The block now calls the panel's own function: no hang (1228-190209).
+  Load asked for in the menu while an autosave is written (held 8 s): waits 2943 ms, loads, turns 136 and 137 in the control's states, all files whole (1228-191211); kill: 1228-191415. Both build speed-3.
+- **City-states in one batch (`batch_city_states`): dropped.** Two players, `mp_calm_t76`, 24 turns, build `bundle-1`, on the host only (1228-190909) against off (1228-191703). No desync, random numbers equal.
+  Host, turns 77 to 83: wait 1.49 s with and 1.49 s without, city-states 0.46 s in both; turns 76 to 96: 1.52 and 1.53 s. **It never acted**: installed on the host, but not one line "player 6 and the next 8", which single
+  player writes every turn (1227-122859). Why its condition (`passes`) is not met in a network game was not looked into. So this says nothing about what a batch would save there, only that the option as it is
+  saves nothing. Not brought to `speed`, no branch `city-batch`: it also needs `early_ai_mac.rs`, which was left out on purpose.
 - **`background_saves`, files when the game is left while one is written** (`autosave_check.py`, writing slowed down): quitting waits for it (3635 ms, 1228-174021);
   a load asked for in the menu waits (2986 ms, 1228-181400) and the three autosaves are whole; the one written meanwhile loads later with the control's state on turn 138, and the
   game goes on (1228-181805); killed while one is written: nothing under the final name, the others whole, one temporary file (1228-181805), which the next start removes (1228-181908).
