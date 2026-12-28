@@ -29,7 +29,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a game of 10 AIs is on turn 40 (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **5 open** | BBG #690 and BGE #44, #45, #46, #47 await review. The macOS terrain reset regressed same-turn rejoins |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **7 open** | BBG #690 and BGE #44 to #49 await review. The macOS terrain reset regressed same-turn rejoins |
 
 ## Running games
 
@@ -77,7 +77,22 @@ python3 testbed/civ.py stop
 | `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
 | `late_t80`, `_t90`, `_t101`, `_t111`, `_t121`, `_t131`, `_t136` | `multi_t76` played on by the AI; tanks are common from `_t126` on. `_t131` starts an era: its dedication blocks a human's turn | as `multi_t76` |
 | `mp_calm_t26`, `_t51`, `_t76`, more to come | two bots and AIs over LAN, no natural wonders, disasters at 0 (none with BBG) | as installed on 2026-12-27 |
+| `ai10_t1` to `ai10_t225`, `ai10_end` | 10 AIs alone on a Large map, every turn, until seat 7 won on turn 225. No natural wonders, disasters 0 | 25, all installed |
 | `multi_t107` (moved to `never_use/`) | real match, **never use again**, for nothing: 13 mods missing, crashes at turn 109, its AI plays wrongly | 40, 13 not installed |
+
+**Scenarios** from `ai10`, one command, with 1 or 2 players in seats that AIs played: `python3 testbed/tools/ai_game.py boot <name> <1|2> [turns]`. `CIV_STAY=1` leaves the games open,
+`CIV_OFFLINE=1` boots one player without Steam's login, as a single player game that starts 2 to 3 turns later (for `end` use `boot ai10_t219 1 4 7`).
+What has been run and what not: [journal/ai_game.md](journal/ai_game.md).
+
+| name | turn | seats | what |
+|---|---|---|---|
+| `early` | 30 | 9, 8 | 2 cities each |
+| `mid` | 75 | 9, 5 | Middle Ages, 6 and 5 cities |
+| `congress` | 100 | 2, 9 | World Congress on turn 101, the two at war |
+| `war` | 210 | 2, 4 | 12 and 13 cities, the two at war |
+| `late` | 217 | 1, 5 | 35 and 42 units, tanks; **not yet run with 2 players** |
+| `end` | 222 | 7, 2 | 3 turns before the victory of seat 7; **not yet run with 2 players** |
+
 
 ## Which BGE runs
 

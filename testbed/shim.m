@@ -16,6 +16,8 @@
  * The game is silent: every audio output gets volume 0 as it starts. The logo at the start plays its sound
  * even with EnableAudio 0. The outputs still run, as the game may wait for them. CIV_SOUND=1 leaves the sound.
  *
+ * CIV_MOVED=<file> plays a change of network address without touching the network, see `moved_read`.
+ *
  * SIGUSR1 writes the game's window to $HOME/shot.png. A process may capture its own window without
  * the screen recording permission. */
 #include <string.h>
@@ -156,9 +158,102 @@ static OSStatus shim_graph_start(AUGraph graph) {
     return AUGraphStart(graph);
 }
 
+/* A changed address, for the games of a match on this Mac (tools/net_move.py). The file named by CIV_MOVED, empty or missing at first, lists what the others
+ * see from now on, one line each:
+ *   real 192.168.1.10       the address the games really use, taken from the log of the match
+ *   62066 10.99.99.66       the game with this port now has that address
+ *   62066 10.99.99.66 keep  the same, but its old address works too: a second network adapter took over, both are plugged in
+ *   one                     all games are on one machine: they also reach each other over 127.0.0.1
+ * Packets to a listed port arrive only at the new address, those to the old one are lost without an error, as on a real network. Packets from a listed port
+ * come from the new address. Nothing is ever sent to an invented address. */
+static struct { in_port_t port; in_addr_t address; int keep; } moved[8];
+static int moved_count, moved_one;
+static in_addr_t moved_real;
+static unsigned moved_lost, moved_sent, moved_received;
+static pthread_mutex_t moved_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void moved_read(void) { /* With the lock. Looks at the file five times a second. */
+    static struct timespec last;
+    static long said;
+    struct timespec now;
+    const char *name = getenv("CIV_MOVED");
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if (!name || (now.tv_sec - last.tv_sec) * 1000 + (now.tv_nsec - last.tv_nsec) / 1000000 < 200) return;
+    last = now;
+    if (moved_count && now.tv_sec >= said + 5) {
+        said = now.tv_sec;
+        fprintf(stderr, "shim: [%ld] moved: %u sent, %u lost, %u received\n", time(NULL), moved_sent, moved_lost, moved_received);
+    }
+    int fd = open(name, O_RDONLY); /* Written elsewhere and renamed, so never half a file. */
+    char text[512] = "", *line, *rest = text;
+    ssize_t length = fd < 0 ? 0 : read(fd, text, sizeof text - 1);
+    static char before[512];
+    if (fd >= 0) close(fd);
+    if (length < 0 || !strcmp(before, text)) return;
+    strcpy(before, text);
+    moved_count = moved_one = 0;
+    while ((line = strsep(&rest, "\n"))) {
+        char address[32], keep[8] = "";
+        unsigned port;
+        if (!strcmp(line, "one")) moved_one = 1;
+        else if (sscanf(line, "real %31s", address) == 1) moved_real = inet_addr(address);
+        else if (sscanf(line, "%u %31s %7s", &port, address, keep) >= 2 && moved_count < 8) {
+            moved[moved_count].port = htons(port);
+            moved[moved_count].address = inet_addr(address);
+            moved[moved_count++].keep = !strcmp(keep, "keep");
+        }
+    }
+    moved_sent = moved_lost = moved_received = 0;
+    fprintf(stderr, "shim: [%ld] moved: %d games have another address\n", time(NULL), moved_count);
+}
+
+static int moved_index(const struct sockaddr *address, socklen_t length) { /* -1: not a game that moved */
+    const struct sockaddr_in *in = (const void *)address;
+    if (address && length >= sizeof *in && in->sin_family == AF_INET)
+        for (int i = 0; i < moved_count; i++)
+            if (moved[i].port == in->sin_port) return i;
+    return -1;
+}
+
+static ssize_t shim_sendto(int fd, const void *data, size_t size, int flags, const struct sockaddr *to, socklen_t length) {
+    struct sockaddr_in in;
+    int lost = 0;
+    pthread_mutex_lock(&moved_lock);
+    moved_read();
+    int i = moved_index(to, length);
+    if (i >= 0) {
+        in = *(const struct sockaddr_in *)to;
+        int loopback = in.sin_addr.s_addr == htonl(INADDR_LOOPBACK);
+        lost = loopback ? !moved_one : in.sin_addr.s_addr != moved[i].address && !(moved[i].keep && in.sin_addr.s_addr == moved_real);
+        if (!loopback) in.sin_addr.s_addr = moved_real;
+        lost ? moved_lost++ : moved_sent++;
+    }
+    pthread_mutex_unlock(&moved_lock);
+    if (lost) return size;
+    return i >= 0 ? sendto(fd, data, size, flags, (const struct sockaddr *)&in, sizeof in) : sendto(fd, data, size, flags, to, length);
+}
+
+static ssize_t shim_recvfrom(int fd, void *data, size_t size, int flags, struct sockaddr *from, socklen_t *length) {
+    ssize_t result = recvfrom(fd, data, size, flags, from, length);
+    if (result < 0 || !from || !length) return result;
+    int error = errno;
+    pthread_mutex_lock(&moved_lock);
+    moved_read();
+    int i = moved_index(from, *length);
+    struct sockaddr_in *in = (struct sockaddr_in *)from;
+    if (i >= 0 && in->sin_addr.s_addr == moved_real) {
+        in->sin_addr.s_addr = moved[i].address;
+        moved_received++;
+    }
+    pthread_mutex_unlock(&moved_lock);
+    errno = error;
+    return result;
+}
+
 __attribute__((used, section("__DATA,__interpose"))) static struct {
     const void *replacement, *original;
 } interpose[] = {{(const void *)shim_bind, (const void *)bind}, {(const void *)shim_close, (const void *)close},
+               {(const void *)shim_sendto, (const void *)sendto}, {(const void *)shim_recvfrom, (const void *)recvfrom},
                {(const void *)shim_open, (const void *)open}, {(const void *)shim_fopen, (const void *)fopen},
                {(const void *)shim_queue_start, (const void *)AudioQueueStart},
                {(const void *)shim_unit_start, (const void *)AudioOutputUnitStart},

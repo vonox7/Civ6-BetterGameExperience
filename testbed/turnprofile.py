@@ -49,16 +49,19 @@ class Profile:
         self.marks = [(int(a), float(b)) for a, b in marks]
         first, last = self.marks[0][1], self.marks[-1][1]
         self.turns = len(self.marks) - 1
+        # human_turns.py: only the waits count, not the pauses between them.
+        file = Path(run) / "windows.txt"
+        windows = [tuple(map(float, line.split())) for line in file.read_text().splitlines()] if file.exists() else [(first, last)]
         self.samples = defaultdict(list)  # thread -> (time, running, [functions, innermost first])
         words = struct.unpack(f"<{(len(raw) - cut) // 8}Q", raw[cut:])
         i = 0
         while i < len(words):
             n = words[i + 1] & 0xffff
             t = words[i] / 1e9
-            if first <= t <= last:
+            if any(a <= t <= b for a, b in windows):
                 self.samples[words[i + 1] >> 32].append((t, words[i + 1] >> 16 & 1, words[i + 2:i + 2 + n]))
             i += 2 + n
-        self.scale = (last - first) * 1000 / self.turns  # ms per turn
+        self.scale = sum(b - a for a, b in windows) * 1000 / self.turns  # ms per turn
 
     def stack(self, addresses):
         names = [self.name.get(a, "?") for a in addresses]
