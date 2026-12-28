@@ -523,6 +523,32 @@ LOAD_MATCH = """
         IsAutosave = false, IsQuicksave = false, Directory = SaveDirectories.DEFAULT}, ServerType.SERVER_TYPE_LAN)"""
 
 
+# b lands in some AI's seat before it moves to its own. Sometimes the host goes on taking the seat it left for a human who is not ready, and never starts.
+LEFT_SEATS = """
+    for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
+        local c = PlayerConfigurations[i]
+        local status = c:GetSlotStatus()
+        if c:GetCivilizationLevelTypeID() == CivilizationLevelTypes.CIVILIZATION_LEVEL_FULL_CIV and (status == SlotStatus.SS_TAKEN or status == SlotStatus.SS_OPEN)
+                and not Network.IsPlayerConnected(i) then
+            c:SetSlotStatus(SlotStatus.SS_COMPUTER)
+            c:SetMajorCiv()
+            Network.BroadcastPlayerInfo(i)
+            print('@seat ' .. i .. ' given back to the AI')
+        end
+    end"""
+
+
+def take_seat(p, seat):
+    """Moves a player in the lobby to a seat, also one that an AI has, as the swap button of the lobby does."""
+    here = lambda: p.ask("StagingRoom", "Network.GetLocalPlayerID()")
+    was = here()
+    if was != str(seat):
+        p.lua("StagingRoom", f"Network.RequestPlayerIDChange({seat})")
+        wait(lambda: here() == str(seat), 15)
+    print(f"{p.name}: seat {was} -> {here()}, wanted {seat}", flush=True)
+    return here() == str(seat)
+
+
 def resume(name, restart="none", dylibs=BASELINE):
     """Both games back in a saved match, through the lobby."""
     for p in ALL:
@@ -534,6 +560,12 @@ def resume(name, restart="none", dylibs=BASELINE):
     take_save(name, A.saves("Multi"))
     A.lua("MainMenu", LOAD_MATCH)
     join()
+    if name.startswith("pub_"):  # Cleaned with clean_save.py: nobody is recognized, so all sit one seat too far.
+        time.sleep(1)
+        need(all([take_seat(p, seat) for seat, p in enumerate(ALL)]), "everybody on the own seat")
+        time.sleep(2)
+        A.lua("StagingRoom", LEFT_SEATS)
+        time.sleep(1)
     launch()
     print("turn", need_turn())
     time.sleep(3)  # The end of the load drops the connection of the tuner once more.

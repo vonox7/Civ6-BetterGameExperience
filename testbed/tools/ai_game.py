@@ -15,7 +15,7 @@ import json, os, re, shutil, signal, sys, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import civ
-from civ import A, B, BED, marked, need, wait
+from civ import LEFT_SEATS, take_seat, A, B, BED, marked, need, wait
 from tuner import TunerError
 
 SAVES = BED / "saves"
@@ -294,32 +294,6 @@ SEATS = """
             print('@' .. i .. ' ' .. tostring(c:GetLeaderTypeName()) .. ' ' .. what .. (Network.IsPlayerConnected(i) and ' connected' or ''))
         end
     end"""
-
-
-# b lands in some AI's seat before it moves to its own. Sometimes the host goes on taking the seat it left for a human who is not ready, and never starts.
-LEFT_SEATS = """
-    for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
-        local c = PlayerConfigurations[i]
-        local status = c:GetSlotStatus()
-        if c:GetCivilizationLevelTypeID() == CivilizationLevelTypes.CIVILIZATION_LEVEL_FULL_CIV and (status == SlotStatus.SS_TAKEN or status == SlotStatus.SS_OPEN)
-                and not Network.IsPlayerConnected(i) then
-            c:SetSlotStatus(SlotStatus.SS_COMPUTER)
-            c:SetMajorCiv()
-            Network.BroadcastPlayerInfo(i)
-            print('@seat ' .. i .. ' given back to the AI')
-        end
-    end"""
-
-
-def take_seat(p, seat):
-    """Moves a player in the lobby to a seat, also one that an AI has, as the swap button of the lobby does."""
-    here = lambda: p.ask("StagingRoom", "Network.GetLocalPlayerID()")
-    was = here()
-    if was != str(seat):
-        p.lua("StagingRoom", f"Network.RequestPlayerIDChange({seat})")
-        wait(lambda: here() == str(seat), 15)
-    say(f"{p.name}: seat {was} -> {here()}, wanted {seat}")
-    return here() == str(seat)
 
 
 def enter_match(save, players, seats):
