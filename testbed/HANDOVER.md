@@ -1,7 +1,5 @@
 # Handover: rules for everyone
 
-**Plan of the day, if there is one: [PLAN.md](PLAN.md).**
-
 For every agent (or person) who works here, with none of the earlier conversations. You lead the work? Go on with
 [ORCHESTRATOR.md](ORCHESTRATOR.md) after this file.
 
@@ -62,7 +60,7 @@ The user decided these on 2026-12-26.
 - **Every pull request has a section "How to reproduce"** (user, 2026-12-27) that a maintainer can follow without our testbed, also on Windows: steps by hand, what to see without and with the fix, how often it
   happened here, the exact versions of the game, BGE and BBG, and every mod that was on (name, version, Workshop ID; which of them matter). What was not tried on Windows is said so. A save helps: attach it to the pull request
   in the browser (Claude in Chrome), as `gh` cannot upload files. **Every save holds the host's Steam ID in its header** (14 times in ours): replace it, check that the save still loads, scan again, only then upload.
-- Pull requests for BGE go to `fork` first. Before the first one to a repository of others (`origin`, BBG) the user is asked.
+- **Pull requests:** push the branch to `fork`, open it on the main repository only with the user's OK (on 2026-12-28 it was given for that day). The same for comments on pull requests of others and for every text on Discord.
 - **GitHub runs the project's tests on the fork** (`ci`, switched on 2026-12-27 by the user's wish): unit tests of all three crates on real Windows, macOS and Linux, on every push and pull request. Without the game: tests that need its
   files are skipped. Say in the pull request "unit tests pass on Windows", never "tested on Windows". Never push a `v*` tag, it starts the release workflow.
 - `testbed*` branches are pushed to `fork` by the orchestrator, never to `origin`, never with force. The fork is public: no Steam IDs, names of

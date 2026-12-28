@@ -4,7 +4,7 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-27, 12:30. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
+As of 2026-12-28, evening. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
@@ -12,15 +12,15 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | **1. Multiplayer without desyncs, stuck turns and crashes** | mostly; "never" cannot be proven, only long matches without one | **~25 %** | |
 | 1a. No desync after resuming a saved match | yes | ~80 % | cause found, fix reviewed: 0 desyncs of 4, without it 5 of 5. Not released, Windows not tested; also 3 of 3 clean with BBG #690 alone |
 | 1b. No desync when a player rejoins a running match | yes | ~70 % | BBG #690 passed 6 of 6 on one save, including 3 missed camp shuffles. Unpatched BBG desynced in all 6 controls. BGE reset alone regressed same-turn returns |
-| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~15 % | 40 and 60 turns with two bots and 124 turns with three seats without a desync; the alarm of turn 101 was false. The World Congress differed in 1 of 4 matches with BBG as installed; with #690 only 1 clean run so far. Bots use little of the game: no governors, policies, religion or trade |
-| 1d. BGE's own sync fixes work on Apple Silicon | yes | ~50 % | three were never installed there; now they are, in 2 short runs |
-| 1e. No stuck turns | unknown | ~10 % | one real case (turn 59), only a guess at the cause |
+| 1c. No desync in long matches (50+ turns, whole game) | unknown until played | ~15 % | 40 and 60 turns with two bots, 124 turns with three seats, and 2 times 39 turns with three seats, a restart and a rejoin (28 Dec, all open sync pull requests in one build) without a desync. Known differences left: a ban on clearing woods, an open trade window, a razed city after a load. Bots use little of the game: no governors, policies, religion or trade |
+| 1d. BGE's own sync fixes work on Apple Silicon | yes | ~85 % | three were never installed there; with #46 they are: 35 turns, 3 players, 150,138 hashes, 0 wrong, a provoked difference repaired. Not merged; #36 switches the hash cache off again |
+| 1e. No stuck turns | unknown | ~15 % | one real case (turn 59), perhaps a changed network address: hang reproduced, repair built but not ready for release |
 | 1f. No crashes | known ones: yes | ~60 % | turn 109 came from our own test save (8 of 8 runs clean without its cause). The only crash known from real matches is probably fixed by BGE #44, not proven |
 | 1g. No desync with any leader, map, setting or rare event | in part | ~5 % | Camp tests cover one Small Pangaea save. The suspected Martyr handler appears inactive |
 | **2. Turn rollover 10 times faster**: from "I have finished my turn" until I can play again, middle and late game, single and multiplayer | **open** | **~10 %** | single player, tank era: 22 % less waiting on turns 136 to 141 (5.2 → 4.1 s) and 32 % on 121 to 125 (6.5 → 4.4 s) with `event_limit=350`, 2 runs each, on top of `background_saves` and `quick_updates`; in multiplayer no gain on turns 77 to 83 with `event_speed=8` |
 | 2a. Know where the time goes | yes | ~40 % | Single player spent more than half the time waiting on one save. Multiplayer timing ends before the human can play. The sync check with many humans remains unmeasured here |
 | 2b. No waiting for moves and fights of others: hidden, with an option to show them | probably | ~40 % | `event_limit=350`: units of others speed up once they have held the game for 175 ms, scenery and leaders stay normal; no animation wait above 0.35 s in 4 runs, end states equal. Not judged by the user yet, not tried with two players |
-| 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on this Mac it never ran before `8704156` |
+| 2c. Shorter sync check at the end of a turn (multiplayer) | probably | ~10 % | a host's hash cache exists in BGE; on Apple Silicon it runs only with #46: about 30 ms a turn with 3 players, more expected with many |
 | 2d. Less computing, same results | partly | ~5 % | `background_saves` takes 0.4 s a turn off the wait; the computing of the AIs (1.85 s) is spread over many places |
 | 2e. The human plays while AIs and city-states still take their turns | unknown | on hold | tried with one hook: three AIs played early, then a talk of an AI stopped the turn, 2 of 2 runs |
 | 2f. AIs think less often, results differ: only if all players have BGE, and as an option | probably | 0 % | allowed by the user, not started |
@@ -28,8 +28,8 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3a. Start, play, save, load, compare, stop by script | yes | ~90 % | works; a bot that uses more of the game is missing |
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
-| 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a game of 10 AIs is on turn 40 (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **7 open** | BBG #690 and BGE #44 to #49 await review. The macOS terrain reset regressed same-turn rejoins |
+| 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **7 open** | BBG #690 and BGE #44 to #49 await review; #49 (bug tools) stays in our fork for now. Ready: notification panel. The macOS terrain reset regressed same-turn rejoins |
 
 ## Running games
 

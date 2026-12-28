@@ -284,7 +284,7 @@ Both processes start fresh on `main-fed7526`, play from turn 3 to 4, then b retu
 
 - `queue flush`, `sync hash cache` and `sync notes` (with it `reparation_synchro` and `resynchro_volume`) log "pas de mémoire
   exécutable à moins de 120 Mo", in the player's real games too. Measured in every log here.
-- Reason: a `bl` reaches 128 MB, the exe is followed by 218 MB of its own data, and no free memory was given before it.
+- Reason: a `bl` reaches 128 MB, the exe is followed by about 215 MB of its own data, and no free memory was given before it.
 - Work in `patch_mac.rs`: relays go into the empty space after the exe's load commands (7 KB). Commit `8704156`: all three
   log "installed", and `reload_test` was ok with both restarted (1226-173520) and with b restarted (1226-173649).
 - These features had never run on such a Mac: long matches needed. The hash cache logs "0 reused, 2191 computed" at each
@@ -404,3 +404,121 @@ python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=pr
 - The comparison without BGE at 22:15 said nothing: there the countdown of 10 s was already running, so those matches were launched once.
 - `civ.py` now uses the instant countdown once per lobby. The other testbed branches still have the old line.
 - Not tried: matchmaking, where the game itself uses the countdown of 0 s.
+
+## 28 December: the runs: relays, 36, 40 and 34 all work on the Mac
+
+All with BBG #690, Online speed, Mac against Mac on one arm64 machine. No crash. Drafts for the author: `upload/comment-oz-34.md`, `-36.md`, `-40.md` (not posted).
+
+Relays (`mac-relay-room`, now `4d491e09`: only tests and comments differ from the measured `44d18e5`):
+
+| Run | Result |
+|---|---|
+| 1228-085143, main fed7526 (control) | the three "pas de mémoire exécutable" lines in both games |
+| 1228-085318, 3 players, 35 turns, `cache_synchro=verify` | installed in all games, 150,138 kept hashes checked, 0 wrong |
+| 1228-085926, client restarted, back on 88 | 23 archives, 493,183 bytes repaired, no reload of everyone; then 1 `AI::CultureAi` per turn (#45) |
+| 1228-090650, unit damaged on the client | 1 archive repaired at that turn end, equal afterwards |
+| 1228-091255, same, `resynchro_volume_archives=1` | one reload of everyone, chat message, equal afterwards |
+
+- `hurt` gave 15 damage, which healed before the check: 1228-085926 and -090259 provoked nothing with it. Now 50.
+- The return of a client is close to the limit of 512,000 bytes. #45 takes 16 of the 23 archives away.
+- The queue fix was never seen acting.
+
+36:
+
+| Run | Fixes on | Result |
+|---|---|---|
+| 1228-090519, head as it is | 3 of 15 | bits 4 and 8 refused in both games, as predicted |
+| 1228-092351 and -094150, with relays | 15 of 15 | no desync (to turn 83 and 90) |
+| 1228-092537 and -094516, with relays | none | desync on turn 83 in both, 22 and 26 lines |
+| 1228-095049, build of 34 | 34's two | desync on turn 83, 74 lines: so it is 36's own part that prevents it |
+
+- Provoked by `draws@82`. In -094516 and -095049 the random numbers part at the same draw 47: `PlayerTurnDeactivated` against `GetNextBuyablePlot picker`. -092537 was stopped by the harness before that comparison.
+- `lists` proves nothing: same order with the fix off. `LuaEvents.X = nil` does not free the list of a context. The order of listeners (bit 4) is therefore installed but not shown.
+
+40 (3 players, `reparation_synchro=off`):
+
+| Run | Result |
+|---|---|
+| 1228-090843, on, 20 turns | 0 `AI::CityBuild` |
+| 1228-091514, off, same seed | 5, on turns 82, 89, 90, 100, all `m_buildingEvaluations` |
+| 1228-091926, on, seed 31, client restarted on 87 | 0 in 14 turns; no control with this seed |
+
+- The log lines seen say `0 cases réservées`: the part about reserved tiles may never have been used.
+- 40 passes, so our `42e8243` should be dropped.
+
+34:
+
+| Run | Result |
+|---|---|
+| 1228-092742 on, -093208 off, `extra_b@83+extra_a@86+reboot@90` | both: everyone reloaded after each extra unit, which hides the fix. After the restart one `BehaviorTree` (`m_definitions`) differs at all 6 checks when off, never when on |
+| 1228-093652 on, `used@82+born@84` | same numbers everywhere |
+| 1228-093912, on in the host's game only, so verdict 0 | the AI's trader is 2424849 in one game and 2621459 in the other, desync on turn 83 |
+
+- `used` (new): b alone makes three scouts and removes them. `born` (new) gave the same numbers on turn 84 with the fix off too, as the game had repaired itself by then; the trader built on turn 82 is the evidence.
+- The passing criterion written above (repairs end within two turns) was wrong for 34: the reload ends them with the fix off too.
+
+## 28 December: 31, 32, 34, 35, 36, 37, 40 and our 44, 45, 46 in one build (no game started)
+
+- Worktree `.worktrees/ozriel-all`, branch `local/oz-all`, never pushed: origin/main fed7526, then 34, 35, 36, 37, 40, 31, 32, 44, 45, 46. Build `oz-all` (arm64, not `diag`).
+- Unit tests 173 + 166 pass, 1 left out as always (the race test of 44). windows-gnu compiles, not run. Lua: the same results as main; salon, partie and sync_notes pass once the loop variables of partie.lua are made assignable for Lua 5.5.
+
+| Merge | Conflict | Solved |
+|---|---|---|
+| 34 | `proxy/install.ps1`: two long lines, main added three settings, 34 one | both lists |
+| 34 | `startup_proxy/src/motifs.rs`: both added a function at the same place | both |
+| 35, 36 | none | |
+| 37 | `proxy/install.ps1` again, `startup_proxy/README.md`: two new sections at one place | both |
+| 40, 31, 32 | none | |
+| 44 | `startup_proxy/README.md`: two new sections | both |
+| 45 against 32 | `proxy/src/relecture.rs` (4 places), `proxy/README.md` | below |
+| 46 | none | |
+
+45 and 32 in `relecture.rs` (Windows only; the Mac has `relecture_mac.rs`, which 32 does not touch):
+
+- 45 installs the hooks with `relecture_fidele=off` too, as `partie_chargee` needs one of them. 32 stops before installing them and has 15 vtable or function hooks and 2 relays instead of 4 hooks.
+- Read: every hook of 32 checks the setting itself or does nothing without what a checked one noted (`KEPT`, `HIDDEN`). So the early return can go, as 45 wants.
+- Only the byte patch of 32 (`CONVERSION_FIX`) has no check: it stays behind the setting.
+- Side effect for Windows: 45 withdraws the POL announcement if `relecture` is not installed. With 32 that depends on all its sites, not on 4.
+
+Read for faults that hit the Mac: 32, 35, 37 do nothing there (not ported); 31 does, by the shared rule.
+
+- 31: a client's return over the limit no longer reloads everyone, only a second check over it does. This removes the worry of 482 of 500 KB. The log then says `the host reloads everyone only if the next check is also over the limit`. The test with `resynchro_volume_archives=1` and one damaged unit no longer reloads: the second check is clean. A client that leaves and returns within two turns still counts as in a row (written in their code).
+- 32: a Mac client keeps the losses after a repair that 32 describes for Windows (ships and city tiles, settling places, AI plans). Whether the Mac's reads have the same faults was not checked, except the three already in `relecture_mac.rs`. The religious AI's byte keeps differing with a Mac in the match, as both sides need 32.
+- 35: not ported, so a Mac host may still use old checks in its next match. Not reproduced.
+- 37: a Mac announces no protocol and gets the game's own messages. The options tab shows its two settings, and `creation_sur_place` of 34, on the Mac too, where they do nothing.
+
+Two starts for later, 3 players, 40 turns, client b restarted on turn 90, leaving over the main menu and back on turn 103:
+
+```
+python3 -u testbed/tools/congress.py 121 save=cong3_t81 seats=3 seed=33 go=1 build=oz-all cfg=macos_essai=on,cache_synchro=verify,sync_notes=debug do=reboot@90+rejoin@103
+python3 -u testbed/tools/congress.py 121 save=cong3_t81 seats=3 seed=33 go=1 build=oz-all cfg=cache_synchro=verify,sync_notes=debug do=reboot@90+rejoin@103
+```
+
+- Must be 0 in the first: `DESYNC`, turns with other random numbers, `AI::CityBuild`, `AI::CultureAi`, `BehaviorTree`, `Unit`, `City`, reloads of everyone, `refusé`, `événements non distribués`, hashes that `verify` finds wrong, crash reports. Bits `31 sur 31` in all games.
+- May differ: `Visibility::Instance` (`m_aExplicitLayers`, 4 to 7 archives) at the one check after each return.
+- The second start has only the switch off and is the control: `AI::CityBuild` must appear there, else the first proves nothing about 40. `CultureAi` must stay 0 there too (45 has no switch).
+- Neither start says anything about 32, 35 and 37, nor about 36, which needs `do=draws@82`.
+
+## 28 December: `oz-all` played, 3 players, 40 turns, with the Mac switch on and off
+
+Both ended with `ok`. Client b restarted on turn 90, and left over the main menu and came back on turn 103 (works with 3 players).
+
+| | 1228-104602, `macos_essai=on` | 1228-105449, control |
+|---|---|---|
+| Bits | 31 of 31 in all games | none |
+| Desyncs, turns with other random numbers | 0, 0 of 39 | 0, 0 of 39 |
+| `AI::CityBuild` | 0 | 2 (turns 82, 90) |
+| `AI::CultureAi`, `BehaviorTree`, `Unit`, `City` | 0 | 0 |
+| `Player.m_aChopBehaviors` | 0 | 6 per client on turn 101 |
+| `Visibility::Instance` at the return on 90 / 103 | 8 / 8 | 8 / 7 |
+| Largest repair | 410,824 bytes | 410,824 bytes |
+| Reloads of everyone, `refusé`, undelivered events, crash reports | 0 | 0 |
+| Hashes checked by `verify` | **none, the cache was off** | 176,328, 0 wrong |
+| Turn change, median | 3.63 s | 3.58 s |
+| Return on 90 / 103 (turn change included) | 55.3 / 32.3 s | 53.8 / 32.2 s |
+
+- The control did show `AI::CityBuild`, but only twice.
+- `m_aChopBehaviors` is the known ban on clearing (`interdiction_recolte`, 2c5169f). Only the control's congress on turn 101 had that resolution (DEFORESTATION_TREATY, ban), so the switch did not prevent it. In none of the ten pull requests.
+- `Visibility::Instance` was 8, one more than expected (4 to 7), and only at the check of the return.
+- **New: 36 switches the hash cache off on the Mac.** `messages_retenus_mac.rs` replaces the test at 0x848bec, `executions_mac.rs` then finds another fingerprint for the function 0x848ba0 and installs nothing: `le cache des contrôles de synchro reste coupé`. Also in 1228-092351 and -094150 (36 on), not in the runs with 34 or 40 only. Both check the whole function, so another order alone does not help. Costs time at the host's check, not correctness. The comment on 36 said it needs no change: correction in `upload/comment-oz-36-followup.md`, not posted.
+- The wait for listeners took 57 to 98 ms on average with 3 games on one Mac, up to 2.0 s; one game gave up twice after 2000 ms. The median turn change did not suffer.
