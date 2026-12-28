@@ -32,6 +32,9 @@
         ban       the congress' ban on clearing a feature applies to all players, by the same cheat in every game
         trade     b puts a deal together with every AI it knows, a city for gold, as the trade screen does, and drops it: only b's game rates it
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
+        extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
+        lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them
+        draws     from then on a gameplay listener in every game draws a random number at each change of production, new improvement and end of a player's turn
         terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
         plots     writes every tile as the interface and as the rules of each game know it
         weak_a    a loses all its units (weak_a@all: every turn), for its neighbours to take its cities. weak_b: b
@@ -174,6 +177,36 @@ CONQUER = """
 HURT = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
         if not Players[id]:IsHuman() then for _, u in Players[id]:GetUnits():Members() do u:ChangeDamage(15) print('@hurt unit ' .. u:GetID() .. ' of ' .. id) return end end
     end"""
+EXTRA = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+        if not Players[id]:IsHuman() then for _, c in Players[id]:GetCities():Members() do
+            local before = {}
+            for _, u in Players[id]:GetUnits():Members() do before[u:GetID()] = true end
+            UnitManager.InitUnitValidAdjacentHex(id, 'UNIT_SCOUT', c:GetX(), c:GetY(), 1)
+            for _, u in Players[id]:GetUnits():Members() do if not before[u:GetID()] then print('@extra unit ' .. u:GetID() .. ' of ' .. id) end end
+            return
+        end end
+    end"""
+# Listeners that act on the game when their event is delivered, as gameplay scripts of mods do. Not twice in one game.
+DRAWS = """if not TB_draws then
+        TB_draws = 0
+        for _, e in ipairs({'CityProductionChanged', 'ImprovementAddedToMap', 'PlayerTurnDeactivated'}) do
+            if Events[e] then Events[e].Add(function() TB_draws = TB_draws + 1 Game.GetRandNum(100, 'testbed ' .. e) end) end
+        end
+    end
+    print('@draws so far ' .. TB_draws)"""
+def lists(turn):
+    """The shared table of a LuaEvent holds one list per context, weakly. InGame's list goes, and only b collects the garbage before a third context adds its own."""
+    name = f"TB_lists{turn}"
+    add = lambda who: f"LuaEvents.{name}.Add(function() LuaEvents.TB_called('{who}') end)"
+    def one(p):
+        p.lua("InGame", f"TB_order = '' if not TB_heard then TB_heard = true LuaEvents.TB_called.Add(function(who) TB_order = TB_order .. who .. ' ' end) end LuaEvents.{name}.Add(function() end)")
+        p.lua("WorldCongressIntro", add("first"))
+        p.lua("InGame", f"rawset(LuaEvents, '{name}', nil)" + (" collectgarbage() collectgarbage()" if p is B else ""))
+        p.lua("WorldCongressPopup", add("second"))
+        p.lua("WorldCongressIntro", f"LuaEvents.{name}()")
+        return p.ask("InGame", "TB_order")
+    say(f"turn {turn}: listeners called:", *[f"{p.name}: {o}" for p, o in zip(ALL, both(one))])
+
 TRADE = """
     local me = Game.GetLocalPlayer()
     local function deal(way, id)
@@ -269,7 +302,7 @@ def one_turn(turn):
         def alone():
             if trick("leave", turn):
                 A.lua("InGame", END); finish(turn, [A])
-        civ.rejoin("b" if trick("reboot", turn) else "none", 0, build, alone); prepare([B]); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
+        civ.rejoin("b" if trick("reboot", turn) else "none", 0, build, alone); prepare([B]); draws and B.lua("GameCore_Tuner", DRAWS); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
         if trick("leave", turn): return True
     if trick("edge", turn): B.lua("InGame", EDGE % "true")
     if trick("early", turn):
@@ -339,7 +372,7 @@ try:
     for p in ALL: say(p.name, *marked(p.lua("InGame", CHECK, 30)))
     times = open(run / "turns.csv", "w"); times.write("turn,rollover_s\n")
     turn, kept = civ.need_turn(), 0
-    first = turn
+    first, draws = turn, False
     while turn < until:
         different = civ.compare(run, state)
         if different: say(f"DESYNC at turn {turn}, {len(different)} lines:", " | ".join(different[:8])); worst_is(f"DESYNC at turn {turn}, {len(different)} lines")
@@ -352,6 +385,11 @@ try:
         before = left and int(left[0])
         for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)"), ("hurt", HURT)):
             if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
+        for p in (A, B):
+            if trick("extra_" + p.name, turn): say(f"turn {turn}: only {p.name}:", marked(p.lua("GameCore_Tuner", EXTRA)))
+        if trick("lists", turn): lists(turn)
+        if trick("draws", turn): draws = True
+        if draws: say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", DRAWS))))
         if trick("ban", turn): say(f"turn {turn}: ban on clearing", both(lambda q: marked(q.lua("GameCore_Tuner", "Players[0]:AttachModifierByID('WC_RES_DEFORESTATION_BAN') print('@done')"))))
         if trick("trade", turn): say(f"turn {turn}: b trades:", " / ".join(marked(B.lua("InGame", TRADE))))
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
