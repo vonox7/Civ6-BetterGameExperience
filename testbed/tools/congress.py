@@ -31,9 +31,11 @@
         rng       b alone draws one random number of the game too many: what a desync of another cause does to the congress (use go=1)
         ban       the congress' ban on clearing a feature applies to all players, by the same cheat in every game
         trade     b puts a deal together with every AI it knows, a city for gold, as the trade screen does, and drops it: only b's game rates it
-        hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
+        hurt      b alone believes that the first unit of the first AI has 50 more damage (15 healed before the check): a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
-        lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them
+        used      b alone makes three scouts of the first AI and removes them at once, the first one first: the same objects, but other free places and serial numbers
+        born      every game makes the same three scouts: prints which places and serial numbers they get (used@82+born@84)
+        lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them (so far the same order with and without the fix of pull request 36: proves nothing)
         draws     from then on a gameplay listener in every game draws a random number at each change of production, new improvement and end of a player's turn
         terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
         plots     writes every tile as the interface and as the rules of each game know it
@@ -175,7 +177,7 @@ CONQUER = """
     end
 """
 HURT = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
-        if not Players[id]:IsHuman() then for _, u in Players[id]:GetUnits():Members() do u:ChangeDamage(15) print('@hurt unit ' .. u:GetID() .. ' of ' .. id) return end end
+        if not Players[id]:IsHuman() then for _, u in Players[id]:GetUnits():Members() do if u:GetDamage() < 40 then u:ChangeDamage(50) print('@hurt unit ' .. u:GetID() .. ' of ' .. id .. ', damage now ' .. u:GetDamage()) return end end end
     end"""
 EXTRA = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
         if not Players[id]:IsHuman() then for _, c in Players[id]:GetCities():Members() do
@@ -183,6 +185,20 @@ EXTRA = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
             for _, u in Players[id]:GetUnits():Members() do before[u:GetID()] = true end
             UnitManager.InitUnitValidAdjacentHex(id, 'UNIT_SCOUT', c:GetX(), c:GetY(), 1)
             for _, u in Players[id]:GetUnits():Members() do if not before[u:GetID()] then print('@extra unit ' .. u:GetID() .. ' of ' .. id) end end
+            return
+        end end
+    end"""
+# One scout after the other, all of the first AI, at its first city; %s runs with the new ones in "made".
+SCOUTS = """for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do
+        if not Players[id]:IsHuman() then for _, c in Players[id]:GetCities():Members() do
+            local made, before = {}, {}
+            for _, u in Players[id]:GetUnits():Members() do before[u:GetID()] = true end
+            for i = 1, 3 do
+                UnitManager.InitUnitValidAdjacentHex(id, 'UNIT_SCOUT', c:GetX(), c:GetY(), 1)
+                for _, u in Players[id]:GetUnits():Members() do if not before[u:GetID()] then before[u:GetID()] = true made[#made + 1] = u end end
+            end
+            for i, u in ipairs(made) do print('@unit ' .. u:GetID() .. ' = place ' .. u:GetID() %% 65536 .. ', serial ' .. math.floor(u:GetID() / 65536)) end
+            %s
             return
         end end
     end"""
@@ -201,7 +217,7 @@ def lists(turn):
     def one(p):
         p.lua("InGame", f"TB_order = '' if not TB_heard then TB_heard = true LuaEvents.TB_called.Add(function(who) TB_order = TB_order .. who .. ' ' end) end LuaEvents.{name}.Add(function() end)")
         p.lua("WorldCongressIntro", add("first"))
-        p.lua("InGame", f"rawset(LuaEvents, '{name}', nil)" + (" collectgarbage() collectgarbage()" if p is B else ""))
+        p.lua("InGame", f"LuaEvents.{name} = nil" + (" collectgarbage() collectgarbage()" if p is B else ""))
         p.lua("WorldCongressPopup", add("second"))
         p.lua("WorldCongressIntro", f"LuaEvents.{name}()")
         return p.ask("InGame", "TB_order")
@@ -384,9 +400,13 @@ try:
         soon = left and int(left[0]) == 0 and (turn == first or before == 1)  # 0 on every turn while no congress is held yet.
         before = left and int(left[0])
         for name, code in (("rng", "Game.GetRandNum(100, 'testbed')"), ("terrain", "TerrainBuilder.GetRandomNumber(100, 'testbed')"), ("favor", "Players[0]:GetDiplomacy():ChangeFavor(50)"), ("hurt", HURT)):
-            if trick(name, turn): B.lua("GameCore_Tuner", code); say(f"turn {turn}: b alone: {code}")
+            if trick(name, turn): say(f"turn {turn}: b alone: {name}", marked(B.lua("GameCore_Tuner", code)))
         for p in (A, B):
             if trick("extra_" + p.name, turn): say(f"turn {turn}: only {p.name}:", marked(p.lua("GameCore_Tuner", EXTRA)))
+        if trick("used", turn): say(f"turn {turn}: b alone makes and removes:", marked(B.lua("GameCore_Tuner", SCOUTS % "for _, u in ipairs(made) do UnitManager.Kill(u, false) end")))
+        if trick("born", turn):
+            ids = both(lambda q: marked(q.lua("GameCore_Tuner", SCOUTS % "")))
+            say(f"turn {turn}: born in every game, {'the same numbers' if all(x == ids[0] for x in ids) else 'OTHER numbers'}:", ids)
         if trick("lists", turn): lists(turn)
         if trick("draws", turn): draws = True
         if draws: say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", DRAWS))))
