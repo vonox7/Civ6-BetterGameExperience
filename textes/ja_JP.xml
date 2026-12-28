@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_WMD_ACCEL_AIDE" Language="ja_JP">
 			<Text>クイック戦闘が有効な場合のみ (ゲームタブ)。攻撃中の表示を高速化します。ゲーム内容には影響しません。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_NOM" Language="ja_JP">
+			<Text>他プレイヤーのユニットによる待ち時間を短縮</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_AIDE" Language="ja_JP">
+			<Text>次のターンを待つ間、視界内で移動や戦闘をする他プレイヤーやAIのユニットは、アニメーションが終わるまでゲームの進行を止めます。このオプションでは、最初は通常の速度で動き、1人のプレイヤーのターンを選択した時間の半分だけ止めると、その後は8倍速になります。自分のターン中の自分のユニットの速度は変わりません。表示のみの変更で、ゲームの結果や他のプレイヤーには影響しません。視界内のユニットが少ない場合、効果はわずかです。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_BOUTONS_NOM" Language="ja_JP">
 			<Text>ユニットの旗より手前に攻撃ボタン</Text>
 		</Row>

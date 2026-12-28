@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_WMD_ACCEL_AIDE" Language="fr_FR">
 			<Text>Seulement si le combat rapide est activé (onglet Jeu). Accélère l'affichage pendant la frappe, sans effet sur la partie.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_NOM" Language="fr_FR">
+			<Text>Moins d'attente due aux unités des autres joueurs</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_AIDE" Language="fr_FR">
+			<Text>Pendant que vous attendez votre prochain tour, les unités des autres joueurs et de l'IA qui se déplacent ou combattent sous vos yeux retiennent la partie jusqu'à la fin de leur animation. Avec cette option, elles commencent à vitesse normale ; quand elles ont retenu le tour d'un joueur pendant la moitié du temps choisi, elles vont 8 fois plus vite. Vos propres unités gardent leur vitesse pendant votre tour. Affichage seulement : sans effet sur le déroulement de la partie ni sur les autres joueurs. Peu de gain quand peu d'unités sont en vue.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_BOUTONS_NOM" Language="fr_FR">
 			<Text>Boutons d'attaque au-dessus des drapeaux d'unités</Text>
 		</Row>

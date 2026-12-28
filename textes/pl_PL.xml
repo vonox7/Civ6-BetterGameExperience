@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_WMD_ACCEL_AIDE" Language="pl_PL">
 			<Text>Tylko przy włączonej szybkiej walce (karta Gra). Przyspiesza wyświetlanie podczas ataku, bez wpływu na rozgrywkę.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_NOM" Language="pl_PL">
+			<Text>Krótsze czekanie na jednostki innych graczy</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_AIDE" Language="pl_PL">
+			<Text>Gdy czekasz na swoją następną turę, jednostki innych graczy i SI, które poruszają się lub walczą w polu widzenia, wstrzymują grę do końca swojej animacji. Z tą opcją zaczynają z normalną szybkością, a gdy wstrzymają turę gracza przez połowę wybranego czasu, działają 8 razy szybciej. Twoje własne jednostki zachowują szybkość podczas twojej tury. Tylko wyświetlanie: bez wpływu na przebieg gry i na innych graczy. Niewielki zysk, gdy w polu widzenia jest mało jednostek.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_BOUTONS_NOM" Language="pl_PL">
 			<Text>Przyciski ataku nad flagami jednostek</Text>
 		</Row>

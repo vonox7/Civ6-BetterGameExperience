@@ -206,6 +206,12 @@
 		<Row Tag="LOC_BGD_OPT_WMD_ACCEL_AIDE" Language="de_DE">
 			<Text>Nur mit aktiviertem Schnellkampf (Reiter Spiel). Beschleunigt die Anzeige während des Schlags, ohne Auswirkung auf das Spiel.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_NOM" Language="de_DE">
+			<Text>Weniger Warten auf Einheiten anderer Spieler</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_EVENT_LIMIT_AIDE" Language="de_DE">
+			<Text>Während Sie auf Ihre nächste Runde warten, halten Einheiten anderer Spieler und der KI, die sich in Ihrer Sicht bewegen oder kämpfen, das Spiel auf, bis ihre Animation endet. Mit dieser Option beginnen sie in normaler Geschwindigkeit; haben sie die Runde eines Spielers für die Hälfte der gewählten Zeit aufgehalten, laufen sie 8-mal schneller. Ihre eigenen Einheiten behalten in Ihrer Runde ihre Geschwindigkeit. Nur Anzeige: keine Auswirkung auf den Spielverlauf oder andere Spieler. Wenig Gewinn, wenn kaum Einheiten in Sicht sind.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_BOUTONS_NOM" Language="de_DE">
 			<Text>Angriffsschaltflächen über den Einheitenflaggen</Text>
 		</Row>
