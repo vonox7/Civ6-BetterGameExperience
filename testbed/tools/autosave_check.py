@@ -9,7 +9,7 @@
            under the final name, only the temporary one
 5 swept    a new game removes that temporary file with its first autosave
 slow_save.c holds the writing in 2 to 4, so that all this happens in the middle of it: 3 s, and 8 s for the quit, as the game takes more than 3 s to
-shut down before it ends its process (1228-170931). With `quit` only 1 and 2, with `load` only 3 to 5, with the states
+shut down before it ends its process (1228-170931). With `quit` only 1 and 2, with `load` only 3 to 5, with `kill` only 4 and 5, with the states
 of the last control and the first save in place of the autosave of 2. With `inside-off` or `inside-on` only: another save loaded from
 the handler of an event, without the menu and without leaving the game first, which crashed it in 1228-171100; `off` is the control without background_saves.
 With `menu` only: a load through the game's menu, without background_saves.
@@ -110,9 +110,9 @@ LOAD = """Network.LoadGame({Name = 'testbed', Location = SaveLocations.LOCAL_STO
 def load_by_menu():
     """As a player: the game's load menu lists the saves, one is chosen, "Load", "Yes"."""
     C.lua("LoadGameMenu", "UIManager:QueuePopup(ContextPtr, PopupPriority.Current)", 30)
-    choose = """(function() for i, f in ipairs(g_FileList or {}) do if string.find(tostring(f.Name), 'testbed') then g_iSelectedFileEntry = i return 'found' end end return 'none' end)()"""
-    if check(wait(lambda: C.ask("LoadGameMenu", choose) == "found", 30, 0.2), "the load menu lists the save"):
-        C.lua("LoadGameMenu", "OnActionButton() OnLoadConfirmModCompatibility()", 30)
+    choose = """(function() for i, f in ipairs(g_FileList or {}) do if string.find(tostring(f.Name), 'testbed') then SetSelected(i) if not Controls.ActionButton:IsDisabled() then return 'found' end end end return 'none' end)()"""
+    if check(wait(lambda: C.ask("LoadGameMenu", choose) == "found", 30, 0.2), "the load menu lists the save, its button is active"):
+        print("   ", C.lua("LoadGameMenu", "print(g_FileList[g_iSelectedFileEntry].Path) OnActionButton() OnLoadConfirmModCompatibility()", 30), flush=True)
 
 
 def load_other(inside=False):
@@ -129,9 +129,9 @@ def load_other(inside=False):
 def finish(began, run, expected=None, temporary=0):
     """Closes the game, looks at its files and log. `expected`: what the log has to say."""
     C.stop()
-    log = (C.bge / "RolloverProxy.log").read_text(errors="replace")
+    log = C.bge / "RolloverProxy.log"; log = log.read_text(errors="replace") if log.exists() else ""  # The build no-bge writes none.
     for line in log.splitlines():
-        if "background saves" in line: print("   ", line, flush=True)
+        if "background saves" in line or "plantage" in line or re.match(r"  (pc|0x)", line): print("   ", line[:150], flush=True)
     new = sorted(f for f in auto.glob("*.Civ6Save") if f.stat().st_mtime > began)
     sizes = {f.name: whole(f) for f in new}
     check(new and all(sizes.values()), f"{run.name}: {len(new)} autosaves unpack whole: {sizes}")
@@ -139,6 +139,7 @@ def finish(began, run, expected=None, temporary=0):
     check("NOT written" not in log and "DIFFERENT" not in log, "no failure in the log")
     if expected: check(re.search(expected, log), f"the log has '{expected}'")
     crashed = civ.reports_since(began)
+    for report in crashed: shutil.copy(report, run)
     check(not crashed, f"no crash report {[r.name for r in crashed]}")
     (run / "result").write_text("ok\n" if not failed else f"FAILED: {failed}\n"); (run / "turns.csv").write_text("turn,s\n")
     civ.archive(run, [C], began, C.dylibs())
@@ -151,9 +152,9 @@ try:
     states = {}
     if "menu" in sys.argv[3:]:
         game = begin("menu", "off"); first = C.turn(); check(turn_over(), f"turn {C.turn()} reached")
-        shutil.copy(BED / "saves" / f"{save}.Civ6Save", C.saves("Single") / "testbed.Civ6Save"); load_by_menu()
+        shutil.copy(BED / "saves" / f"{save}.Civ6Save", C.saves("Single") / "testbed.Civ6Save"); time.sleep(int(os.environ.get("CIV_REST", 0))); load_by_menu()
         check(wait(lambda: not C.pid() or C.turn() == first, 60) and C.pid(), "the other save is loaded")
-        time.sleep(3); finish(*game); raise StopIteration
+        time.sleep(5); check(C.pid() and C.turn() == first, "the game lives, 5 s later"); finish(*game); raise StopIteration
     for option in ("off", "on"):
         if f"inside-{option}" in sys.argv[3:]:
             game = begin(f"inside-{option}", option); first = C.turn(); check(turn_over(), f"turn {C.turn()} reached")
@@ -161,7 +162,7 @@ try:
             finish(*game)
     if any(a.startswith("inside") for a in sys.argv[3:]): raise StopIteration
     kept = BED / "autosave_check.json"
-    if "load" in sys.argv[3:]:
+    if {"load", "kill"} & set(sys.argv[3:]):
         states = {int(t): v for t, v in json.loads(kept.read_text()).items()}; first = min(states) ; start = first; left = None
     else:
         game = begin("control", "off")
@@ -180,28 +181,33 @@ try:
         finish(*game, expected="quitting waited"); del os.environ["SLOW_SAVE_MS"]
         if "quit" in sys.argv[3:]: raise StopIteration
 
-    for f in auto.glob("*.Civ6Save"):
-        if f != left: f.unlink()
-    os.environ["SLOW_SAVE_MS"] = "8000"
-    game = begin("load", "on", left, slow=True)
-    check(C.turn() == start and state() == states[start], f"{left.name if left else save} loads, turn {C.turn()}, state as in the control")
-    for _ in range(2): check(turn_over(), f"turn {C.turn()} reached"); check(state() == states[C.turn()], f"turn {C.turn()}: state as in the control")
-    load_other()
-    loaded = wait(lambda: not C.pid() or C.turn() == first, 60)
-    shutil.copy(auto / f"AutoSave_{start + 3:04d}.Civ6Save", BED / "saves/autosave_during.Civ6Save")
-    if check(loaded and C.pid(), "the other save is loaded"):
-        C.lua("LoadScreen", "if not ContextPtr:IsHidden() then OnActivateButtonClicked() end"); time.sleep(3); ready()
-        check(state() == states[first], "its state is that of the control")
-        check(turn_over() and state() == states[first + 1], "and the turn after it")
-    finish(*game, expected="(a save or load|listing the saves) waited"); del os.environ["SLOW_SAVE_MS"]
+    kept_during = BED / "saves/autosave_during.Civ6Save"
+    if "kill" not in sys.argv[3:]:
+        for f in auto.glob("*.Civ6Save"):
+            if f != left: f.unlink()
+        os.environ["SLOW_SAVE_MS"] = "8000"
+        game = begin("load", "on", left, slow=True)
+        check(C.turn() == start and state() == states[start], f"{left.name if left else save} loads, turn {C.turn()}, state as in the control")
+        for _ in range(2): check(turn_over(), f"turn {C.turn()} reached"); check(state() == states[C.turn()], f"turn {C.turn()}: state as in the control")
+        load_other()
+        loaded = wait(lambda: not C.pid() or C.turn() == first, 60)
+        kept_during.unlink(missing_ok=True)
+        if check(wait(lambda: not list(auto.glob("BGE_autosave_*")), 15), "the autosave written during the load has its name"):
+            shutil.copy(max(auto.glob("*.Civ6Save"), key=lambda f: f.stat().st_mtime), kept_during)
+        if check(loaded and C.pid(), "the other save is loaded"):
+            C.lua("LoadScreen", "if not ContextPtr:IsHidden() then OnActivateButtonClicked() end"); time.sleep(3); ready()
+            check(state() == states[first], "its state is that of the control")
+            check(turn_over() and state() == states[first + 1], "and the turn after it")
+        finish(*game, expected="(a save or load|listing the saves) waited"); del os.environ["SLOW_SAVE_MS"]
 
-    game = begin("kill", "on", BED / "saves/autosave_during.Civ6Save", slow=True)
-    check(C.turn() == start + 3, f"autosave written during the load loads, turn {C.turn()}")
+    if not kept_during.exists(): raise StopIteration
+    game = begin("kill", "on", kept_during, slow=True)
+    check(C.turn() and state() == states.get(C.turn()), f"autosave written during the load loads, turn {C.turn()}, state as in the control")
     check(turn_over(), f"turn {C.turn()} reached")
-    time.sleep(4)
+    check(wait(lambda: not list(auto.glob("BGE_autosave_*")), 15), "its autosave is written"); before = {f.name for f in auto.glob("*.Civ6Save")}
     check(end_until(lambda: any(auto.glob("BGE_autosave_*"))), "an autosave is being written")
     os.kill(C.pid(), signal.SIGKILL); wait(lambda: not C.pid(), 10)
-    check(not (auto / f"AutoSave_{start + 5:04d}.Civ6Save").exists(), "killed: nothing under the final name")
+    check({f.name for f in auto.glob("*.Civ6Save")} == before, f"killed: no file besides {sorted(before)}")
     finish(*game, temporary=1)
 
     game = begin("swept", "on"); time.sleep(4)
