@@ -104,5 +104,17 @@ class Bench(unittest.TestCase):
         self.assertIn("\nresult: LOAD FAILED", out)
 
 
+class Limit(unittest.TestCase):
+    def test_default_of_the_units_speed(self):
+        knows, old = b"..once they hold a turn for..", b"another build"
+        base = "maj_auto=off\njob_queue=on\n"
+        self.assertEqual(civ.with_limit(base, knows), base + "event_limit=350\n")
+        self.assertEqual(civ.with_limit("a=b", knows), "a=b\nevent_limit=350\n")
+        for own in ("event_limit=0", "event_limit=350", "event_speed=1", "event_speed_moves=4"):
+            self.assertEqual(civ.with_limit(base + own + "\n", knows), base + own + "\n")
+        self.assertEqual(civ.with_limit(base, old), base)
+        self.assertEqual(civ.with_limit(base + "event_limit=350\n", old), base)
+
+
 if __name__ == "__main__":
     unittest.main()
