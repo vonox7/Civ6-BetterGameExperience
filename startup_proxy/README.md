@@ -1044,6 +1044,50 @@ Only the machine with BGE is protected; the others notice nothing.
 - Not tried in a game yet: it needs a client that finishes loading after the host by less than the
   snapshot's transfer time (a late game, a slow link).
 
+## Fins de tour plus courtes : index des tables du contrôle
+
+[index_synchro](src/index_synchro.rs) (`index_synchro=on|verify|off`, `on` par défaut), hôte et
+clients, sans changer le protocole ni les tables du jeu. Pas un correctif POL. L'analyse est dans
+[analyses/passage_de_tour_reseau](../analyses/passage_de_tour_reseau/README.md), piste 5.
+
+- **Le constat.** Le contrôle de fin de tour range chaque archive dans une table de hachage dont le
+  seau vient des 32 bits bas de la clé. Presque toutes les clés finissent par `0045ffff` : dans une
+  partie de 43 000 archives, 41 700 tombent dans le même seau, et chaque recherche parcourt cette
+  chaîne. Image figée à chaque fin de tour : environ 12 s chez le client et 18 s chez l'hôte, avec ou
+  sans BGE.
+- **Ce qui est remplacé.** Les cinq parcours de chaîne qui coûtent, relevés en échantillonnant les
+  piles pendant le gel. Chacun appelle un relais qui cherche la clé dans un index clé → nœud :
+  - le client qui construit son contrôle : les deux parcours de sa recherche-insertion ;
+  - la lecture d'un contrôle reçu : le parcours avant chaque insertion ;
+  - l'hôte qui traite le contrôle : chaque archive du client parmi les siennes, puis chaque archive
+    de l'hôte parmi celles du client.
+- **Portée.** Un index ne vit que pendant la construction, la lecture ou le traitement du contrôle
+  (détour de leur entrée), sur le fil qui les exécute. Il est construit au premier usage d'une table
+  et jeté à la sortie. Hors de ces trois fonctions, le relais fait le parcours du jeu.
+- **Quand l'index sert.** Seulement s'il décrit encore la table, vérifié à chaque recherche :
+  - même tableau de seaux, même nombre de seaux et d'éléments ;
+  - pour les archives de l'hôte, aucune inscription ni désinscription comptée par `cache_synchro`
+    depuis. Sans ses relais (`cache_synchro=off`), ce parcours-là reste celui du jeu ;
+  - un nœud rendu doit porter la clé cherchée.
+
+  Une insertion du jeu juste après une recherche manquée est suivie : un élément de plus et la clé en
+  tête de son seau, même après un agrandissement du tableau (les nœuds ne bougent pas). Tout autre
+  changement reconstruit l'index depuis la table.
+- **`verify`.** Fait aussi le parcours du jeu, rend son résultat et note chaque écart. Une ligne par
+  portée utilisée, forme (nombres pour l'exemple) : `sync table index: host check: N lookup(s), N found,
+  0 insert(s) followed, 2 index build(s), 40 ms, verify: N walked, 0 differed`.
+- **Sites, sans table d'adresses.**
+  - Les quatre parcours sont trouvés par motif, un seul chacun.
+  - La construction est la seule fonction qui appelle la recherche-insertion (deux fois). La lecture
+    et le traitement sont les fonctions qui contiennent leurs parcours.
+  - Les premiers octets de ces trois fonctions doivent être ceux attendus : ils sont recopiés dans le
+    trampoline.
+  - Posé après les autres modules du contrôle, dont les recherches lisent ces fonctions intactes.
+- **Vérifié hors jeu sur 1.0.12.58, 1.0.12.74 et 1.0.12.54** (DX12 et DX11) par `sites_in_known_exes`. En
+  DX11 .74 :
+  recherche-insertion `1407f1080`, lecture `14080afb0`, traitement `1407f53d0`, construction
+  `1407f7350` ; en DX12 : `1407f2280`, `14080c010`, `1407f65e0`, `1407f8560`.
+
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
 Correctifs de stabilité, sans réglage joueur (les clés ne sont lues que par les builds de
@@ -1292,6 +1336,81 @@ terminé chez le joueur 3, donc pour toute la partie.
 - `reload_orders=off` retire aussi le filet : les marques sont alors effacées à la fin du tour.
 
 Pas encore essayé en partie. Les tests rejouent l'ordre des messages du rapport.
+
+## Contrôle de synchro compact et réparations compressées
+
+[synchro_compacte](src/synchro_compacte.rs) (`controle_compact=on|off` et
+`reparations_compressees=on|off`, `on` par défaut), seulement entre machines qui annoncent la même
+version de BGE et le même protocole de ces trames, en partie réseau, correctifs POL actifs. Les
+règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont dans
+[synchro_compacte_regle](src/synchro_compacte_regle.rs).
+
+- **Le constat.** À chaque fin de tour, chaque client envoie à l'hôte sa table de contrôle, une
+  ligne par archive : 30 Ko sur une petite carte à deux joueurs, 230 Ko par client (médiane) en fin
+  de partie à six joueurs, où l'hôte reçoit plus d'un Mo par tour. Presque toujours, tout concorde.
+- **Contrôle compact (client → hôte).** Le client envoie une empreinte : 57 octets à la place de la
+  table, 86 octets pour tout le message. Elle porte un identifiant, le nombre de lignes, le SHA-256
+  de ses paires (clé, hachage) triées, et en entier ses lignes de hachage 0, que l'hôte répare
+  toujours avec leurs variables. Il garde ses quatre dernières tables. L'hôte compare au moment où le
+  jeu comparerait (même état, même test : l'hôte a lui-même répondu à la ronde de synchro) :
+  - même empreinte que ses propres paires : la table du client est reconstruite et passée au
+    gestionnaire d'origine, qui répond comme toujours ;
+  - empreinte différente : l'hôte demande une esquisse (blocs de 1152 octets : 4, 8 puis 16),
+    en tire les clés qui diffèrent, demande ces lignes seulement, reconstruit la table et vérifie
+    son empreinte ;
+  - tout échec (esquisse qui ne se décode pas, empreinte fausse, trame illisible, identifiant
+    inconnu, table reconstruite refusée par la lecture du jeu, 10 s sans réponse) : le contrôle
+    sort de la file et l'hôte demande la table entière, au format d'origine. Pour un contrôle qu'il
+    ne garde plus, ou une demande sans identifiant, le client renvoie sa dernière table, celle d'un
+    contrôle plus récent : rare, mais l'hôte peut alors comparer deux fois le même état, et
+    `reparation_synchro` y voir deux écarts de suite. `resynchro_volume`, lui, ne le compte qu'une
+    fois : l'hôte garde l'empreinte de la dernière table comparée de chaque joueur, et `sync_notes`
+    ne lui passe pas une table qui a la même (sinon une grosse réparation y serait deux dépassements
+    de suite, et tout le monde rechargerait sans attendre le contrôle suivant).
+- **La file.** Pendant l'échange, le contrôle attend dans la file du gestionnaire. Le jeu ne la
+  reparcourt qu'à l'arrivée d'un contrôle : quand la table est prête, ou l'échange abandonné, ce
+  module reprend lui-même le parcours, depuis le traitement de la réponse.
+- **Jamais d'attente sans fin.** Un client à qui l'on demande l'esquisse ou les lignes d'un contrôle
+  qu'il ne garde plus le dit à l'hôte (trame « not kept »), qui abandonne l'échange. Pour une réponse
+  qui n'arrive pas du tout, l'hôte arme pendant l'échange un minuteur Windows (`SetTimer`, chaque
+  seconde) sur le thread qui traite les contrôles, le seul où il se déclenche : passé 10 s, il
+  reprend le parcours, le contrôle sort de la file et l'hôte demande la table entière. Ce contrôle
+  n'est comparé que si elle arrive ; un client qui ne garde plus aucune table (rechargé entre-temps)
+  répond « not kept », et il est abandonné. Le minuteur s'arrête quand plus aucun échange n'attend.
+  Une réponse arrivée plus tard est ignorée.
+- **Réparations compressées (hôte → client).** Les cinq parties d'un `NetSyncSnapshot` sont
+  compressées (deflate, avec leur taille et leur SHA-256) ; l'en-tête et les deux octets de fin
+  restent ceux du jeu. Le client vérifie tout avant que rien n'atteigne le gestionnaire : un message
+  qui échoue n'est pas appliqué et le client demande l'instantané complet. Une réparation de moins
+  de 512 octets, ou que deflate ne réduit pas, part telle quelle.
+- **Avec qui.** Dans le salon, une machine dont les détours sont en place annonce le protocole de
+  ces trames avec son jeton (`BGD_SYNCHRO_COMPACTE` = `1#<jeton>`, salon.lua), à part de sa
+  version : un build de la même version sans ce module, un exe où les sites ne sont pas trouvés, un
+  Mac n'en annoncent pas, et gardent les correctifs POL avec les autres. `partie.lua` passe
+  (`Civ6Proxy_SynchroCompacte`) les joueurs connectés qui annoncent la version de cette machine sous
+  leur propre identité et son protocole avec leur jeton. Un client n'envoie d'empreinte qu'à un hôte
+  de cette liste, l'hôte ne compresse que pour un client de cette liste ; la lecture reconnaît
+  toujours les deux formes.
+- **Ordre.** Posé en dernier sur les deux appels qu'il enchaîne. L'appel du gestionnaire de l'hôte
+  passe ensuite par `loyaute`, `reparation_synchro` et `sync_notes`, qui ne voient qu'une table
+  entière (reconstruite, ou envoyée telle quelle). L'entrée de traitement du contrôle passe par
+  `reload_all`, qui voit la ligne témoin d'une empreinte mais n'en lit que l'en-tête. Un module posé
+  plus tard sur l'un de ces appels est appelé avant lui : il voit la ligne témoin, et ne doit lire
+  que l'en-tête du contrôle.
+- **Mesuré** sur une petite carte à deux joueurs, 12 tours dont 8 avec un écart d'IA chez le
+  client : contrôles du client 414 Ko → 14 Ko (esquisses et lignes comprises), réparations 444 Ko →
+  41 Ko, même issue de synchro qu'avec les deux réglages coupés.
+- **Sites, sans table d'adresses**, vérifiés à l'installation et par `sites_dans_les_exes`. En DX12
+  .74 : table du contrôle `14104ead0`, table de l'instantané `141050d70`, gestionnaire de l'hôte
+  `1407f65e0`, parcours de la file `1407f9cd0` ; en DX11 .74 : `14103f590`, `141041830`,
+  `1407f53d0`, `1407f8ac0`.
+- **Journal** : `compact sync: check … sent as a digest to host H: N rows, 57 bytes instead of B`,
+  `… same digest (N rows), table rebuilt`, `… digest differs …, sketch requested`, `… K sketch
+  block(s) decoded …`, `… rebuilt table handed to the game's comparison`, `compact sync: repair to
+  player P compressed, C bytes instead of B`, `… check no longer kept by the client`, `… no answer
+  for 10 s, full table requested`, `… rebuilt table not taken by the game's reader, full table
+  requested`. Le nombre d'octets d'une empreinte est celui de la table (57), sans les 29 octets
+  d'en-tête du message.
 
 ## Contrôles de synchro plus rapides : cache des hachages de l'hôte
 

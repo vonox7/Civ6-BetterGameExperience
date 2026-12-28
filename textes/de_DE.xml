@@ -314,6 +314,18 @@
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="de_DE">
 			<Text>Wenn der Host Objekte hat (Einheiten, Formationen, Städte, Bezirke, Handelswege, Modifikatoren, KI-Operationen, Verhaltensbäume und Verträge der KI), die Ihrem Spiel fehlen, oder umgekehrt, erstellt oder entfernt Ihr Spiel sie, statt die ganze Partie neu zu laden. Ist das nicht gefahrlos möglich, wird wie gewohnt neu geladen. Nur Gathering Storm. Nur aktiv, wenn der Host eine BGE-Version hat, die das unterstützt. Eine Reparatur hält nur, wenn alle menschlichen Spieler diese Version unter Windows haben; sonst kommen dieselben Objekte immer wieder, bis die Partie neu geladen wird.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_NOM" Language="de_DE">
+			<Text>Kompakte Synchronisationsprüfung am Rundenende</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_AIDE" Language="de_DE">
+			<Text>Sendet dem Host am Ende jeder Runde eine kurze Prüfsumme deiner Synchronisationsprüfung statt der ganzen Tabelle, die auf großen Karten Hunderte KB umfasst. Wenn etwas abweicht, werden nur die abweichenden Einträge ausgetauscht. Nur mit einem Host, der dieselbe Version hat; sonst wird die Prüfung des Spiels gesendet.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_NOM" Language="de_DE">
+			<Text>Komprimierte Synchronisationsreparaturen</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_AIDE" Language="de_DE">
+			<Text>Komprimiert als Host die Daten, die zur Reparatur eines nicht synchronen Spielers gesendet werden. Jede Reparatur wird beim Eintreffen geprüft: Eine, die die Prüfung nicht besteht, wird nicht angewendet, und stattdessen wird eine vollständige Neusynchronisation angefordert. Nur für Spieler mit derselben Version.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="de_DE">
 			<Text>Ladungen der Handwerker auf ihrer Flagge</Text>
 		</Row>

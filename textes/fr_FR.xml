@@ -314,6 +314,18 @@
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="fr_FR">
 			<Text>Quand l'hôte a des objets (unités, formations, villes, quartiers, routes commerciales, modificateurs, opérations, arbres de comportement et contrats de l'IA) que votre jeu n'a pas, ou l'inverse, votre jeu les crée ou les retire au lieu de recharger toute la partie. S'il ne peut pas le faire sans risque, la partie se recharge comme d'habitude. Gathering Storm seulement. Actif seulement si l'hôte a une version de BGE qui le prend en charge. Une réparation ne tient que si tous les joueurs humains ont cette version sous Windows ; sinon, les mêmes objets reviennent jusqu'à ce que la partie se recharge.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_NOM" Language="fr_FR">
+			<Text>Contrôle de synchro compact en fin de tour</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_AIDE" Language="fr_FR">
+			<Text>À la fin de chaque tour, envoie à l'hôte une courte empreinte de votre contrôle de synchro au lieu de la table entière, qui atteint des centaines de Ko sur les grandes cartes. Quand quelque chose diffère, seules les entrées différentes sont échangées. Seulement avec un hôte qui a cette même version ; sinon le contrôle du jeu est envoyé.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_NOM" Language="fr_FR">
+			<Text>Réparations de synchro compressées</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_AIDE" Language="fr_FR">
+			<Text>En tant qu'hôte, compresse les données envoyées pour réparer un joueur désynchronisé. Chaque réparation est vérifiée à l'arrivée : une réparation qui ne passe pas la vérification n'est pas appliquée, et une resynchronisation complète est demandée à la place. Seulement pour les joueurs qui ont cette même version.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="fr_FR">
 			<Text>Charges des bâtisseurs sur leur drapeau</Text>
 		</Row>

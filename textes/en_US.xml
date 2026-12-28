@@ -314,6 +314,18 @@
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="en_US">
 			<Text>When the host has objects (units, formations, cities, districts, trade routes, modifiers, AI operations, behavior trees and contracts) that your game lacks, or the other way round, your game creates or removes them instead of reloading the whole game. If it can't do it safely, the game reloads as usual. Gathering Storm only. Only active when the host has a BGE version that supports it. A repair only holds when every human player has this version on Windows; otherwise the same objects keep coming back until the game reloads.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_NOM" Language="en_US">
+			<Text>Compact end-of-turn sync check</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_AIDE" Language="en_US">
+			<Text>At the end of each turn, sends the host a short digest of your sync check instead of the whole table, which runs to hundreds of KB on large maps. When something differs, only the differing entries are exchanged. Only with a host running this same version; otherwise the game's own check is sent.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_NOM" Language="en_US">
+			<Text>Compressed sync repairs</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_AIDE" Language="en_US">
+			<Text>As host, compresses the data sent to repair a player who went out of sync. Each repair is checked on arrival: one that does not check out is not applied, and a full resync is requested instead. Only for players running this same version.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="en_US">
 			<Text>Builder charges on their flag</Text>
 		</Row>

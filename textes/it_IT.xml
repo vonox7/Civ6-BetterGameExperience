@@ -314,6 +314,18 @@
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="it_IT">
 			<Text>Quando l'host ha oggetti (unità, formazioni, città, distretti, rotte commerciali, modificatori, operazioni, alberi di comportamento e contratti dell'IA) che il tuo gioco non ha, o viceversa, il tuo gioco li crea o li rimuove invece di ricaricare l'intera partita. Se non può farlo senza rischi, la partita si ricarica come al solito. Solo Gathering Storm. Attivo solo se l'host ha una versione di BGE che lo supporta. Una riparazione regge solo se tutti i giocatori umani hanno questa versione su Windows; altrimenti gli stessi oggetti ritornano finché la partita non si ricarica.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_NOM" Language="it_IT">
+			<Text>Controllo di sincronizzazione compatto a fine turno</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_AIDE" Language="it_IT">
+			<Text>Alla fine di ogni turno, invia all'host una breve impronta del tuo controllo di sincronizzazione invece dell'intera tabella, che raggiunge centinaia di KB sulle mappe grandi. Quando qualcosa differisce, vengono scambiate solo le voci diverse. Solo con un host che ha questa stessa versione; altrimenti viene inviato il controllo del gioco.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_NOM" Language="it_IT">
+			<Text>Riparazioni di sincronizzazione compresse</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_AIDE" Language="it_IT">
+			<Text>Come host, comprime i dati inviati per riparare un giocatore desincronizzato. Ogni riparazione viene verificata all'arrivo: una che non supera la verifica non viene applicata e al suo posto viene richiesta una risincronizzazione completa. Solo per i giocatori con questa stessa versione.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="it_IT">
 			<Text>Cariche dei costruttori sulla loro bandiera</Text>
 		</Row>

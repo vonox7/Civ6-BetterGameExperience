@@ -141,6 +141,12 @@ local PROXY_REGLAGES = {
 	-- Côté client, pas POL : lu par le proxy de démarrage au lancement du jeu (creation_sur_place).
 	{ cle = "creation_sur_place", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
+	-- Contrôle de synchro compact (client) et réparations compressées (hôte), seulement avec les
+	-- joueurs de la même version (src/synchro_compacte.rs). Relus par ce proxy à chaque partie.
+	{ cle = "controle_compact", defaut = "on",
+		choix = PROXY_ON_OFF },
+	{ cle = "reparations_compressees", defaut = "on",
+		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_INTERFACE" },
 	-- Off : les ajouts d'interface (`nouveaute_ui`) absents du fichier sont coupés. À la

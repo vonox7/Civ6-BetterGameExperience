@@ -314,6 +314,18 @@
 		<Row Tag="LOC_BGD_OPT_CREATION_SUR_PLACE_AIDE" Language="pt_BR">
 			<Text>Quando o anfitrião tem objetos (unidades, formações, cidades, distritos, rotas comerciais, modificadores, operações, árvores de comportamento e contratos da IA) que o seu jogo não tem, ou o contrário, o seu jogo os cria ou remove em vez de recarregar a partida inteira. Se não puder fazer isso com segurança, a partida recarrega como de costume. Somente Gathering Storm. Só fica ativo se o anfitrião tiver uma versão do BGE compatível. Um reparo só se mantém se todos os jogadores humanos tiverem esta versão no Windows; caso contrário, os mesmos objetos voltam até a partida recarregar.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_NOM" Language="pt_BR">
+			<Text>Verificação de sincronização compacta no fim do turno</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_CONTROLE_COMPACT_AIDE" Language="pt_BR">
+			<Text>No fim de cada turno, envia ao anfitrião um resumo curto da sua verificação de sincronização em vez da tabela inteira, que chega a centenas de KB em mapas grandes. Quando algo difere, só as entradas diferentes são trocadas. Apenas com um anfitrião que tenha esta mesma versão; caso contrário, é enviada a verificação do jogo.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_NOM" Language="pt_BR">
+			<Text>Reparos de sincronização comprimidos</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_REPARATIONS_COMPRESSEES_AIDE" Language="pt_BR">
+			<Text>Como anfitrião, comprime os dados enviados para reparar um jogador dessincronizado. Cada reparo é verificado ao chegar: um que não passa na verificação não é aplicado e, em seu lugar, é pedida uma ressincronização completa. Apenas para jogadores com esta mesma versão.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CHARGES_NOM" Language="pt_BR">
 			<Text>Cargas dos construtores na bandeira</Text>
 		</Row>

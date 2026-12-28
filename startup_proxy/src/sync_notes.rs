@@ -248,7 +248,15 @@ unsafe extern "system" fn on_check(sync: usize, message: usize) -> u64 {
     let result = original(sync, message);
     // Outside the notes' lock: a reload of everyone may start from here.
     if let Some((player, archives, bytes)) = with_notes(|n| n.end(result as u8 != 0)) {
-        crate::resynchro_volume::apres_controle(player, archives, bytes);
+        // A compact sync fallback can hand the host the state it has just compared a second time: one
+        // state, one count, or `resynchro_volume` would see two checks in a row over its limits.
+        if crate::synchro_compacte::table_deja_comparee() {
+            if archives > 0 {
+                log(&format!("resync volume: player {player}: same table as the last one compared, not counted again ({archives} archive(s), {} KB)", bytes / 1024));
+            }
+        } else {
+            crate::resynchro_volume::apres_controle(player, archives, bytes);
+        }
         crate::baisse_bits::apres_controle(player);
     }
     result

@@ -37,6 +37,7 @@ mod relink;
 mod pings;
 mod snapshots;
 mod reparation_synchro;
+mod synchro_compacte;
 mod cache_synchro;
 mod relecture_sur_place;
 mod archives;
@@ -58,6 +59,7 @@ mod remap;
 mod remap_texte;
 mod reload_all;
 mod resynchro_volume;
+mod index_synchro;
 mod motifs;
 mod assets;
 mod ramasse_miettes;
@@ -251,6 +253,11 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             loyaute::install();
             ecouteurs_lua::install();
             attente_ecouteurs::install();
+            // En dernier sur deux appels qu'il enchaîne. L'appel du gestionnaire de l'hôte passe
+            // ensuite par loyaute, reparation_synchro et sync_notes : ils ne voient qu'une table
+            // entière, reconstruite ou envoyée telle quelle. L'entrée de traitement du contrôle passe
+            // par reload_all, qui voit la ligne témoin d'une empreinte mais n'en lit que l'en-tête.
+            synchro_compacte::install();
             let exe_base = win::GetModuleHandleW(std::ptr::null()) as usize;
             assets::install(exe_base);
             ramasse_miettes::install(exe_base);
@@ -271,6 +278,9 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             remap_leger::install(exe_base);
             #[cfg(feature = "diag")]
             zones::install();
+            // Après les modules du contrôle de synchro : leurs recherches lisent intactes les fonctions
+            // dont il détourne l'entrée (construction, lecture, traitement du contrôle).
+            index_synchro::install();
             debit_steam::install();
             // En dernier : il redirige l'appel de la boucle des contrôles après tous les modules qui le
             // redirigent aussi (sync_notes, reparation_synchro, loyaute…). Son détour est le premier appelé.

@@ -89,8 +89,11 @@ Avec `macos_pol=off` dans `rollover_proxy.cfg` (à côté de `RolloverProxy.log`
 
 Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
 Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
-simulation : aucun depuis le 2026-12-20 (`relink`, la reliaison des paires relayées, est porté :
-section 7). Le
+simulation : le contrôle de synchro compact et les réparations compressées (`synchro_compacte` : un Mac
+envoie et reçoit les tables et les réparations au format du jeu, les PC entre eux gardent la forme
+compacte), et l'index des tables du contrôle (`index_synchro`, propre à chaque machine : la fin de
+tour du Mac garde sa durée d'origine). `relink`, la reliaison des paires relayées, est porté depuis le
+2026-12-20 (section 7). Le
 compteur des messages exécutés (`executions`) et le cache de l'hôte au contrôle de synchro
 (`cache_synchro`) sont portés depuis le 2026-12-17. `conversions` (ajouté sous Windows après le 2026-12-09) est porté
 depuis le 2026-12-17 (conversions_mac.rs), hors du compte des 15 : non posé, il ne coupe pas les

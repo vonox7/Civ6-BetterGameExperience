@@ -191,6 +191,10 @@ local function NewLobby(joueurs, options)
 				end
 				env.Civ6Proxy_FixerSynchro = function(joueur) m.synchro = joueur; end
 			end
+			-- `compacte`: compact sync protocol (1 by default), 0: hooks not in; false: a version without it.
+			if j.compacte ~= false then
+				env.Civ6Proxy_SynchroCompacteProtocole = function() return j.compacte or 1; end
+			end
 			-- `bits`: the POL bits of the player's port (version.rs POL_BITS), 31 by default (Windows);
 			-- false for a Mac, which has none of these fixes and none of their natives.
 			local portage = (j.bits == nil) and 31 or j.bits;
@@ -1562,6 +1566,8 @@ do
 	local l = NewLobby({ { nom = "Hôte", version = "0.2.0" }, { nom = "Bob", version = "0.3.0" }, { nom = "Zoé" }, { nom = "IA", ia = true, proxy = false } });
 	l.open();
 	check(tostring(l.machines[1].values[0].BGD_SYNCHRO):match("^1#.+$") ~= nil, "sync level announced by the host");
+	check(l.machines[1].values[0].BGD_SYNCHRO_COMPACTE == "1#" .. tostring(l.machines[1].values[0].BGD_VERSION):match("#(.*)$"),
+		"compact protocol announced with the token of the announcement");
 	for id = 0, 2 do
 		check(l.machines[id].synchro == -1, "lobby, machine " .. id .. ": off");
 	end
@@ -1671,6 +1677,17 @@ do
 	l.machines[1].events.MultiplayerHostMigrated.Fire(1);
 	check(z.synchro == 1, "verdict taken over: on with the new host (" .. tostring(z.synchro) .. ")");
 	check(l.machines[1].synchro == -1, "the new host: off");
+end
+-- The compact sync protocol is announced apart from the version: a machine whose hooks are not in,
+-- or a build of the same version without them, announces none and keeps the POL fixes.
+do
+	local l = Lancee({ { nom = "Hôte" }, { nom = "Bob", compacte = 0 }, { nom = "Zoé", compacte = false } });
+	for id = 0, 2 do
+		check(l.machines[id].pol == true, "compact protocol, machine " .. id .. ": POL on");
+	end
+	check(tostring(l.machines[0].values[0].BGD_SYNCHRO_COMPACTE):match("^1#.+$") ~= nil, "host: protocol announced");
+	check(l.machines[0].values[1].BGD_SYNCHRO_COMPACTE == nil, "hooks not in: no protocol");
+	check(l.machines[0].values[2].BGD_SYNCHRO_COMPACTE == nil, "build without it: no protocol");
 end
 
 -- POL bits of a machine as the GameCore proxy reads them (BgdPolBits): none without POL.

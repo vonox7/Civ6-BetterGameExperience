@@ -345,6 +345,9 @@ mod tests {
             // Niveau de synchro (synchro_commune.rs) : pas porté. Un Mac n'en annonce pas : la création sur
             // place et la loyauté comparée sont inactives chez lui, et pour ses clients quand il est l'hôte.
             "Civ6Proxy_FixerSynchro", "Civ6Proxy_NiveauSynchro",
+            // Contrôle compact et réparations compressées (synchro_compacte.rs) : pas portés. Un Mac n'annonce
+            // pas le protocole : il envoie et reçoit les contrôles et réparations du jeu, hôte ou client.
+            "Civ6Proxy_SynchroCompacteProtocole", "Civ6Proxy_SynchroCompacte",
         ];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {
