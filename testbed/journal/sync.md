@@ -369,3 +369,23 @@ python3 -u testbed/tools/congress.py 95 save=cong3_t81 seats=3 seed=31 go=1 unti
 ```
 
 Passed if: `bits des correctifs POL 3 sur 3` (34), `15 sur 15` (36), `16 sur 16` (40) in every game and no `refusé`; 34: with the switch on the `sync repair` lines end within two turns of each `extra`, off they go on; 36: `lists` prints the same order in both games and the random numbers stay equal, off they part; 40: no `AI::CityBuild` in `testbed/wip/diffs.py <run>`, off there is one. One fourth start each is kept for a repeat. These branches lack the culture AI fix: `CultureAi` and Visibility differences after a restart are not theirs. Two Macs say nothing about a Mac with a PC.
+
+## 28 December: relays in the exe's header, prepared as a pull request (no game started yet)
+
+- Branch `mac-relay-room` on fed7526, worktree `.worktrees/pr-mac-relays`, one commit, not pushed. `8704156` with English comments and errors, a lock around the used room, more tests. Builds `pr-relays`, `pr-relays-diag`. Text: `upload/pr-mac-relays.md`, `<RESULTS>` open.
+- Unit tests 141 + 144 pass, with and without `diag`; x86_64-apple-darwin and windows-gnu compile. x86_64 tests cannot run here (no Rosetta).
+- Checked: code put into the header of the test program runs, its header stays the same, unwinding and `dladdr` still work; 16 matches with the hardened, signed game ran with `8704156`, no crash. The game's file is untouched; its signature allows JIT memory, which all arm64 patches use.
+- Only reasoned: crash reports (they read UUID and load commands, which are copied unchanged). None was written in a match with relays.
+- Next game version with less room: the parts compare the game's functions first, so they stop before asking for room. If they did ask: refused, one log line.
+- Two at once: the loader installs one after the other at start, now also behind a lock. The GameCore proxy has its own record and would use GameCore's header, not the exe's. Space that is not empty is refused.
+- `resynchro_volume`: same rule file, same limits (500 KB, 30 archives), and all archives counted on Windows too. Existing behaviour, not worse on the Mac by reading, so not changed. New for Mac hosts all the same. Seen with relays: 39 archives, 498 KB on turn 81 of 1227-205706 reloaded everyone (sources switched on in one game only, so provoked); 25 archives, 582 KB on turn 90 of 1227-185653 did not, only because the client had left in that turn. 16 to 17 archives of such a return are the culture AI bug (#45).
+- A plain repair writes to the host's log only (`partie : sync: player …`); the chat speaks when everyone is reloaded.
+
+Runs, from `.worktrees/sync`:
+
+```
+python3 -u testbed/tools/congress.py 83 save=cong_calm_t81 seed=20 go=1 build=main-fed7526 cfg=sync_notes=debug
+python3 -u testbed/tools/congress.py 116 save=cong3_t81 seats=3 seed=34 go=1 build=pr-relays cfg=cache_synchro=verify,sync_notes=debug
+python3 -u testbed/tools/congress.py 94 save=cong_calm_t81 seed=20 go=1 build=pr-relays cfg=sync_notes=debug do=hurt@84+reboot@88
+python3 -u testbed/tools/congress.py 90 save=cong_calm_t81 seed=20 go=1 build=pr-relays cfg=sync_notes=debug,resynchro_volume_archives=1 do=hurt@84
+```
