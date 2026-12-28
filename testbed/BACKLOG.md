@@ -256,8 +256,10 @@ Waiting, no pull request: `mac-match-list` (2cfd1cb, build `pr-list`, text ready
 ## Where it stopped on 28 December, about 11:00 (usage limit)
 
 - Pull requests of the day: BGE #46, #47, #48, #49. The limit of four new ones is used up.
-- **Combined build** `oz-all` (seven branches of OzrielTheLost plus #44, #45, #46): first match with `macos_essai=on` was running, the control is not played. Commands and what must be 0: journal/sync.md on `testbed-sync`.
+- **Combined build** `oz-all` (seven branches of OzrielTheLost plus #44, #45, #46): both matches are played (1228-104602 on, 1228-105449 control), being evaluated. Commands and what must be 0: journal/sync.md on `testbed-sync`.
 - **Changed network address** (`testbed-reconnect-fix`, 9b0c841): reviewed, NOT ready. Its README promises more protection against strangers than it has, `actif=off` is ignored, and it never ran on two machines. Next: a small pull request with only the message after 20 s of silence plus an all-clear (about 200 lines); the healing later. The reviewer's test `att_relay_takes_the_place` belongs to it.
 - **Notification panel** (`notification-panel-fix`, 77612a3): never run in the game. First show the hang without the fix (`bench multi_t76 5`, without `CLEAR_NOTIFICATIONS`, up to 3 starts), then with it.
 - **#45 and #32** conflict in `relecture.rs`: with both, #32's early return must go and its `CONVERSION_FIX` must stay behind the setting.
-- For the user to decide: post `comment-oz-34/36/40.md`; drop our Pyramids fix 42e8243 for #40; Discord texts.
+- The three Mac reports are posted on #34, #36 and #40 (28 December, 13:35).
+- **Maintainer's answer on #49** (28 December): they would rather see the tools in a repository of their own, and asks to discuss all our pull requests with them on Discord. Not answered; the user decides.
+- For the user to decide: the answer to the maintainer; where the bug tools go; drop our Pyramids fix 42e8243 for #40.
