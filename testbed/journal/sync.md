@@ -498,3 +498,27 @@ python3 -u testbed/tools/congress.py 121 save=cong3_t81 seats=3 seed=33 go=1 bui
 - May differ: `Visibility::Instance` (`m_aExplicitLayers`, 4 to 7 archives) at the one check after each return.
 - The second start has only the switch off and is the control: `AI::CityBuild` must appear there, else the first proves nothing about 40. `CultureAi` must stay 0 there too (45 has no switch).
 - Neither start says anything about 32, 35 and 37, nor about 36, which needs `do=draws@82`.
+
+## 28 December: `oz-all` played, 3 players, 40 turns, with the Mac switch on and off
+
+Both ended with `ok`. Client b restarted on turn 90, and left over the main menu and came back on turn 103 (works with 3 players).
+
+| | 1228-104602, `macos_essai=on` | 1228-105449, control |
+|---|---|---|
+| Bits | 31 of 31 in all games | none |
+| Desyncs, turns with other random numbers | 0, 0 of 39 | 0, 0 of 39 |
+| `AI::CityBuild` | 0 | 2 (turns 82, 90) |
+| `AI::CultureAi`, `BehaviorTree`, `Unit`, `City` | 0 | 0 |
+| `Player.m_aChopBehaviors` | 0 | 6 per client on turn 101 |
+| `Visibility::Instance` at the return on 90 / 103 | 8 / 8 | 8 / 7 |
+| Largest repair | 410,824 bytes | 410,824 bytes |
+| Reloads of everyone, `refusé`, undelivered events, crash reports | 0 | 0 |
+| Hashes checked by `verify` | **none, the cache was off** | 176,328, 0 wrong |
+| Turn change, median | 3.63 s | 3.58 s |
+| Return on 90 / 103 (turn change included) | 55.3 / 32.3 s | 53.8 / 32.2 s |
+
+- The control did show `AI::CityBuild`, but only twice.
+- `m_aChopBehaviors` is the known ban on clearing (`interdiction_recolte`, 2c5169f). Only the control's congress on turn 101 had that resolution (DEFORESTATION_TREATY, ban), so the switch did not prevent it. In none of the ten pull requests.
+- `Visibility::Instance` was 8, one more than expected (4 to 7), and only at the check of the return.
+- **New: 36 switches the hash cache off on the Mac.** `messages_retenus_mac.rs` replaces the test at 0x848bec, `executions_mac.rs` then finds another fingerprint for the function 0x848ba0 and installs nothing: `le cache des contrôles de synchro reste coupé`. Also in 1228-092351 and -094150 (36 on), not in the runs with 34 or 40 only. Both check the whole function, so another order alone does not help. Costs time at the host's check, not correctness. The comment on 36 said it needs no change: correction in `upload/comment-oz-36-followup.md`, not posted.
+- The wait for listeners took 57 to 98 ms on average with 3 games on one Mac, up to 2.0 s; one game gave up twice after 2000 ms. The median turn change did not suffer.
