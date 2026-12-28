@@ -12,7 +12,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 - BGE `main` fed7526; our #44 to #50; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; trade window; three speed options, **off by default**, Apple silicon: `background_saves=on`, `event_limit=350`, `slow_log=350` (`speed`, build `speed-1`); this testbed.
 - Left out, because not proven or not decided: remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, city-states in one batch, `quick_updates`, `parallel_saves`, `early_ai`, our Pyramids fix (40 does the same).
-- **Acceptance match passed** (1228-182341, 28 Dec): 3 players, 39 turns, restart and rejoin, automatic repair off: no difference except what a returning player sees, which heals by itself. Next: other leaders, maps and wars.
+- **Acceptance match passed** (1228-182341, 28 Dec): 3 players, 39 turns, restart and rejoin, BGE's repair off (the game's own always runs): 78 of 80 checks found nothing, the other two only what a returning player sees, `Visibility::Instance`, about 400 KB each. Next: other leaders, maps and wars.
 - BBG #690 is not in it, it belongs to BBG: the test games read it from `builds/bbg-pr690`, a player has to install it separately.
 - Conflicts were small: `macos.rs` (both sides kept). From `testbed` only the folder `testbed/` was taken, as that branch still held an older diagnostic version of #44.
 

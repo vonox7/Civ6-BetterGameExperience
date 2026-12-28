@@ -577,12 +577,13 @@ Both ended with `ok`. Client b restarted on turn 90, and left over the main menu
 | Which | `Visibility::Instance`, all 17 | `Visibility::Instance`, all 8 |
 | Hash cache, `verify` | off, clash with #36 | 44775 checked, 0 differed, 11 checks |
 
-## 28 December, 18:30: acceptance match, everything in one build, repair off
+## 28 December, 18:30: acceptance match, everything in one build, BGE's repair off
 
 1228-182341: `all-fixes-3-diag` (0953568), 3 players, turns 81 to 120, b restarted on 90, left and joined again on 103. `macos_essai=on, reparation_synchro=off, cache_synchro=verify, background_saves=on, event_limit=350`.
 
 - Random numbers equal on 39 of 39 turns. `ok`.
-- Archives that differ: `Visibility::Instance`, 8 at the check after the return on 90 and 7 on 103, only on b. **Nothing was repaired and still they were equal at the next check**, so this difference heals by itself. Nothing else in 39 turns.
+- Archives that differ: `Visibility::Instance`, 8 at the check after the return on 90 and 7 on 103, only on b, repaired by the game's own check (410 and 360 KB). The other 78 of 80 checks found nothing.
 - Hash cache: 174,696 checked, 0 differed.
+- **`reparation_synchro=off` turns off only BGE's stronger repair (`sync repair: …`). The game's own repair always runs** (`sync notes: … archives repaired`). A 0 still counts: each check counts what differs before it repairs.
 - Not in it: a ban on clearing (the congress did not pass one), real trades, wars between humans, other leaders and maps, a PC.
 
