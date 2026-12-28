@@ -28,7 +28,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
    **No pull request yet:** a PC in the match turns it off for everyone. The older Windows DLL has the same fault (`AddChopFeatureBehavior`, pattern found once, `75 0d` to `90 90`); needs a current Windows GameCore and somebody with a PC.
 4. **#36 and the sync hash cache on the Mac: solved in `all-fixes`** (24168b0): `executions_mac.rs` now accepts exactly the branch that `messages_retenus_mac.rs` wrote into `0x848ba0`. 1228-164357 (3 players, `do=draws@82+reboot@85`): 44775 checked, 0 differed, 11 checks, random numbers equal on 11 of 11 turns. x86_64: compiles. Not told on #36 yet: offer the commit there, with the user's OK.
 5. **Speed.** `late_t136`, 6 turns, build `speed-1`, 2 runs each, same end state in all six: nothing on 5.68 and 5.65 s a turn, `background_saves` 5.28 and 5.28, with `event_limit=350` too 4.10 and 4.21. Two players: no desync in 4 matches, `event_limit` gains nothing there, `background_saves` about 0.2 s (one match).
-   - `background_saves`: branch `background-saves` (a340ce8, on `fork`), reviewed, all points fixed: a lost autosave shows a message in the game, and the game then writes the next one itself. Text `upload/pr-background-saves.md`; the pull request needs the user's OK. Not repeated after the fixes: times, two players, quitting.
+   - `background_saves`: branch `background-saves` (a340ce8, on `fork`), reviewed, all points fixed: a lost autosave shows a message in the game, and the game then writes the next one itself. Text `upload/pr-background-saves.md`; **open as BGE #52** (2026-12-28). Not repeated after the fixes: times, two players, quitting.
    - `animation-limit` (2b5c842, on `fork`): **the user has to play it first**: `python3 testbed/tools/play.py late_t136 event_limit=350,background_saves=on,slow_log=350 all-fixes-4`.
    - Loading a save from inside a running game works. The crashes of 28 December were our tool: `civ.load` clicked the load screen away before its button was there. Fixed. **Idea for the loop:** load this way instead of restarting the game between runs.
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
@@ -149,7 +149,7 @@ See the [script and manifest checks](journal/sync.md). No condemnation was playe
 | improvement | commit | repository | what is missing |
 |---|---|---|---|
 | Terrain random numbers start afresh with every game (macOS) | `c0d8e19`, branch `macos-terrain-rng` | BGE | blocked by a same-turn rejoin regression |
-| `background_saves` (off by default, Apple silicon) | a340ce8, branch `background-saves`, on `fed7526` | BGE | the user's OK |
+| `background_saves` (off by default, Apple silicon) | a340ce8, branch `background-saves`, on `fed7526` | BGE | open as #52 |
 | `parallel_saves` | `94128b5` | BGE | to be dropped: no gain, `background_saves` replaces it for autosaves |
 | `quick_updates` | `a7149dd` (WIP, to be split) | BGE | to be dropped: 0.1 s or less a turn |
 | `event_speed` (off by default, Apple silicon) | `f0592e7`, branch `event-speed`, on `fed7526`; not `a7149dd` | BGE | replaced by `Now` 1, unless that proves impossible |

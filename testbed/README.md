@@ -29,7 +29,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **8 open, 1 merged** | BBG #690 and BGE #44 to #48, #50, #51 await review; #49 (bug tools) was merged on 28 Dec. The macOS terrain reset regressed same-turn rejoins |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **9 open, 1 merged** | BBG #690 and BGE #44 to #48, #50 to #52 await review; #49 (bug tools) was merged on 28 Dec. The macOS terrain reset regressed same-turn rejoins |
 
 ## Running games
 
@@ -74,7 +74,7 @@ python3 testbed/civ.py stop
 | `ai_t2`, `_t25`, `_t49` | first trial of `grow`, victories possible | 25, all installed |
 | `sync_t3`, `sync_t9` | a and b alone, turn 3 for barbarian camps | 25, all installed |
 | `sync_camps_t3` | Small Pangaea, turn 3, repeated camp draws around a rejoin | see [sync journal](journal/sync.md) |
-| `multi_t76`, `single_t50` | real matches of the player | 27, all installed |
+| `multi_t76`, `single_t50` | real matches of the player, with other people: **never publish them or what was played on from them (`late_*`)**; use `ai10_*` or `cong*`, cleaned with `bug_tools/clean_save.py` | 27, all installed |
 | `late_t80`, `_t90`, `_t101`, `_t111`, `_t121`, `_t131`, `_t136` | `multi_t76` played on by the AI; tanks are common from `_t126` on. `_t131` starts an era: its dedication blocks a human's turn | as `multi_t76` |
 | `mp_calm_t26`, `_t51`, `_t76`, more to come | two bots and AIs over LAN, no natural wonders, disasters at 0 (none with BBG) | as installed on 2026-12-27 |
 | `ai10_t1` to `ai10_t225`, `ai10_end` | 10 AIs alone on a Large map, every turn, until seat 7 won on turn 225. No natural wonders, disasters 0 | 25, all installed |
