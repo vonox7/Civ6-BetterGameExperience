@@ -993,7 +993,10 @@ def timed_turns(turns, run, times):
     """The turns of a bench: adds the seconds of each to `times`, returns "ok" or why it ended."""
     turn = first = C.first = C.turn()
     no_screens(C)
-    C.lua("NotificationPanel", CLEAR_NOTIFICATIONS)
+    if os.environ.get("CIV_GAME_NOTIFICATIONS") == "1":  # The game's own clearing, to see its hang or crash and a fix for it.
+        print("notifications: cleared by the game, without the testbed's workaround", flush=True)
+    else:
+        C.lua("NotificationPanel", CLEAR_NOTIFICATIONS)
     C.lua("InGame", f"""
         local me = Game.GetLocalPlayer()
         AutoplayManager.SetTurns({turns + 1}) AutoplayManager.SetReturnAsPlayer(me)
@@ -1040,8 +1043,9 @@ def bench(save, turns=5, dylibs=BASELINE):
                                                      f"{C.first + turns + 1} and Players[Game.GetLocalPlayer()]:IsTurnActive()") == "true", 20):
                 print("state: read although the human player does not have the turn")
             state = marked(C.lua("InGame", (HERE / "state.lua").read_text(), 30))
-            print("notifications: list left over", C.ask("NotificationPanel", "TestbedLeft"), "times, panel destroyed",
-                  C.ask("NotificationPanel", "TestbedRefreshed"), "times")
+            if os.environ.get("CIV_GAME_NOTIFICATIONS") != "1":
+                print("notifications: list left over", C.ask("NotificationPanel", "TestbedLeft"), "times, panel destroyed",
+                      C.ask("NotificationPanel", "TestbedRefreshed"), "times")
     except (OSError, TunerError) as e:
         result = f"{step}, the game {'did not answer' if C.pid() else 'was gone'}: {e!r}"
     print(f"bench: {result} at {time.strftime('%T')}", flush=True)
