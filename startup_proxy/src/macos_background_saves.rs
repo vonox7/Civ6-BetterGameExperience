@@ -848,15 +848,17 @@ unsafe extern "C" fn fast_exit_hook(code: c_int) -> ! {
 
 // ---- The message in the game ----
 
-/// Appended to InGame.lua: the line at the top of the screen that the game uses for gossip and lost connections, in single
-/// player too.
+/// The panel with the lines at the top of the screen that the game uses for gossip and lost connections, in single player
+/// too. The block calls the panel's own function: the game's event for such a line, sent by a script while others are
+/// handled, left the game waiting for its own locks for ever.
+pub const PANEL: &str = "statusmessagepanel.lua";
 const NOTICE_BLOCK: &str = r#"
 -- BetterGameExperience: an autosave that could not be written (startup_proxy/src/macos_background_saves.rs).
 if Civ6Proxy_AutosaveLost ~= nil then
 	local function Show()
 		local why = Civ6Proxy_AutosaveLost();
 		if why ~= nil and why ~= "" then
-			Events.StatusMessage("[COLOR_RED]BGE - An autosave was NOT written (" .. why .. "). Please save the game yourself. From now on the game writes its autosaves without BGE.[ENDCOLOR]", 20, ReportingStatusTypes.DEFAULT);
+			OnStatusMessage("[COLOR_RED]BGE - An autosave was NOT written (" .. why .. "). Please save the game yourself. From now on the game writes its autosaves without BGE.[ENDCOLOR]", 20, ReportingStatusTypes.DEFAULT);
 		end
 	end
 	for _, name in ipairs({ "LocalPlayerTurnBegin", "GameCoreEventPublishComplete" }) do
@@ -874,17 +876,16 @@ unsafe extern "C-unwind" fn autosave_lost(l: *mut c_void) -> c_int {
 
 const NATIVES: [(LuaCFn, &str); 1] = [(autosave_lost, "Civ6Proxy_AutosaveLost\0")];
 
-/// InGame.lua with the message, only with the option on.
-pub unsafe fn ingame_lua(l: *mut c_void, mut text: Vec<u8>) -> Vec<u8> {
+/// The panel with the message, only with the option on.
+pub unsafe fn panel_lua(l: *mut c_void, source: &[u8]) -> Option<Vec<u8>> {
     if MODE.load(Relaxed) == OFF {
-        return text;
+        return None;
     }
-    if publier(l, &NATIVES) {
-        text.extend_from_slice(NOTICE_BLOCK.as_bytes());
-    } else {
+    if !publier(l, &NATIVES) {
         log("background saves: no message in the game, a lost autosave is only logged");
+        return None;
     }
-    text
+    Some([source, NOTICE_BLOCK.as_bytes()].concat())
 }
 
 fn fnv(bytes: &[u8]) -> u64 {
