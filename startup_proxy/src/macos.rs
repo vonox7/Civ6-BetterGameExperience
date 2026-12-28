@@ -123,6 +123,8 @@ mod pings_texte;
 mod debit;
 #[path = "macos_relink.rs"]
 mod relink;
+#[path = "macos_event_speed.rs"]
+mod event_speed;
 #[path = "macos_logos.rs"]
 mod logos;
 #[path = "rapport_texte.rs"]
@@ -312,6 +314,9 @@ unsafe fn installer() {
     }
     if let Err(e) = reload::installer_fin_de_chargement() {
         log(&format!("reload: {e}"));
+    }
+    if let Err(e) = event_speed::install(slide) {
+        log(&format!("event speed: {e}"));
     }
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));

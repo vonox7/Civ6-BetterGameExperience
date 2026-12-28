@@ -1018,6 +1018,31 @@ Only the machine with BGE is protected; the others notice nothing.
 - Not tried in a game yet: it needs a client that finishes loading after the host by less than the
   snapshot's transfer time (a late game, a slow link).
 
+## A limit for animations between the player's turns on macOS (`event_limit`)
+
+[macos_event_speed](src/macos_event_speed.rs) (`event_limit=<ms>`, `0` by default: off, in `rollover_proxy.cfg` only), macOS
+on Apple silicon. A display setting: only the machine with it is concerned.
+
+**The problem.** A unit of another player that moves or fights in sight holds its event until its animation ends, and Game
+Core gets the next player only once all events are played. One unit's several short moves are played one after the other.
+
+**What BGE does.** With `event_limit=350`, moves and fights keep their normal speed until they have held the turn for half of
+that, 175 ms. Then they run 8 times faster, until Game Core computes again with nothing held.
+
+- Only in the frames that wait for nothing else, after the local player's turn has ended: Game Core idle, an event held, the
+  turn not active in Game Core's own state. Your own moves and fights during your turn keep their speed; moves that your units
+  still make after the end of the turn count like those of others.
+- **Only units get more time**: the step along a path (`0x101471394`) and the step of all fights (`0x1014532e0`). Scenery, water,
+  leaders, icons, interface and sound keep the game's own time.
+- What Game Core computes, and in which order, stays the same.
+- During a strike sped up by `wmd_accel`, nothing is added.
+- `event_speed=N` sets the factor (1 to 1000), `event_speed_moves` and `event_speed_fights` one of the two. Without
+  `event_limit` they hold from the first frame on.
+- The functions are checked whole (FNV-1a) at the start: with another version of the game nothing is installed. `actif=off`
+  installs nothing. Log: `between the player's turns: moves 8 times faster, fights 8 times, once they hold a turn for 175 ms`.
+
+Windows and Intel Macs: not ported, the addresses are not known there.
+
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
 Correctifs de stabilité, sans réglage joueur (les clés ne sont lues que par les builds de
