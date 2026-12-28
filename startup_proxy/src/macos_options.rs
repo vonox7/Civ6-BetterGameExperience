@@ -89,6 +89,9 @@ if Civ6Proxy_MacLire ~= nil then
 end
 "#;
 
+/// Tells the tab to show the settings that only work on Apple silicon (`apple_silicon` in options_proxy.lua).
+const APPLE_SILICON: &str = if cfg!(target_arch = "aarch64") { "Civ6Proxy_AppleSilicon = true;\n" } else { "" };
+
 fn chemin_reglages() -> Option<std::path::PathBuf> {
     Some(data_dir()?.join(CFG_NAME))
 }
@@ -232,7 +235,7 @@ pub unsafe fn options_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
     if natives {
         // patch_options_lua finit par le bloc de l'onglet : la cale va juste devant.
         let at = texte.len() - super::options_texte::lua_block().len();
-        texte.splice(at..at, CALE.bytes());
+        texte.splice(at..at, CALE.bytes().chain(APPLE_SILICON.bytes()));
     }
     texte
 }

@@ -26,6 +26,10 @@ A new one goes under `Lessons` in your journal; the orchestrator moves it here.
 - Screens the game opens by itself have to be switched off, nobody closes them. The timeline only covers the map (`SuppressInfoPopups 1`). The natural
   disaster screen **stops a single player game** until it is closed: probably why run 1226-174856 was stuck. Both off in `bench` since 18:15 on
   2026-12-26; do not compare times across that. The user noticed it, we had not.
+- **Turn times from before and after 2026-12-28, 20:00 cannot be compared**, for two reasons. Every test game now runs with `event_limit=350` (units of others speed up once they have
+  held a turn for 175 ms), unless its cfg names `event_limit` or an `event_speed`: `event_limit=0` for the normal speed. RUNS.md names the value of each run. And since 19:00 loads wait
+  for the button of the load screen, which puts the camera on the own unit instead of the middle of the map: 1.4 s a turn less on `late_t136`, with nothing changed in BGE.
+- **Know where the camera looks before measuring animations.** Only what it sees holds a turn. Ours looked at (0, 0) for two days, over the land of others.
 - Profilers change the times: ours makes a turn 8.8 s instead of 5.6 s. Take shares from it, never seconds.
 - A short `sample` misleads: it said 28 % of a turn is waiting, whole turns showed more than half.
 - The bench overstates animations: it also moves the units of the human player.

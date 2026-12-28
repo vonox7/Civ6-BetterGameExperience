@@ -2,6 +2,26 @@
 
 ## Now (2026-12-28): the options on `speed`, a branch of all-fixes
 
+- **Our late single player times had the camera in the wrong place** (found 2026-12-28, 20:00). `civ.load` clicked the load screen away before its button, and the camera stayed at (0, 0), the
+  middle of the map, over the land of others. Since 19:00 it waits for the button, and the camera is on the own unit, as for a player. Only what the camera sees holds the turn. late_t136, 6 turns,
+  build speed-4, one run each, same end state (5d001b4e7ea4) in all five:
+
+  | camera | `event_limit` | s a turn | of it animations | run |
+  |---|---|---|---|---|
+  | middle of the map (`CIV_EARLY_CLICK=1`) | 0 | 5.78 | 1.91 | 1228-195310 |
+  | middle of the map | 350 | 4.46 | 0.73 | 1228-195441 |
+  | own unit, as after a normal load | 0 | 4.37 | 0.61 | 1228-194659 |
+  | own unit | 700 | 4.34 | 0.55 | 1228-194823 |
+  | own unit | 350, the new default, not named in the cfg | 4.19 | 0.38 | 1228-194947 |
+
+  So the "27 %" and "32 %" of `event_limit` hold for a camera over many units of others; right after a load it is about 4 %. In the game that the user played with 350 (1228-193257) animations still
+  held 0.7 to 2.2 s a turn: a player's camera sees more than ours does now. Computing is the same everywhere (2.35 to 2.41 s).
+- **`event_limit` in the options tab** (branch `animation-limit`): off, 700, 350 ms, Interface, Apple silicon only. Tried in the game with build pr-animation-limit: shown, chosen, written, active after the
+  restart. Every test game now runs with 350 unless its cfg names `event_limit` or an `event_speed`; builds that do not know it do not get the line.
+- **Event type 0x84 is a leader who talks to the player**: 4 waits of 1.3 to 3.5 s in 1228-193257, and DiplomacyManager.csv has exactly 4 statements to player 0 in the same turns, from the same players
+  (praise, a deal and its answer, a warning), none in turn 139, which has no such wait. By comparing the logs, not read in the exe. For the player to see: left alone. Our runs switch talks off, so they never showed it.
+- Seen on the way, on main too: Confirm in the options screen ends in an error in `savePingPrefs` (`proxy/src/mods/pings/prefs.lua`): `tonumber(UserConfiguration.GetValue(..))` without a value. The settings of the
+  tab are already written by then; the volume and keys of the pings are not kept. Not fixed here.
 - Build `speed-1` (6b39d6c). Three commits, all off by default, macOS arm64: `background_saves` (6b5b1dd), `event_limit` with `event_speed`,
   `event_speed_moves`, `event_speed_fights` (fb6cf20), `slow_log` (6b39d6c). Not brought over, and not needed: parallel_saves, quick_updates, event_overlap, early_ai, event_diag.
 - Unit tests of both crates pass on arm64; `cargo check` passes for x86_64-pc-windows-gnu and x86_64-apple-darwin.

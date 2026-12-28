@@ -75,6 +75,18 @@ IDLE_QUIT = 600
 # CIV_OFFLINE=1: Steam runs, but is not logged on, as while the player uses that login elsewhere. Single player only.
 OFFLINE = os.environ.get("CIV_OFFLINE") == "1"
 TURN_LIMIT = int(os.environ.get("CIV_TURN_LIMIT", 60))
+# Every test game, unless its cfg names one of UNITS_SPEED: units of others speed up once they have held a turn for half of this (ms).
+EVENT_LIMIT = "event_limit=350"
+UNITS_SPEED = ("event_limit=", "event_speed=", "event_speed_moves=", "event_speed_fights=")
+
+
+def with_limit(cfg, dylib):
+    """`cfg` with EVENT_LIMIT, if it names no speed of units itself. Without it for a build that does not know it: RUNS.md shows what held."""
+    if b"once they hold a turn" not in dylib:
+        return "".join(line for line in cfg.splitlines(True) if line.strip() != EVENT_LIMIT)
+    if any(line.strip().startswith(UNITS_SPEED) for line in cfg.splitlines()):
+        return cfg
+    return cfg.rstrip("\n") + f"\n{EVENT_LIMIT}\n"
 
 
 class Player:
@@ -157,6 +169,9 @@ class Player:
             (self.bge / "dylib" / lib).unlink(missing_ok=True)
             shutil.copy(Path(dylibs) / lib, self.bge / "dylib" / lib)
         (self.bge / "dylib/source").write_text(build_name(dylibs))
+        cfg = self.bge / "rollover_proxy.cfg"
+        cfg.write_text(with_limit(cfg.read_text(), (Path(dylibs) / "libBGE_Chargeur.dylib").read_bytes()))
+        shutil.copy(cfg, self.bge / "cfg_started")  # For RUNS.md: tools put the old cfg back before the run is written down.
         (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
         (self.logs / "FiraxisLive.log").unlink(missing_ok=True)  # `ready` reads the one of this start.
         for f in (BEFORE, AWAY): (self.logs / f).unlink(missing_ok=True)
@@ -677,7 +692,7 @@ def log_run(run, dylibs):
     mean = f"{sum(times) / len(times):.2f}" if times else ""
     others = " ".join(p.name for p in EVERY if p.pid() and not (run / p.name).exists())
     # Switches of BGE in the first game, if they are not the usual ones.
-    cfgs = [(p.bge / "rollover_proxy.cfg").read_text().split() for p in EVERY if (run / p.name).exists()]
+    cfgs = [(p.bge / "cfg_started").read_text().split() for p in EVERY if (run / p.name).exists() and (p.bge / "cfg_started").exists()]
     cfg = "".join(f" {line}" for line in cfgs[0] if line not in ("maj_auto=off", "job_queue=on")) if cfgs else ""
     note = os.environ.get("CIV_NOTE", "") + (f"; {(run / 'random').read_text().strip()}" if (run / "random").exists() else "")
     index = BED / "runs/RUNS.md"
