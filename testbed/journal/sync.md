@@ -587,3 +587,13 @@ Both ended with `ok`. Client b restarted on turn 90, and left over the main menu
 - **`reparation_synchro=off` turns off only BGE's stronger repair (`sync repair: …`). The game's own repair always runs** (`sync notes: … archives repaired`). A 0 still counts: each check counts what differs before it repairs.
 - Not in it: a ban on clearing (the congress did not pass one), real trades, wars between humans, other leaders and maps, a PC.
 
+
+## 28 December, 18:41: second scenario, a returning player gets a wrong address
+
+1228-184116: `cong_calm_t81`, seed 21, `all-fixes-3-diag`, same settings as the acceptance match, `do=conquer@84+trade@86+reboot@92`.
+
+- Turns 81 to 92: random numbers equal on 10 of 10 turns, 22 checks without a difference, an AI's conquest of a city-state and a trade included (the trade fix had nothing to do: the AI knew all cities).
+- **Failed at the return on 92.** b restarted, reached the host (`JoinRoomComplete: Success`), and the host told it player 2's address with port 62066. That is b's own port; player 2 is at 62086, as in all other matches. b waited for that connection for good. Host log: nothing unusual.
+- First time in dozens of returns. Not known: whether the game, BGE or our port offsets are at fault. Ports differ only because all games run on one Mac; between machines all use 62056 and the IP address would have to be mixed up in the same way.
+- Repeated once, 1228-185234: b came back normally (port 62086), `ok` to turn 101, random numbers equal on 19 of 19 turns, hash cache 66,943 checked, 0 differed. So the wrong address is rare. 38 of 40 checks without a difference.
+- **New at the check after the return on 92:** `BehaviorTree 2-63-12976131` missing on b, `AI::BehaviorTree::Manager 2-62-0` and `Unit 2-1-1769472` different, besides `Visibility::Instance` (9, and again 9 at the next check: with BGE's repair off the game's own does not settle it at once). Repaired by the game. Being looked into.
