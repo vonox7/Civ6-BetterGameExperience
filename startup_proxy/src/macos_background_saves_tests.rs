@@ -16,7 +16,8 @@ extern "C" {
 /// The hooks' state is shared: one test at a time.
 static ONE: Mutex<()> = Mutex::new(());
 static PLACE: AtomicU32 = AtomicU32::new(1);
-/// 0: works, 1: the temporary file cannot be opened, 2: the folder is gone when the thread renames.
+/// 0: works, 1: the temporary file cannot be opened, 2: the buffer changes after the file was opened, 3: the game opens the
+/// file and never writes it.
 static TROUBLE: AtomicI32 = AtomicI32::new(0);
 static TEMPORARY: AtomicU32 = AtomicU32::new(0);
 
@@ -129,6 +130,14 @@ unsafe extern "C-unwind" fn game_autosave(_: usize, _: usize, _: usize, _: usize
     let this = object.as_mut_ptr() as usize;
     game.result = Some(3);
     if open_hook(this, path.as_ptr()) == 0 {
+        match TROUBLE.load(Relaxed) {
+            2 => m.bytes[game.before.len() + 5] ^= 1,
+            3 => {
+                game_close(this);
+                return 0;
+            }
+            _ => {}
+        }
         game.result = Some(write_hook(this, (&raw const m.data).cast()));
         game_close(this);
     }
@@ -175,6 +184,7 @@ fn hooks(mode: u8) {
     SLIDE.store((&raw const PLACE as usize).wrapping_sub(LOCATION), Relaxed);
     MODE.store(mode, Relaxed);
     BROKEN.store(false, Relaxed);
+    *locked(&NOTICE) = None;
     PLACE.store(1, Relaxed);
     TROUBLE.store(0, Relaxed);
     TEMPORARY.store(0, Relaxed);
@@ -300,7 +310,7 @@ fn several_in_a_row() {
     autosave_of(&mut g);
     let path = std::ffi::CString::new(folder.0.to_str().unwrap()).unwrap();
     assert!(!unsafe { opendir_hook(path.as_ptr()) }.is_null());
-    assert!(!ACTIVE.load(Relaxed));
+    assert!(locked(&JOB).is_none());
     assert!(std::fs::read(&g.path).unwrap() == expected);
 }
 
@@ -314,7 +324,7 @@ fn no_temporary_file() {
     TROUBLE.store(1, Relaxed);
     autosave_of(&mut g);
     assert_eq!(g.result, Some(0));
-    assert!(!ACTIVE.load(Relaxed));
+    assert!(locked(&JOB).is_none());
     assert!(std::fs::read(&g.path).unwrap() == expected);
 }
 
@@ -330,6 +340,8 @@ fn failed_write() {
     autosave_of(&mut g);
     assert!(wait("test"));
     assert!(BROKEN.load(Relaxed));
+    let notice = locked(&NOTICE).take().unwrap();
+    assert!(notice.starts_with("AutoSave_0001.Civ6Save: rename: "), "{notice}");
     assert_eq!(folder.files(), ["AutoSave_0001.Civ6Save"]);
     std::fs::remove_dir(&g.path).unwrap();
     autosave_of(&mut g);
@@ -337,24 +349,85 @@ fn failed_write() {
     assert!(std::fs::read(&g.path).unwrap() == expected);
 }
 
-/// The placeholder never reaches a file, and an older save stays.
+/// Whatever goes wrong on the game's thread: the placeholder never reaches a file, the older save of the name stays, no
+/// temporary file is left, and the player is told.
 #[test]
 fn state_missing() {
     let _one = locked(&ONE);
     let folder = Folder::new("missing");
-    hooks(ON);
-    let mut g = game(&folder, "AutoSave_0001.Civ6Save", 1000);
-    std::fs::write(&g.path, b"old").unwrap();
     unsafe extern "C-unwind" fn damaged(memory: usize) -> usize {
         game_state(memory);
         (*(memory as *mut Memory)).write(b"more");
         0
     }
-    ORIGINAL_STATE.store(damaged as *const () as usize, Relaxed);
+    // (the state is damaged, trouble) -> what the game sees, temporary files opened.
+    for (state_damaged, trouble, result, temporary) in [(true, 0, 3, 0), (true, 1, 3, 0), (false, 2, 1, 1), (false, 3, 3, 1)] {
+        hooks(ON);
+        TROUBLE.store(trouble, Relaxed);
+        if state_damaged {
+            ORIGINAL_STATE.store(damaged as *const () as usize, Relaxed);
+        }
+        let mut g = game(&folder, "AutoSave_0001.Civ6Save", 1000);
+        std::fs::write(&g.path, b"old").unwrap();
+        autosave_of(&mut g);
+        assert_eq!((g.result, TEMPORARY.load(Relaxed)), (Some(result), temporary), "{trouble}");
+        assert!(BROKEN.load(Relaxed) && locked(&NOTICE).is_some());
+        assert_eq!(std::fs::read(&g.path).unwrap(), b"old");
+        assert_eq!(folder.files(), ["AutoSave_0001.Civ6Save"]);
+    }
+}
+
+/// A thread that ends late neither removes the job after its own nor hides it from those who wait.
+#[test]
+fn late_thread() {
+    let _one = locked(&ONE);
+    let job = || Arc::new(Job { progress: Mutex::default(), changed: Condvar::new(), folder: None });
+    let (old, new) = (job(), job());
+    *locked(&JOB) = Some(new.clone());
+    finished(&old);
+    assert!(locked(&old.progress).done && !locked(&new.progress).done);
+    assert!(locked(&JOB).as_ref().is_some_and(|j| Arc::ptr_eq(j, &new)));
+    finished(&new);
+    assert!(locked(&JOB).is_none() && locked(&new.progress).done);
+}
+
+/// The disk is full while the thread writes, although the space was reserved: the estimate was too low. With
+/// `BGE_TEST_DISK=<folder on a small empty disk>`, for example
+/// `hdiutil create -size 5m -fs HFS+ -volname small small.dmg; hdiutil attach small.dmg`.
+#[test]
+fn full_disk() {
+    let Some(disk) = std::env::var_os("BGE_TEST_DISK").map(PathBuf::from) else { return };
+    let _one = locked(&ONE);
+    let log = Folder::new("full");
+    hooks(ON);
+    let folder = disk.join("saves");
+    std::fs::create_dir_all(&folder).unwrap();
+    let noise: Vec<u8> = data(15_000_000).chunks(50_000).step_by(3).flatten().copied().collect();
+    let mut g = game(&log, "AutoSave_0001.Civ6Save", 0);
+    (g.raw, g.piece) = (noise[..4_400_000].to_vec(), |_| 65536);
+    let expected = plain(&mut g);
+    assert!(expected.len() > 4_300_000);
+    // Leaves room for what is reserved (2.1 MB), not for the save (4.4 MB).
+    let mut file = File::create(disk.join("filler")).unwrap();
+    file.write_all(&noise[..1_200_000]).unwrap();
+    unsafe { fsync(file.as_raw_fd()) };
+    g.path = folder.join("AutoSave_0001.Civ6Save");
+    std::fs::write(&g.path, b"old").unwrap();
     autosave_of(&mut g);
-    assert_eq!(g.result, Some(1));
+    assert!(wait("test"));
+    // The game was told that all is well; the player hears otherwise.
+    assert_eq!((g.result, TEMPORARY.load(Relaxed)), (Some(0), 1));
+    let notice = locked(&NOTICE).take().unwrap();
+    assert!(notice.contains("write: No space left on device"), "{notice}");
     assert!(BROKEN.load(Relaxed));
+    let names: Vec<_> = std::fs::read_dir(&folder).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(names, ["AutoSave_0001.Civ6Save"]);
     assert_eq!(std::fs::read(&g.path).unwrap(), b"old");
+    // The game writes the next one itself, elsewhere, as a small disk frees its space late.
+    g.path = log.0.join("AutoSave_0002.Civ6Save");
+    autosave_of(&mut g);
+    assert_eq!((g.result, TEMPORARY.load(Relaxed)), (Some(0), 1));
+    assert!(std::fs::read(&g.path).unwrap() == expected);
 }
 
 /// Without memory for the copy.

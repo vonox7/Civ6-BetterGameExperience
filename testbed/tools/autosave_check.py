@@ -13,6 +13,7 @@ shut down before it ends its process (1228-170931). With `quit` only 1 and 2, wi
 of the last control and the first save in place of the autosave of 2. With `inside-off` or `inside-on` only: another save loaded from
 the handler of an event, without the menu and without leaving the game first, which crashed it in 1228-171100; `off` is the control without background_saves.
 With `menu` only: a load through the game's menu, without background_saves.
+With `lost` only: 3 autosaves compared with those of the game, then one that cannot get its name: what the player sees, and the next one.
 CIV_CFG=<line,line> adds options of BGE to all games.
 After each game: the autosaves are whole (every one is unpacked) and no temporary file is left.
 """
@@ -155,6 +156,24 @@ try:
         shutil.copy(BED / "saves" / f"{save}.Civ6Save", C.saves("Single") / "testbed.Civ6Save"); time.sleep(int(os.environ.get("CIV_REST", 0))); load_by_menu()
         check(wait(lambda: not C.pid() or C.turn() == first, 60) and C.pid(), "the other save is loaded")
         time.sleep(5); check(C.pid() and C.turn() == first, "the game lives, 5 s later"); finish(*game); raise StopIteration
+    if "lost" in sys.argv[3:]:
+        game = begin("verify", "verify")
+        for _ in range(3): check(turn_over(), f"turn {C.turn()} reached")
+        time.sleep(3); equal = (C.bge / "RolloverProxy.log").read_text(errors="replace").count("verify: EQUAL"); finish(*game)
+        check(equal >= 3, f"{equal} autosaves equal to the game's")
+        game = begin("lost", "on"); check(turn_over(), f"turn {C.turn()} reached")
+        for f in auto.glob("*.Civ6Save"):
+            if f.is_file() and f.stat().st_mtime < game[0]: f.unlink()
+        taken = auto / f"AutoSave_{C.turn():04d}.Civ6Save"; taken.mkdir()  # A folder of that name: the rename fails.
+        try:
+            C.lua("InGame", "TestbedSaid = nil Events.StatusMessage.Add(function(text) TestbedSaid = text end)")
+            check(turn_over(), f"turn {C.turn()} reached")
+            check(wait(lambda: "BGE" in (C.ask("InGame", "TestbedSaid") or ""), 15), f"the game says: {C.ask('InGame', 'TestbedSaid')}")
+            time.sleep(1); shutil.copy(C.shot(), game[1] / "message.png")
+        finally: taken.rmdir()
+        check(turn_over(), f"turn {C.turn()} reached"); time.sleep(2)
+        check((auto / f"AutoSave_{C.turn() - 1:04d}.Civ6Save").is_file(), "the game wrote the next autosave itself")
+        finish(*game); raise StopIteration
     for option in ("off", "on"):
         if f"inside-{option}" in sys.argv[3:]:
             game = begin(f"inside-{option}", option); first = C.turn(); check(turn_over(), f"turn {C.turn()} reached")
