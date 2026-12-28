@@ -29,7 +29,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **9 open, 1 merged** | BBG #690 and BGE #44 to #48, #50 to #52 await review; #49 (bug tools) was merged on 28 Dec. The macOS terrain reset regressed same-turn rejoins |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **9 merged, 1 open** | BGE #44 to #52 merged on 28 December; BBG #690 awaits review. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
 
 ## Running games
 

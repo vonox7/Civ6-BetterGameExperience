@@ -19,14 +19,14 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 | finished, not a pull request | product code | gain | where it goes (proposal) |
 |---|---|---|---|
-| Match list on the Mac (`mac-match-list`, 9b980aa) | 4 lines | the list of online matches is drawn once per frame; only Windows had it | draft in the fork; fits "menus before a game" |
+| Match list on the Mac (`mac-match-list`, 9b980aa) | 4 lines | the list of online matches is drawn once per frame; only Windows had it | **draft #2 in the fork**; fits "menus before a game" |
 | Animation limit (`animation-limit`, 097e57f) | 188 lines | 0.2 s a turn in a normal view, 1.3 s with many units of others in view | **stays in the fork** and on in the testbed: fails the new gate |
 | Woods ban (c41ba9f), #36 beside the hash cache (24168b0) | | | go into the one pull request, they build on #34 and #36 |
 | Message after 20 s without an answer from a player | about 200 lines | LAN matches only | dropped |
 
 **Next, in this order**
 
-1. BGE's `main` as merged: tests and one match (see "Check of main" below).
+1. The user's review of the two drafts. #45 and #50 tested by somebody on Windows, then the Windows part of #51.
 2. The one pull request of OzrielTheLost's seven. Speak with OzrielTheLost first, it is their work (user). Start: branch on `origin/main`, merge 34, 35, 36, 37, 32, 40, 31 (order and conflicts: journal/sync.md, `oz-all`), then shrink.
    Ideas: #37 without the sketch exchange (digest, else the game's own full table); addresses and relays of Windows and Mac in one table. Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,619; 40 3,106; 31 114.
 3. Step back before any new speed work: measure the time in the menus and up to the first turn, as Goaterino suggests, next to the turn rollover.
@@ -35,7 +35,24 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **Saves in the pull requests:** #45, #46, #47, #51, #52 and BBG #690 link one. #50 has none: `ai10_t76` and `cong3_t121` went through without the fix (1228-193258, -194059); `multi_t76`, which hangs, is a real match with another person.
 
-**Check of main:** CHECKRESULT
+**Check of main (15b8dd0):** match 1228-200625, 3 players, turns 81 to 90, trade and restart: ok, random numbers equal on 8 of 8 turns, 32,325 hashes, 0 wrong. `AI::CityBuild` differed twice (that is what #40 fixes). Unit tests: `startup_proxy` passes; `proxy` crashes on our Mac
+in our own test `code_runs_in_the_header` (from #46): only the test, not the game. Fix: 6 lines in the test, draft #3 in the fork. GitHub's `updater-macos` failures on #44, #51, #52 mean nothing: no Mac runner was free. That job does not run the tests of `proxy`.
+
+**Drafts in the user's fork, waiting for the user's review:** fork #2 (match list on the Mac), fork #3 (the test above). After a yes: same branch to the main repository, without the summary on top, and close the draft.
+
+**Windows, for each merged pull request** (looked up in the code, 28 Dec; the user asked)
+
+| | needs a Windows version? | needs a test on Windows? |
+|---|---|---|
+| #51 trade screen | **yes, the only one.** The old Windows DLL of June 2020 has the same code path, never seen to fail; needs the current GameCore DLL and somebody who can run it | after that |
+| #45 World Congress after a load | no, it has its Windows part | **yes, most important:** it changes what a load does, and has never run there. Save and steps are in the pull request |
+| #50 notifications | no, the same Lua on both | yes, short: end an autoplay with many notifications |
+| #47 loading pauses | no, Windows had it; its rules moved to a file both share | a normal load is enough |
+| #44 crash in libtbb | not known: Windows has another TBB version, not checked for the same race | - |
+| #46, #48 | no, Windows always had it | no |
+| #52 background autosave | not wanted: too much code for the gain (Goaterino) | no |
+
+
 
 **What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, newest build `all-fixes-5`; the base for all next steps, rules in HANDOVER)
 
