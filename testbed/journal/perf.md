@@ -1,5 +1,13 @@
 # Journal: turn times
 
+## Now (2026-12-28): the options on `speed`, a branch of all-fixes
+
+- Build `speed-1` (6b39d6c). Three commits, all off by default, macOS arm64: `background_saves` (6b5b1dd), `event_limit` with `event_speed`,
+  `event_speed_moves`, `event_speed_fights` (fb6cf20), `slow_log` (6b39d6c). Not brought over, and not needed: parallel_saves, quick_updates, event_overlap, early_ai, event_diag.
+- Unit tests of both crates pass on arm64; `cargo check` passes for x86_64-pc-windows-gnu and x86_64-apple-darwin.
+- **verify: 6 of 6 autosaves byte-identical** in this build (1228-165106-sp-verify-late_t136, turns 136 to 141).
+- Tools: `autosave_check.py` (quit and load while an autosave is written, load of the autosaves), `late_speed_runs.sh steps`.
+
 ## Now (2026-12-27)
 
 - **Which animations hold a late turn** (run 1226-233913, `late_t136`, 6 turns, no speed option; evaluated 2026-12-27): 165 waits, 15.5 s, about 2.6 s a turn. No slow kind of unit: the longest
