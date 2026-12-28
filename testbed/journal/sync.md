@@ -522,3 +522,13 @@ Both ended with `ok`. Client b restarted on turn 90, and left over the main menu
 - `Visibility::Instance` was 8, one more than expected (4 to 7), and only at the check of the return.
 - **New: 36 switches the hash cache off on the Mac.** `messages_retenus_mac.rs` replaces the test at 0x848bec, `executions_mac.rs` then finds another fingerprint for the function 0x848ba0 and installs nothing: `le cache des contrôles de synchro reste coupé`. Also in 1228-092351 and -094150 (36 on), not in the runs with 34 or 40 only. Both check the whole function, so another order alone does not help. Costs time at the host's check, not correctness. The comment on 36 said it needs no change: correction in `upload/comment-oz-36-followup.md`, not posted.
 - The wait for listeners took 57 to 98 ms on average with 3 games on one Mac, up to 2.0 s; one game gave up twice after 2000 ms. The median turn change did not suffer.
+
+## 28 December, evening: `all-fixes`
+
+| | 1228-163816, build `all-fixes` | 1228-164357, `all-fixes-2` (hash cache beside #36) |
+|---|---|---|
+| Scenario, 3 players, `cong3_t81`, 11 turns | restart on 85, rejoin on 89 | extra random draws from 82, restart on 85 |
+| Turns with other random numbers | 0 of 11 | 0 of 11 |
+| Archives repaired | 8 and 9, only at the checks after a return | 8, same |
+| Which | `Visibility::Instance`, all 17 | `Visibility::Instance`, all 8 |
+| Hash cache, `verify` | off, clash with #36 | 44775 checked, 0 differed, 11 checks |
