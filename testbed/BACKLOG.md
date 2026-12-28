@@ -40,7 +40,7 @@ in our own test `code_runs_in_the_header` (from #46): only the test, not the gam
 
 **Drafts in the user's fork, waiting for the user's review:** fork #2 (match list on the Mac), fork #3 (the test above). After a yes: same branch to the main repository, without the summary on top, and close the draft.
 
-**Windows, for each merged pull request** (looked up in the code, 28 Dec; the user asked)
+**Windows, for each merged pull request** (looked up in the code, 28 Dec; sent to Goaterino on Discord at 20:12 by the user's wish, no answer yet)
 
 | | needs a Windows version? | needs a test on Windows? |
 |---|---|---|
