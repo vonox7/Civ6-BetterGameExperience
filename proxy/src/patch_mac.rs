@@ -219,6 +219,12 @@ mod tests {
             let base = image_base(near).unwrap();
             // The linker leaves this test binary what room it likes; two relays need 64 bytes at most.
             let Some((start, end)) = header_room(base as *const u8).filter(|(start, end)| end - start >= 64) else { return };
+            // Some linkers put `write_code` itself on the page it replaces here, which it cannot survive. In the
+            // game it never is: it lives in BGE's dylib, and the page belongs to another image.
+            let page = |a: usize| a & !0x3fff;
+            if (page(base + start)..=page(base + end)).contains(&page(write_code as *const () as usize)) {
+                return;
+            }
             let first = in_header(&answer(42), near, 1 << 27).unwrap();
             assert!((base + start..base + end).contains(&first));
             let second = in_header(&answer(7), near, 1 << 27).unwrap();
