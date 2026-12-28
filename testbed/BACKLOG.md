@@ -10,8 +10,8 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **What all-fixes holds** (branch on the fork, worktree `.worktrees/all-fixes`, build `all-fixes`; the base for all next steps, rules in HANDOVER)
 
-- BGE `main` fed7526; our #44 to #49; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); notification panel; match list on the Mac; this testbed.
-- Left out, because not proven or not decided: ban on clearing woods, trade window and remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, all speed options (`event_limit`, `background_saves`, city-states in one batch), our Pyramids fix (40 does the same).
+- BGE `main` fed7526; our #44 to #49; OzrielTheLost's 31, 32, 34 to 37, 40 (their Mac parts need `macos_essai=on`); notification panel; match list on the Mac; ban on clearing woods; #36 and the hash cache side by side; this testbed.
+- Left out, because not proven or not decided: trade window and remembered roads (`testbed-sync-relays`), changed network address, terrain random numbers, all speed options (`event_limit`, `background_saves`, city-states in one batch), our Pyramids fix (40 does the same).
 - BBG #690 is not in it, it belongs to BBG: the test games read it from `builds/bbg-pr690`, a player has to install it separately.
 - Conflicts were small: `macos.rs` (both sides kept). From `testbed` only the folder `testbed/` was taken, as that branch still held an older diagnostic version of #44.
 
@@ -19,8 +19,8 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 1. Answer what Goaterino asks for first, it goes before everything below.
 2. **Notification panel** (`notification-panel-fix`, 5d18897): open the pull request (user's OK needed). Without the fix a hang in the first start, with it 3 of 3 fine. Text: `upload/pr-notification-panel.md`.
-3. **Ban on clearing woods** (`interdiction_recolte`, 2c5169f, macOS only): the difference showed in 1227-192158 and again in the control 1228-105449 (`m_aChopBehaviors`, turn 101); none of the open pull requests fixes it. **The fix has never met a ban
-   in a game.** Run `do=ban@83` with the fix and without (command in journal/sync.md, "Now"), then Windows sites, review, pull request.
+3. **Ban on clearing woods: works, in `all-fixes`** (`woods-ban`, c41ba9f, Mac only, own POL bit 32, needs `macos_essai=on`). With a ban in force: 0 archives differ with the fix (1228-164859), 6 `Player` archives per client without it (1228-170252). Not seen: a voted ban with a real target; the cheat `do=ban` sets none.
+   **No pull request yet:** a PC in the match turns it off for everyone. The older Windows DLL has the same fault (`AddChopFeatureBehavior`, pattern found once, `75 0d` to `90 90`); needs a current Windows GameCore and somebody with a PC.
 4. **#36 and the sync hash cache on the Mac: solved in `all-fixes`** (24168b0): `executions_mac.rs` now accepts exactly the branch that `messages_retenus_mac.rs` wrote into `0x848ba0`. 1228-164357 (3 players, `do=draws@82+reboot@85`): 44775 checked, 0 differed, 11 checks, random numbers equal on 11 of 11 turns. x86_64: compiles. Not told on #36 yet: offer the commit there, with the user's OK.
 5. **The user plays `event_limit=350`** (item 1 below). Nothing on the speed goal ships before that.
 6. **Message after 20 s without an answer from a player**, with an all-clear: small pull request (about 200 lines) cut out of `testbed-reconnect-fix`. The healing itself is not ready, see Sync 7.
