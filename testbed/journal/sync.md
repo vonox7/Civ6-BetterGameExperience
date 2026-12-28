@@ -48,6 +48,7 @@
 - A byte pattern from the start of the function to the call after `add rcx, 0x5b0` is found exactly once in that DLL.
 - Missing for a pull request: check the pattern in the builds BGE supports (`BUILDS` in patch.rs, none of them is on this Mac); a hook that asks for the bit, or `75 0d` replaced by `90 90`; the bit in the Windows `POL_BITS` and in the tests; a run on a PC. Whether the plain two-byte change could do without the bit depends on nothing reading yield and amount of a ban: not checked.
 - Not run: x86_64 (compiles, bytes tested), a Mac with a PC.
+- **No pull request is opened**: a PC in the match turns the fix off for everyone, and no Windows GameCore build that BGE supports is here to check the pattern.
 
 ## 2026-12-27, 21:50 Reproducers for BBG #690 and BGE #44, the bug without BGE
 
