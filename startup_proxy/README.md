@@ -1124,6 +1124,8 @@ Rechargements (options avancées, section Performances) :
   line. It also shortens a pause that only the Mac version has: while a game loads, the main thread sleeps
   500 ms per step, and the timings suggest that the loading thread waits for it. Now 20 ms, the game's own
   value for the end of the load. `pause_chargement=off` in `rollover_proxy.cfg` keeps the original pause (not in the options tab).
+- **macOS, file names** ([macos_file_names](src/macos_file_names.rs)): the threads that load no longer wait for each other at every file name.
+  `file_names=off` in `rollover_proxy.cfg` keeps the original (not in the options tab).
 - [vsync](src/vsync.rs) (`vsync_chargement`) : aussi en DX11.
 
 Mesure de l'auteur (client, petite carte, deux joueurs, DX11) : 13 s → 9 s. Les sites DX12 ne sont
