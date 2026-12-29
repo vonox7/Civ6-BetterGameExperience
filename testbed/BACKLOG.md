@@ -7,6 +7,19 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 **Merged:** BGE #53 to #56, and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #58, #59 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` cfcf793; newest tested build `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
 Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, the only large conflict.
 
+**Paused on the evening of 29 December. Start here** (the user chose "the two small ones": a port each, a draft each in the fork, then their review)
+
+1. **Joining player, branch `mac-lower-bits`** (local, one commit on main cfcf793, not pushed; `startup_proxy/src/macos_baisse_bits.rs`, about 80 lines). Unit tests pass, Windows and x86_64 compile. Test: `wip/bits.sh`, 3 players, b returns at turn 82 with a build without bit fixes, like an Intel Mac.
+   - Without (`main-cfcf793`): log "POL bits left at 31 although player 1 (0) lack some", 14 different lines at turn 83, then **a reload of everyone at the end of turns 84, 85 and 86**, 74 to 96 archives (about 0.9 MB) each time.
+   - With (`bits-fix`): bits lowered to 0, **one** reload of everyone, then 8 checks in a row with 0 archives repaired. Stopped by hand at turn 85 or later, so the run has no result line: **repeat it once to the end**.
+   - Turn 83 still differs before the reload. At the first check the log says "no reload of everyone now (state 6)", probably because b had just left in that turn, so it came one turn later. Same rule as Windows.
+   - Then: draft in the fork. Say: the version with an Intel Mac was imitated with a build, Windows not concerned.
+2. **Old checks, branch `mac-old-checks`** (empty, at main). Nothing written yet. Found in the disassembly:
+   - The queue on the Mac has the layout of Windows: data `+0x40`, count `+0x50`, entries `0x68`. Handler `0x100bdbbbc` (x86_64 `0x100c88270`), its two callers are both loops over the queue (`0x100bd7b2c`, `0x100bdb868`); `macos_sync_notes.rs` already hooks its entry (`sur_controle`). Manager: `[0x10d40b4d8]` (x86_64 `[0x10e229698]`), `sync_manager()` in `macos_reload.rs`.
+   - **Idea, much smaller than the 486 lines of Windows and without new addresses:** when `StagingRoom.lua` is loaded (the main menu starts again, so no match runs), note how many checks are queued; the next that many calls of the handler answer "handled" (1) without comparing. The old ones are always first in the queue. To check: that this script is really loaded again on the way back to the menu, and not during a reload of everyone.
+   - **Show the fault first:** both end the turn, hold a with SIGSTOP (`hang` in `congress.py`) until b has sent its check, let a go, a leaves over `Events.ExitToMainMenu()` while the check waits, then `civ.resume(<save>, "none", <build>)` hosts again without a restart. Expected at the first turn end: repairs of MBs. A measuring build that logs checks the handler keeps (returns 0) helps with the timing.
+3. **Do not merge `mac-lower-bits` into `all-fixes` before the user has seen the draft.**
+
 **Windows-only parts that matter for desyncs** (all of `main` since 26 December read, 29 December 2026; modules of both platforms compared). Every other sync change of these days has its Mac part.
 
 | order | part | what goes wrong on a Mac | size on Windows |

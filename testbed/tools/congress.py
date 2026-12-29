@@ -19,7 +19,7 @@
         edge      b asks to end its turn at every change of segment and turn, as somebody who hits the space bar all the time
         early     the seats end their turns 4 s apart  leave   b leaves before the congress and is back after it
         rejoin    b leaves and is back in the same turn, before the congress
-        reboot    as rejoin, with b's game restarted
+        reboot    as rejoin, with b's game restarted (then=<build>: with another build from then on)
         camps     all barbarian camps are cleared, by the same cheat in every game: BBG adds one at the start of the next turn (3 of 4 times)
         during    b leaves while the vote is open and joins again; a votes when b is back
         restart   as during, with b's game restarted
@@ -411,6 +411,8 @@ def session(turn, stage):
 
 def one_turn(turn):
     """False when the match cannot go on."""
+    new = [p for p in ALL if p.ask("InGame", "TB_seed == nil") == "true"]
+    if new: say(f"turn {turn}: loaded again:", *[p.name for p in new]); prepare(new)
     both(lambda p: marked(p.lua("InGame", bot, 30)))
     for p, lines in zip(ALL, both(lambda p: marked(p.lua("InGame", PROPOSE)))):
         for line in lines: say(f"turn {turn}: {p.name}", line)
@@ -419,7 +421,7 @@ def one_turn(turn):
         def alone():
             if trick("leave", turn):
                 A.lua("InGame", END); finish(turn, [A])
-        civ.rejoin("b" if trick("reboot", turn) else "none", 0, build, alone); prepare([B]); draws and B.lua("GameCore_Tuner", DRAWS); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
+        civ.rejoin("b" if trick("reboot", turn) else "none", 0, BED / "builds" / opt["then"] if "then" in opt else build, alone); prepare([B]); draws and B.lua("GameCore_Tuner", DRAWS); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
         modifiers(turn, "rejoined")
         if trick("leave", turn): return True
     if trick("edge", turn): B.lua("InGame", EDGE % "true")
