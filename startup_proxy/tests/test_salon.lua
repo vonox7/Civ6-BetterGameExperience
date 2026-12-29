@@ -112,6 +112,7 @@ local function NewLobby(joueurs, options)
 			GetValue = function(key)
 				if key == "BGD_TEAM_PINGS" then return options.pings; end
 				if key == "BGD_PRIORITES_TOUR" then return options.priorites; end
+				if key == "BGD_DUREE_GUERRE" then return options.guerre; end
 			end,
 			IsNetworkMultiplayer = function() return not options.hotseat; end,
 			IsHotseat = function() return options.hotseat == true; end,
@@ -180,6 +181,7 @@ local function NewLobby(joueurs, options)
 			end
 			env.Civ6Proxy_FixerPol = function(actif) m.pol = (actif == 1); end
 			env.Civ6Proxy_PrioritesTour = function(actif) m.priorites = actif; end
+			env.Civ6Proxy_DureeGuerre = function(valeur) m.guerre = valeur; end
 			env.Civ6Proxy_PolActifs = function() return m.pol and 1 or 0; end;
 			-- `niveau`: drop protection level (1 by default); false: a version without it.
 			if j.niveau ~= false then
@@ -823,6 +825,94 @@ do
 	hote.events.MultiplayerPlayerConnected.Fire(1);
 	hote.events.MultiplayerHostMigrated.Fire(1);
 	check(hote.priorites == 1, "en partie : arrivée, migration d'hôte, rien ne la remet à 0");
+end
+
+-- 16c. Option de partie « Minimum War Duration (BGE) » : un entier, posé en texte à chaque chargement,
+-- "0" aussi. La liste des valeurs admises est tenue par le proxy (proxy/src/duree_guerre_regle.rs).
+do
+	local etat = nil;  -- la native du proxy, commune à toutes les parties du même lancement
+	local function Partie(cas)
+		local pret, fin, log = NewEvent(), NewEvent(), {};
+		local env = setmetatable({
+			Events = { LoadScreenContentReady = pret, LoadScreenClose = fin },
+			GameConfiguration = {
+				IsNetworkMultiplayer = function() return cas.reseau ~= false; end,
+				IsHotseat = function() return cas.hotseat == true; end,
+				IsPlayByCloud = function() return cas.cloud == true; end,
+				GetValue = function(cle)
+					if cas.illisible and cle == "BGD_DUREE_GUERRE" then error("illisible"); end
+					if cle == "BGD_DUREE_GUERRE" and cas.valeur ~= nil then return cas.valeur; end
+				end,
+			},
+			Network = { GetLocalPlayerID = function() return 1; end, GetGameHostPlayerID = function() return 0; end },
+			PlayerConfigurations = {},
+			Civ6Proxy_FixerPol = function() end,
+			Civ6Proxy_Journal = function(t) table.insert(log, t); end,
+		}, { __index = _G });
+		if not cas.ancien then env.Civ6Proxy_DureeGuerre = function(v) etat = v; end; end
+		if cas.aChaud ~= nil then
+			env.ContextPtr = { IsHotLoad = function() return cas.aChaud; end };
+			etat = "0"; -- Le proxy vient de compiler LoadScreen.lua (salon.rs, macos_pol.rs).
+		end
+		local avant = etat;
+		assert(load(CHARGEMENT, "=chargement.lua", "t", env))();
+		-- Rechargement à chaud en pleine partie : les événements du chargement ne reviennent pas.
+		if cas.aChaud then return etat; end
+		check(etat == avant, "durée de guerre : rien n'est posé avant LoadScreenContentReady");
+		pret.Fire();
+		local auChargement = etat;
+		fin.Fire();
+		return auChargement, etat, log;
+	end
+	local function Attendu(cas, valeur, quoi)
+		local a, b, log = Partie(cas);
+		check(a == valeur and b == valeur, "durée de guerre, " .. quoi .. " : " .. tostring(a) .. ", " .. tostring(b));
+		return log;
+	end
+	Attendu({}, "0", "option absente de la partie");
+	for _, v in ipairs({ 5, 10, 15, 19, 23, 30 }) do
+		Attendu({ valeur = v }, tostring(v), "valeur " .. v);
+	end
+	check(Partie({ valeur = 10, aChaud = true }) == "10", "durée de guerre : reposée après un rechargement à chaud");
+	Attendu({ valeur = 10, aChaud = false }, "10", "chargement normal, posée par l'événement");
+	Attendu({ valeur = 10.0 }, "10", "nombre à virgule entier, comme HavokScript : pas « 10.0 »");
+	Attendu({ valeur = "19" }, "19", "texte");
+	Attendu({}, "0", "partie à 12 tours puis sauvegarde sans l'option");
+	Attendu({ valeur = 10 }, "10", "sauvegarde à 8 tours");
+	Attendu({ valeur = 0 }, "0", "partie à 8 tours puis partie par défaut");
+	for _, v in ipairs({ true, false, "x", 10.5, 0 / 0, 1 / 0 }) do
+		Attendu({ valeur = 10 }, "10", "avant une valeur invalide");
+		Attendu({ valeur = v }, "0", "valeur invalide " .. tostring(v));
+	end
+	for quoi, cas in pairs({ solo = { reseau = false }, hotseat = { hotseat = true }, PlayByCloud = { cloud = true },
+		["hotseat hors réseau"] = { reseau = false, hotseat = true } }) do
+		Attendu({ valeur = 10 }, "10", "avant " .. quoi);
+		cas.valeur = 10;
+		Attendu(cas, "0", quoi);
+	end
+	Attendu({ valeur = 10 }, "10", "avant une configuration illisible");
+	local log = Attendu({ valeur = 10, illisible = true }, "0", "configuration illisible");
+	check(table.concat(log, "\n"):find("BGD_DUREE_GUERRE illisible", 1, true) ~= nil, "durée de guerre illisible : journalisé");
+	etat = "intact";
+	Attendu({ valeur = 10, ancien = true }, "intact", "sans la native (ancien proxy) : rien, sans erreur");
+
+	-- Remise à 0 à l'ouverture du salon, chez l'hôte comme chez un joueur qui rejoint.
+	local l = NewLobby({ { nom = "Hôte" }, { nom = "Bob" } }, { guerre = 10 });
+	for _, m in pairs(l.machines) do m.guerre = "10"; end
+	l.open();
+	check(l.machines[0].guerre == "0" and l.machines[1].guerre == "0", "salon ouvert : durée de guerre remise à 0");
+	l.countdown();
+	Lancer(l);
+	local bob = l.machines[1];
+	bob.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+	check(bob.guerre == "0", "Bob revient par le salon : 0 jusqu'au chargement");
+	check(Partie({ valeur = 10 }) == "10", "arrivée en cours de partie : posée au chargement");
+	local hote = l.machines[0];
+	hote.guerre = "10";
+	hote.events.PlayerInfoChanged.Fire(1);
+	hote.events.MultiplayerPlayerConnected.Fire(1);
+	hote.events.MultiplayerHostMigrated.Fire(1);
+	check(hote.guerre == "10", "en partie : arrivée, migration d'hôte, la durée de guerre reste");
 end
 
 -- 17. Diagnostic du bouton Prêt : une ligne à l'apparition de l'erreur d'un joueur, rien tant

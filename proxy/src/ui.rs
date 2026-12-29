@@ -25,6 +25,10 @@
 //! - `ui_epingles=on|off` (on) : ajoute `ui_epingles_opti.lua` à MapPinManager.lua et
 //!   MapPinListPanel.lua. Plus de reconstruction quand aucune épingle n'a changé, une seule lecture
 //!   de GetMapPins par joueur et par reconstruction, liste fermée reconstruite à son ouverture ;
+//! - `ui_epingles_touches=on|off` (on) : adds `ui_epingles_touches.lua` to MapPinManager.lua, and
+//!   the double click of `ui_epingles_fenetre.lua` (a fix of MapPinPopup.lua, in `FIXES`).
+//!   Shift+A opens the map pin popup on the plot under the cursor, Shift+D deletes the local
+//!   player's pin there, Shift+S hides or shows the pins (the keys of Detailed Map Tacks) ;
 //! - `ui_merveilles=on|off` (on) : ajoute `ui_merveilles.lua` à ProductionHelper.lua. Une merveille
 //!   retirée de la file par un échange (wonder_queue/README.md) est remise en tête par des commandes
 //!   du jeu, rejouées à l'identique par tous les joueurs, proxy ou non ;
@@ -123,6 +127,10 @@ pub fn set_epingles(on: bool) {
     OPTI.store(on, Ordering::Relaxed);
 }
 
+pub fn set_epingles_touches(on: bool) {
+    TOUCHES.store(on, Ordering::Relaxed);
+}
+
 pub fn set_banniere_annuler(on: bool) {
     ANNULER.store(on, Ordering::Relaxed);
 }
@@ -170,6 +178,7 @@ fn active() -> bool {
         || JOURNAL.load(Ordering::Relaxed)
         || MESURE.load(Ordering::Relaxed)
         || OPTI.load(Ordering::Relaxed)
+        || TOUCHES.load(Ordering::Relaxed)
         || MERVEILLES.load(Ordering::Relaxed)
         || DIAG_ACCORDS.load(Ordering::Relaxed)
         || ANNULER.load(Ordering::Relaxed)
@@ -421,19 +430,25 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
     let ctx = script_name(chunk);
     let opti = OPTI.load(Ordering::Relaxed) && OPTIMIZED.contains(&ctx.as_str());
     let mesure = MESURE.load(Ordering::Relaxed) && measured(chunk).is_some();
-    if opti || mesure {
+    let mut touches = TOUCHES.load(Ordering::Relaxed) && ctx == TOUCHES_SCRIPT;
+    if touches && sets_input_handler(src) {
+        log(&format!("ui : {chunk} : raccourcis des épingles non ajoutés, le fichier a son propre gestionnaire d'entrée"));
+        touches = false;
+    }
+    if opti || touches || mesure {
         if mesure {
             publish_clock(l);
         }
-        what.push(
-            match (opti, mesure) {
-                (true, true) => "épingles allégées et mesurées",
-                (true, false) => "épingles allégées",
-                _ => "mesure des épingles ajoutée",
-            }
-            .into(),
-        );
-        return Some(patch_epingles(src, &ctx, opti, mesure));
+        match (opti, mesure) {
+            (true, true) => what.push("épingles allégées et mesurées".into()),
+            (true, false) => what.push("épingles allégées".into()),
+            (false, true) => what.push("mesure des épingles ajoutée".into()),
+            (false, false) => {}
+        }
+        if touches {
+            what.push("raccourcis des épingles (Maj+A, Maj+D, Maj+S)".into());
+        }
+        return Some(patch_epingles(src, &ctx, opti, touches, mesure));
     }
     if ESPIONS.load(Ordering::Relaxed) && ctx == "espionagesupport.lua" {
         what.push("taux de succès des espions avec l'évasion".into());
@@ -650,6 +665,18 @@ unsafe fn patch_ui(l: *mut c_void, chunk: &str, src: &[u8], what: &mut Vec<Strin
         };
         if file == "ProductionPanel.lua" {
             return production_extras(l, fixed.as_deref().unwrap_or(src), what).or(fixed);
+        }
+        if file == "DiplomacyActionView.lua" {
+            return match patch_delegations(fixed.as_deref().unwrap_or(src)) {
+                Ok(text) => {
+                    what.push(DELEGATIONS_DONE.into());
+                    Some(text)
+                }
+                Err(e) => {
+                    log(&format!("ui : {chunk} : délégations des coéquipiers laissées telles quelles : {e}"));
+                    fixed
+                }
+            };
         }
         if file == "CityPanel.lua" && crate::debordement::pose() && crate::debordement::publier(l) {
             what.push("production en réserve".into());
@@ -1024,15 +1051,51 @@ mod tests {
         assert!(measured("C:/x/DiplomacyRibbon.xml").is_none());
         assert!(measured(r"C:\x\Base\Assets\UI\DiplomacyRibbonSupport.lua").is_none());
         assert_eq!(measured(r"C:\x\diplomacyribbon_spec.lua").as_deref(), Some("diplomacyribbon_spec.lua"));
-        let out = patch_epingles(b"x = 1", "mappinmanager.lua", false, true);
+        let out = patch_epingles(b"x = 1", "mappinmanager.lua", false, false, true);
         assert!(out.starts_with(b"x = 1\r\nlocal MesureEpingles_Ctx = \"mappinmanager.lua\";\r\n"));
         assert!(out.ends_with(MESURE_BLOCK.as_bytes()));
         // Optimisation d'abord, mesure ensuite : la mesure enveloppe les fonctions optimisées.
-        let both = String::from_utf8(patch_epingles(b"x = 1", "mappinlistpanel.lua", true, true)).unwrap();
+        let both = String::from_utf8(patch_epingles(b"x = 1", "mappinlistpanel.lua", true, false, true)).unwrap();
         let (o, m) = (both.find("local EpinglesOpti_Ctx = \"mappinlistpanel.lua\";").unwrap(), both.find("local MesureEpingles_Ctx").unwrap());
         assert!(o < m && both.ends_with(MESURE_BLOCK));
-        assert_eq!(patch_epingles(b"x = 1", "a.lua", false, false), b"x = 1");
+        assert_eq!(patch_epingles(b"x = 1", "a.lua", false, false, false), b"x = 1");
         assert!(!OPTIMIZED.contains(&script_name(r"C:\x\DiplomacyRibbon.lua").as_str()));
+    }
+
+    #[test]
+    fn raccourcis_des_epingles() {
+        // Hotkeys after the optimisation, before the measurement.
+        let all = String::from_utf8(patch_epingles(b"x = 1", TOUCHES_SCRIPT, true, true, true)).unwrap();
+        let (o, t, m) = (all.find(OPTI_BLOCK).unwrap(), all.find(TOUCHES_BLOCK).unwrap(), all.find(MESURE_BLOCK).unwrap());
+        assert!(o < t && t < m);
+        let only = patch_epingles(b"x = 1", TOUCHES_SCRIPT, false, true, false);
+        assert_eq!(only, [&b"x = 1\r\n"[..], TOUCHES_BLOCK.as_bytes()].concat());
+        assert!(sets_input_handler(b"ContextPtr:SetInputHandler(OnInputHandler, true);"));
+        if let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\MapPinManager.lua")) {
+            assert_eq!(script_name(r"C:\x\Base\Assets\UI\MapPinManager.lua"), TOUCHES_SCRIPT);
+            assert!(!sets_input_handler(&src), "the game's MapPinManager.lua sets no input handler");
+            assert!(String::from_utf8_lossy(&src).contains("Controls.MapPinFlags"));
+        }
+    }
+
+    #[test]
+    fn fenetre_des_epingles() {
+        let src = FENETRE_NAMES.join("\n");
+        for on in [true, false] {
+            let out = patch_epingles_fenetre(src.as_bytes(), on).unwrap();
+            let head = format!("{src}\r\nlocal EpinglesFenetre_DoubleClic = {on};\r\n");
+            assert_eq!(out, [head.as_bytes(), FENETRE_BLOCK.as_bytes()].concat());
+            assert_eq!(patch_epingles_fenetre(&out, on).unwrap_err(), "déjà corrigé");
+        }
+        assert!(patch_epingles_fenetre(b"function OnOk()", true).unwrap_err().contains("introuvable"));
+        let hide = format!("{src}\nContextPtr:SetHideHandler(OnHide);");
+        assert_eq!(patch_epingles_fenetre(hide.as_bytes(), true).unwrap_err(), "SetHideHandler déjà posé");
+        // A fix: applied whatever the settings, to the game's file that DMT includes.
+        assert!(FIXES.iter().any(|(file, _, _)| is_file(r"C:\x\Base\Assets\UI\Popups\MapPinPopup.lua", file)));
+        assert!(FIXES.iter().any(|(file, _, _)| is_file("mappinpopup.lua", file)));
+        if let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\Popups\MapPinPopup.lua")) {
+            assert!(patch_epingles_fenetre(&src, false).is_ok(), "the game's MapPinPopup.lua has what the block uses");
+        }
     }
 
     #[test]
@@ -1174,6 +1237,20 @@ mod tests {
         assert!(patch_diplomacy_action_view(&bytes).is_err(), "pas deux fois");
         assert!(!is_file(r"C:\x\DiplomacyActionView_Expansion2.lua", "DiplomacyActionView.lua"));
         assert!(!is_file(r"C:\x\diplomacyactionview_MPH.lua", "DiplomacyActionView.lua"));
+    }
+
+    #[test]
+    fn delegations_des_coequipiers_acceptees() {
+        let src = b"local ms_bIsViewInitialized = false;\r\nfunction OnDiplomacyStatement(fromPlayer, toPlayer, kVariants) end";
+        let out = patch_delegations(src).unwrap();
+        assert!(out.starts_with(src) && out.ends_with(DELEGATIONS_BLOCK.as_bytes()));
+        assert!(patch_delegations(&out).is_err(), "pas deux fois");
+        assert!(patch_delegations(b"function OnShow() end").is_err());
+        // Après le correctif de l'écran diplomatique, sur le vrai fichier : les deux blocs se suivent.
+        let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\DiplomacyActionView.lua")) else { return };
+        let fixed = patch_diplomacy_action_view(&src).unwrap();
+        let both = patch_delegations(&fixed).unwrap();
+        assert!(both.starts_with(&fixed) && both.ends_with(DELEGATIONS_BLOCK.as_bytes()));
     }
 
     #[test]

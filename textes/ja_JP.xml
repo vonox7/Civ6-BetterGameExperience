@@ -230,6 +230,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="ja_JP">
 			<Text>変化がないときはマップピンとその一覧を再構築しません。マルチプレイでの引っかかりが減ります。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="ja_JP">
+			<Text>マップピンのショートカット</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="ja_JP">
+			<Text>Shift+A でカーソル下のタイルのマップピン画面を開き、Shift+D でそのタイルの自分のピンを削除し、Shift+S ですべてのマップピンを表示/非表示にします。その画面では、アイコンをダブルクリックすると確定します。Detailed Map Tacks と同じキーで、Detailed Map Tacks が有効な場合はそちらのショートカットが使われます。ピンの非表示は自分の画面にだけ反映されます。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="ja_JP">
 			<Text>最初からマップ全体</Text>
 		</Row>
@@ -533,8 +539,23 @@
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="ja_JP">
 			<Text>全プレイヤーに対して BetterGameExperience の詳細インジケーターを非表示にします: 研究中のテクノロジーと社会制度に投入済みの科学力・文化力と総コスト (x/y)、超過分として保持された科学力・文化力 (+z)、都市が蓄えている生産力。既定ではオフ。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="ja_JP">
+			<Text>チームメイトの使節を受け入れる（BGE）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="ja_JP">
+			<Text>チーム戦では、人間のチームメイトが派遣した使節は、BetterGameExperience を導入している全プレイヤーで、指導者画面を開かずにすぐ受け入れられます。AI や他のチームからの使節、その他の要請では、これまでどおり画面が開きます。既定ではオン。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="ja_JP">
 			<Text>複数のプレイヤーが同じターンの切り替わりで同じ世界遺産を完成させた場合、余剰生産力が最も多いプレイヤーのものになります。同様に、偉人は最も多くのポイントを持つプレイヤーに提示されます。文化による勝利の判定は、全プレイヤーがそのターンの文化力と観光力を得た後に一度だけ行われます。複数のプレイヤーが条件を満たした場合は、観光客数の差が最も大きいプレイヤーが勝利します。このオプションがないと、ゲームはロビーの順番に従います。オプションを有効にすると、ロビーの順番は同点の場合にのみ使われます。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があります。ゲームの開始前に選択してください。デフォルトではオフです。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="ja_JP">
+			<Text>講和できるようになるまでの戦争の最短期間です。選択肢はゲームスピード「オンライン」でのターン数で、他のスピードではゲームスピードに応じて変わります。8 ターンは基本ゲームの値、12 ターンは Better Balanced Game (BBG) の値です。「デフォルト」はゲームまたは MOD の値をそのまま使います。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があり、そうでない場合は効果がありません。ゲームの開始前に選択してください。開始後は変更できません。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="ja_JP">
+			<Text>デフォルト (ゲームまたは MOD の値)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="ja_JP">
+			<Text>{1} ターン (オンラインスピード)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="ja_JP">
 			<Text>全プレイヤーが BetterGameExperience {1} を使用中: POL 修正は有効です。</Text>

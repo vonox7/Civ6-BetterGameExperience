@@ -153,7 +153,6 @@ pub fn pose() -> bool {
 
 /// Le détour de `DllCreateGameContext` est posé : les correctifs qui y remettent leur état à zéro
 /// (`hook_nouvelle_partie`) peuvent compter sur lui.
-#[cfg_attr(target_arch = "x86_64", allow(dead_code))]
 pub fn nouvelle_partie_suivie() -> bool {
     T_NOUVELLE_PARTIE.load(Ordering::Relaxed) != 0
 }

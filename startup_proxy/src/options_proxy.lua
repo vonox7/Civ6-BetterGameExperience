@@ -179,6 +179,8 @@ local PROXY_REGLAGES = {
 		} },
 	{ cle = "ui_epingles", defaut = "on",
 		choix = PROXY_ON_OFF },
+	{ cle = "ui_epingles_touches", defaut = "on", nouveaute_ui = true,
+		choix = PROXY_ON_OFF },
 	{ cle = "ui_carte_entiere", defaut = "on", nouveaute_ui = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "tours_production", defaut = "on",

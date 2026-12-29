@@ -599,6 +599,7 @@ mod tests {
             "vision_guerre",
             "progression_unites",
             "priorites_tour",
+            "duree_guerre",
             "resynchro_volume",
             "resynchro_volume_ko",
             "resynchro_volume_archives",

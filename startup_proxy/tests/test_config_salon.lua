@@ -204,6 +204,24 @@ do
 	check(not lobby.estPret(2), "Alice se retire elle-même");
 end
 
+-- After the lobby opened, the game drops an option from its list without GameConfigChanged: the first
+-- Ready holds all the same, at the host and at a client.
+do
+	local lobby = NewLobby(2);
+	lobby.open();
+	for _, machine in pairs(lobby.machines) do
+		machine.env.DB.ConfigurationQuery = function() return { CLES[1] }; end
+		machine.env.DB.ConfigurationChanges = function() return 2; end
+	end
+	lobby.pret(1, true);
+	lobby.pret(0, true);
+	check(lobby.estPret(0), "option dropped: the host stays ready");
+	check(lobby.estPret(1), "option dropped: Bob stays ready");
+	lobby.machines[0].game.CITY_STATE_COUNT = 8;
+	lobby.machines[0].env.Network.BroadcastGameConfig();
+	check(not lobby.estPret(0) and not lobby.estPret(1), "changed afterwards: nobody is ready any more");
+end
+
 -- L'hôte se met prêt : configuration renvoyée, empreinte cachée, les prêts restent, rien en public.
 do
 	local lobby = NewLobby(3);
@@ -336,6 +354,81 @@ do
 	lobby.machines[0].game.BGD_PRIORITES_TOUR = true;
 	lobby.machines[0].env.Network.BroadcastGameConfig();
 	check(not lobby.estPret(1), "option cochée par l'hôte : Bob n'est plus prêt");
+end
+
+-- « Minimum War Duration (BGE) », un entier : compté dès qu'il n'est pas 0, à l'identique quelle que
+-- soit son écriture ; absent ou à 0, même empreinte qu'une version sans l'option.
+do
+	local AVEC = { { ConfigurationGroup = "Game", ConfigurationId = "BGD_DUREE_GUERRE" },
+		{ ConfigurationGroup = "Game", ConfigurationId = "CITY_STATE_COUNT" },
+		{ ConfigurationGroup = "Map", ConfigurationId = "MAP_SIZE" } };
+	-- `chezBob` : ce que rend la configuration du client pour la clé ("ancien" : version sans l'option).
+	local function Rouge(valeur, chezBob)
+		local lobby = NewLobby(2);
+		lobby.machines[0].env.DB.ConfigurationQuery = function() return AVEC; end
+		lobby.machines[0].game.BGD_DUREE_GUERRE = valeur;
+		lobby.open();
+		if chezBob ~= nil then
+			local env = lobby.machines[1].env;
+			local lire = env.GameConfiguration.GetValue;
+			env.GameConfiguration.GetValue = function(k)
+				if k ~= "BGD_DUREE_GUERRE" then return lire(k); end
+				if chezBob ~= "ancien" then return chezBob; end
+			end
+		end
+		lobby.pret(0, true);
+		lobby.tic(6);
+		return #Rouges(lobby);
+	end
+	check(Rouge(nil, "ancien") == 0, "durée absente : même empreinte qu'une version sans l'option");
+	check(Rouge(0, "ancien") == 0 and Rouge(0.0, "ancien") == 0, "durée 0 : même empreinte qu'une version sans l'option");
+	check(Rouge(10) == 0 and Rouge(30) == 0, "même durée : même empreinte");
+	check(Rouge(10, 10.0) == 0 and Rouge(10, "10") == 0, "10, 10.0 et le texte 10 : une seule empreinte");
+	check(Rouge(10, "ancien") == 1, "durée 10, version sans l'option : réglages différents");
+	check(Rouge(10, 0) == 1 and Rouge(10, 19) == 1 and Rouge(19, 1) == 1, "durées différentes : signalées");
+	-- La changer retire le « Prêt » des autres, revenir au défaut aussi.
+	local lobby = NewLobby(2);
+	lobby.open();
+	local h = lobby.machines[0];
+	h.env.Network.BroadcastGameConfig();
+	for _, v in ipairs({ 10, 19, 0 }) do
+		lobby.pret(1, true);
+		h.game.BGD_DUREE_GUERRE = v;
+		h.env.Network.BroadcastGameConfig();
+		check(not lobby.estPret(1), "durée changée à " .. v .. " : Bob n'est plus prêt");
+	end
+	lobby.pret(1, true);
+	h.game.BGD_DUREE_GUERRE = nil;
+	h.env.Network.BroadcastGameConfig();
+	check(lobby.estPret(1), "de 0 à absente : rien n'a changé, Bob reste prêt");
+end
+
+-- L'option des délégations ne fait que l'interface de chaque machine, et les versions précédentes ne
+-- l'ont pas : elle ne compte pas dans l'empreinte (aucun faux écart avec elles), mais la changer retire
+-- toujours le « Prêt ».
+do
+	local lobby = NewLobby(2);
+	local cles = { { ConfigurationGroup = "Game", ConfigurationId = "BGD_DELEGATIONS_EQUIPE" }, CLES[1], CLES[2] };
+	lobby.machines[0].env.DB.ConfigurationQuery = function() return cles; end
+	lobby.machines[0].game.BGD_DELEGATIONS_EQUIPE = true;
+	lobby.open();
+	lobby.pret(0, true);
+	lobby.tic(6);
+	check(#Rouges(lobby) == 0, "délégations : hôte avec l'option, client d'une version sans elle");
+	check((lobby.machines[1].log or ""):find("same settings as the host") ~= nil, "délégations : même empreinte");
+
+	lobby = NewLobby(2);
+	for _, m in pairs(lobby.machines) do m.env.DB.ConfigurationQuery = function() return cles; end end
+	lobby.machines[0].game.BGD_DELEGATIONS_EQUIPE = true;
+	lobby.open();
+	local diffuser = lobby.machines[0].env.Network.BroadcastGameConfig;
+	diffuser();
+	lobby.pret(1, true);
+	diffuser();
+	check(lobby.estPret(1), "délégations : même valeur, « Prêt » gardé");
+	lobby.machines[0].game.BGD_DELEGATIONS_EQUIPE = false;
+	diffuser();
+	check(not lobby.estPret(1), "délégations : l'hôte la décoche, « Prêt » retiré");
 end
 
 if failures == 0 then

@@ -11,6 +11,8 @@ static EXPORT: AtomicUsize = AtomicUsize::new(0);
 static RESEAU: AtomicUsize = AtomicUsize::new(0);
 /// Export `BgdPrioritesTour` : 0 pas encore cherché, 1 absent, sinon son adresse.
 static PRIORITES: AtomicUsize = AtomicUsize::new(0);
+/// Export `BgdDureeGuerre` : 0 pas encore cherché, 1 absent, sinon son adresse.
+static GUERRE: AtomicUsize = AtomicUsize::new(0);
 /// Export `BgdDepartsActifs` : 0 pas encore cherché, 1 absent, sinon son adresse.
 static DEPARTS: AtomicUsize = AtomicUsize::new(0);
 /// Dernier état journalisé : 2 inconnu, puis 0 ou 1.
@@ -164,4 +166,28 @@ pub fn priorites_tour() -> bool {
     }
     let f: extern "system" fn() -> u32 = unsafe { std::mem::transmute(p) };
     f() != 0
+}
+
+/// Option de partie « Minimum War Duration (BGE) » (`BGD_DUREE_GUERRE`) : la valeur choisie, 0 pour ne
+/// rien changer, selon l'export `BgdDureeGuerre` du proxy de démarrage, posé à chaque écran de
+/// chargement (`chargement.lua`). Proxy de démarrage absent ou d'une version sans cet export : 0. Elle ne
+/// dit rien des correctifs POL : l'appelant contrôle aussi `actifs`.
+pub fn duree_guerre() -> i32 {
+    let mut p = GUERRE.load(Ordering::Relaxed);
+    if p == 0 {
+        p = unsafe {
+            let m = startup_module();
+            let f = if m.is_null() { std::ptr::null_mut() } else { win::GetProcAddress(m, b"BgdDureeGuerre\0".as_ptr()) };
+            if f.is_null() { 1 } else { f as usize }
+        };
+        if p == 1 {
+            log("pol : export BgdDureeGuerre absent du proxy de démarrage, option de la durée de guerre sans effet");
+        }
+        GUERRE.store(p, Ordering::Relaxed);
+    }
+    if p == 1 {
+        return 0;
+    }
+    let f: extern "system" fn() -> i32 = unsafe { std::mem::transmute(p) };
+    f()
 }

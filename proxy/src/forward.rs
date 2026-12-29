@@ -92,6 +92,8 @@ pub(crate) fn real_module() -> usize {
         // Après `coalesce` (la passe) et `vision_guerre`, le dernier à poser `ST_POL` : sa coupure tient,
         // comme celle de `relecture` ci-dessus.
         crate::priorites::on_gamecore_loaded(h);
+        // Après `vision_guerre` aussi, pour la même raison.
+        crate::duree_guerre::on_gamecore_loaded(h);
         crate::echange::on_gamecore_loaded(h);
         crate::depart::on_gamecore_loaded(h);
         crate::carte::on_gamecore_loaded();

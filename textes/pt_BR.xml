@@ -230,6 +230,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="pt_BR">
 			<Text>Os marcadores e sua lista não são mais reconstruídos quando nada mudou: menos travamentos no multijogador.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="pt_BR">
+			<Text>Atalhos dos marcadores do mapa</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="pt_BR">
+			<Text>Shift+A abre a janela de marcador do local sob o cursor, Shift+D exclui o seu marcador nesse local e Shift+S oculta ou mostra todos os marcadores. Nessa janela, clique duas vezes em um ícone para confirmá-lo. São as teclas do Detailed Map Tacks, que usa os próprios atalhos quando está ativado. Ocultar os marcadores afeta apenas a sua tela.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="pt_BR">
 			<Text>Mapa inteiro desde o início</Text>
 		</Row>
@@ -533,8 +539,23 @@
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="pt_BR">
 			<Text>Oculta de todos os jogadores os indicadores avançados do BetterGameExperience: ciência e cultura já investidas e custo total da tecnologia e do cívico atuais (x/y), ciência e cultura guardadas como excedente (+z), e a produção guardada pelas cidades. Desativada por padrão.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="pt_BR">
+			<Text>Aceitar as delegações dos colegas de equipe (BGE)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="pt_BR">
+			<Text>Em partidas por equipes, uma delegação enviada por um colega de equipe humano é aceita na hora, sem abrir a tela do líder, para todos os jogadores que têm o BetterGameExperience. Delegações da IA ou de outras equipes, e qualquer outro pedido, abrem a tela como antes. Ativada por padrão.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pt_BR">
 			<Text>Quando vários jogadores terminam a mesma maravilha mundial na mesma virada de turno, ela vai para quem tem mais produção excedente. Da mesma forma, uma Grande Personalidade é oferecida ao jogador com mais pontos. A vitória cultural é verificada uma única vez, depois que todos os jogadores receberam a cultura e o turismo do turno; se vários jogadores cumprirem a condição, vence o que tiver a maior vantagem em turistas. Sem esta opção, o jogo segue a ordem da sala; com ela, essa ordem só serve para desempatar. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão. Deve ser escolhida antes de iniciar a partida. Desativada por padrão.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="pt_BR">
+			<Text>Duração mínima de uma guerra antes de poder fazer a paz. As opções são dadas para a velocidade online; nas outras velocidades, a duração acompanha a velocidade da partida. 8 turnos é o valor do jogo base, e 12 o do Better Balanced Game (BBG). "Padrão" mantém o valor do jogo ou dos mods. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão; caso contrário, esta opção não tem efeito. Deve ser escolhida antes de iniciar a partida: depois não pode mais ser alterada.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="pt_BR">
+			<Text>Padrão (valor do jogo ou do mod)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="pt_BR">
+			<Text>{1} turnos (velocidade online)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="pt_BR">
 			<Text>Todos os jogadores têm o BetterGameExperience {1}: correções POL ativas.</Text>

@@ -82,6 +82,8 @@ mod zones;
 mod debit_steam;
 #[path = "../../proxy/src/version.rs"]
 mod version;
+#[path = "../../proxy/src/duree_guerre_regle.rs"]
+mod duree_guerre_regle;
 
 use std::ffi::c_void;
 use std::io::Write;
@@ -143,6 +145,13 @@ pub extern "system" fn BgdEvenementsNouvellePartie() {
 #[no_mangle]
 pub extern "system" fn BgdPrioritesTour() -> u32 {
     salon::priorites_tour() as u32
+}
+
+/// Export lu par le proxy de GameCore (`duree_guerre`) : la valeur de l'option de partie
+/// `BGD_DUREE_GUERRE` pour la partie chargée, 0 pour ne rien changer (voir `salon`).
+#[no_mangle]
+pub extern "system" fn BgdDureeGuerre() -> i32 {
+    salon::duree_guerre()
 }
 
 /// Exports lus par le proxy de GameCore (`executions`) : le compteur des messages qu'il exécute, et

@@ -230,6 +230,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="en_US">
 			<Text>Map pins and their list are no longer rebuilt when nothing changed: fewer slowdowns in multiplayer.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="en_US">
+			<Text>Map pin hotkeys</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="en_US">
+			<Text>Shift+A opens the map pin window for the tile under the cursor, Shift+D deletes your pin on that tile, and Shift+S hides or shows all map pins. In that window, double-click an icon to confirm it. These are the keys of Detailed Map Tacks, which uses its own hotkeys when enabled. Hiding pins only changes your screen.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="en_US">
 			<Text>Whole map from the start</Text>
 		</Row>
@@ -533,8 +539,23 @@
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="en_US">
 			<Text>Hides BetterGameExperience's advanced indicators for every player: science and culture already put in and total cost of the current technology and civic (x/y), science and culture kept in excess (+z), and the production stored by cities. Off by default.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="en_US">
+			<Text>Accept teammates' delegations (BGE)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="en_US">
+			<Text>In team games, a delegation sent by a human teammate is accepted at once, without opening the leader screen, for every player with BetterGameExperience. Delegations from AI players or other teams, and every other request, open the screen as before. On by default.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="en_US">
 			<Text>When several players finish the same world wonder at the same turn change, it goes to the one with the most excess production. Likewise, a Great Person is offered to the player with the most points. A culture victory is checked only once, after every player has received the culture and tourism of the turn; if several players qualify, the largest lead in tourists wins. Without this option, the game follows the lobby order; with it, that order is only used to break ties. Every player needs BetterGameExperience, at the same version. Must be chosen before the game is launched. Off by default.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="en_US">
+			<Text>How long a war must last before peace can be made. The choices are given for online speed; at other speeds, the duration follows the game speed. 8 turns is the base game's value, 12 is that of Better Balanced Game (BBG). "Default" keeps the value of the game or of its mods. Every player needs BetterGameExperience, at the same version; otherwise, this option has no effect. Must be chosen before the game is launched: it cannot be changed afterwards.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="en_US">
+			<Text>Default (game or mod value)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="en_US">
+			<Text>{1} turns (online speed)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="en_US">
 			<Text>All players have BetterGameExperience {1}: POL fixes enabled.</Text>

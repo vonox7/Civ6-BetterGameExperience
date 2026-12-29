@@ -203,8 +203,8 @@
 //! a déjà activé des listes, ou DeltaDesyncCallback, que le chargement ne lance pas) : le chargement
 //! d'une partie, qui lit dans des objets neufs, reste celui du jeu d'origine, et l'hôte ne relit rien.
 //! Ce n'est donc pas un correctif POL : un client qui a ce proxy converge vers l'hôte, que les autres
-//! joueurs l'aient ou non. Seule exception, la remise à zéro des analyseurs, que `partie_chargee` fait
-//! sauter aussi pendant un chargement (`keep_while_loading`, POL).
+//! joueurs l'aient ou non. Seule exception, la remise à zéro des analyseurs, que `partie_chargee`
+//! fait sauter aussi pendant un chargement (`keep_while_loading`, POL).
 //!
 //! - **Conversions de l'IA religieuse** (`AI::Religious.m_conversionInfo`, refaites à chaque tour
 //!   par `1804ec440`), une écriture et non une lecture. Chaque entrée (`0x40` octets) est montée
@@ -215,8 +215,8 @@
 //!   était perdu au tour suivant. Cet octet est désormais mis à zéro avec `+0x24`. Aucune décision
 //!   ne le lit : seules la copie de l'entrée et l'archive y touchent. Il agit chez l'hôte comme
 //!   chez le client, et l'archive ne redevient égale que si les deux l'ont ; avec un seul des deux,
-//!   le contrôle la trouve différente comme avant. Il suit le réglage du module : rien n'est posé
-//!   avec `relecture_fidele=off`, et il n'est posé qu'une fois tous les détours du module en place.
+//!   le contrôle la trouve différente comme avant. Il suit le réglage du module : il n'est
+//!   posé qu'avec `relecture_fidele=on`, une fois tous les détours du module en place.
 //!
 //! Réglage : `relecture_fidele=on|off` (on par défaut) ; les détours sont posés dans les deux cas,
 //! pour `partie_chargee`. Les sites sont vérifiés avant d'en poser un seul.
@@ -2019,15 +2019,14 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
             }
         }
     }
-    // The setting turns off the corrections, not the hooks: `partie_chargee` needs them.
-    if ON.load(Ordering::Relaxed) {
-        let mut entry = patch::as_loaded(CONVERSION_ENTRY.address, CONVERSION_ENTRY.expected);
-        entry[CONVERSION_FIX_AT..CONVERSION_FIX_AT + CONVERSION_FIX.len()].copy_from_slice(&CONVERSION_FIX);
-        patch::restore_at(base + patch::rva(CONVERSION_ENTRY.address), &entry);
-        log(&format!("re-read: {} hooks installed, religious AI conversion flag cleared", SITES.len()));
-    } else {
+    if !ON.load(Ordering::Relaxed) {
         log(&format!("re-read: {} hooks installed, relecture_fidele=off", SITES.len()));
+        return;
     }
+    let mut entry = patch::as_loaded(CONVERSION_ENTRY.address, CONVERSION_ENTRY.expected);
+    entry[CONVERSION_FIX_AT..CONVERSION_FIX_AT + CONVERSION_FIX.len()].copy_from_slice(&CONVERSION_FIX);
+    patch::restore_at(base + patch::rva(CONVERSION_ENTRY.address), &entry);
+    log(&format!("re-read: {} hooks installed, religious AI conversion flag cleared", SITES.len()));
 }
 
 pub unsafe fn on_proxy_unload() {

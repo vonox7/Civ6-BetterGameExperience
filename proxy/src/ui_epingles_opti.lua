@@ -4,8 +4,10 @@
 -- ses versions DMT ou CQUI) et de MapPinListPanel.lua, précédé de `local EpinglesOpti_Ctx = "<fichier>"`.
 -- Chaque PlayerInfoChanged reconstruisait tout, pour n'importe quel joueur et n'importe quelle valeur
 -- changée (votes et pause de MPH, renvois identiques) :
--- - les drapeaux et la liste ne sont reconstruits que si une épingle a changé : position, nom,
---   icône ou visibilité pour le joueur local, ou l'ensemble des joueurs ;
+-- - les drapeaux et la liste ne sont reconstruits que si une épingle visible du joueur local a
+--   changé (position, nom, icône), si une épingle devient visible ou invisible pour lui, ou si
+--   l'ensemble des joueurs change. Une épingle qu'il ne voit pas (privée, ou partagée avec une autre
+--   équipe) ne reconstruit rien chez lui : son drapeau et sa ligne seraient cachés ;
 -- - pendant une reconstruction des drapeaux, MapPinFlag.GetMapPin lit une seule fois la table
 --   GetMapPins() de chaque joueur, au lieu d'environ 7 fois par drapeau ;
 -- - la liste, fermée, n'est reconstruite qu'à son ouverture.
@@ -27,7 +29,9 @@ local EpinglesOpti_Ok, EpinglesOpti_Err = pcall(function()
 		return select("#", ...), { ... };
 	end
 
-	-- Ce que les drapeaux et la liste affichent des épingles des joueurs `ids`, en une chaîne.
+	-- Ce que les drapeaux et la liste affichent des épingles des joueurs `ids`, en une chaîne. Les
+	-- épingles invisibles pour le joueur local n'y entrent pas : le jeu cache leur drapeau et leur
+	-- ligne, et les range après les visibles d'une case (SortPinStack), sans décaler celles-ci.
 	local function Signature(ids)
 		local localID = Game.GetLocalPlayer();
 		local parts = {};
@@ -36,8 +40,10 @@ local EpinglesOpti_Ok, EpinglesOpti_Err = pcall(function()
 			if cfg ~= nil then
 				parts[#parts + 1] = "#" .. id;
 				for pinID, pin in pairs(cfg:GetMapPins()) do
-					parts[#parts + 1] = table.concat({ id, pinID, pin:GetHexX(), pin:GetHexY(), tostring(pin:GetName()),
-						tostring(pin:GetIconName()), tostring(pin:IsVisible(localID)) }, "\1");
+					if pin:IsVisible(localID) then
+						parts[#parts + 1] = table.concat({ id, pinID, pin:GetHexX(), pin:GetHexY(), tostring(pin:GetName()),
+							tostring(pin:GetIconName()) }, "\1");
+					end
 				end
 			end
 		end

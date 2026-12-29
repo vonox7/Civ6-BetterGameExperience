@@ -336,11 +336,12 @@ que dans les builds locaux : la release est compilée sans la feature `diag`
 
 | réglage | défaut | effet |
 |---|---|---|
-| `ui_nouveautes=on\|off` (`-UiNouveautes`) | on | off : les ajouts d'interface absents du fichier sont coupés (`NOUVEAUTES_UI` et `nouveautes_coupees`, [src/lib.rs](src/lib.rs)). Quand le joueur confirme ce choix, l'onglet écrit la valeur de chaque ajout qui n'est pas encore dans le fichier. Seuls les ajouts livrés par les mises à jour suivantes y manquent donc, et ils arrivent désactivés. Sont des ajouts : `wmd_accel`, `ui_boutons`, `ui_carte_entiere`, `ui_banniere_annuler`, `ui_reduction_quartiers`, `ui_formations`, `ui_debordement`, `ui_logement`, `ui_accord_quantites`, `ui_accord_luxes`, `ui_avancement` et les mods d'interface repris. Les correctifs n'en sont pas (`ui_epingles`, `tours_production`, `ui_merveilles`, `ui_rendements`), ni `ui_recentrage`, dont « off » est le comportement de BGE. Un nouvel ajout d'interface réglable va dans `NOUVEAUTES_UI` et porte `nouveaute_ui = true` dans l'onglet ; sa valeur `off` doit être le jeu sans l'ajout. Un test du proxy de démarrage vérifie que les deux listes concordent |
+| `ui_nouveautes=on\|off` (`-UiNouveautes`) | on | off : les ajouts d'interface absents du fichier sont coupés (`NOUVEAUTES_UI` et `nouveautes_coupees`, [src/lib.rs](src/lib.rs)). Quand le joueur confirme ce choix, l'onglet écrit la valeur de chaque ajout qui n'est pas encore dans le fichier. Seuls les ajouts livrés par les mises à jour suivantes y manquent donc, et ils arrivent désactivés. Sont des ajouts : `wmd_accel`, `ui_boutons`, `ui_epingles_touches`, `ui_carte_entiere`, `ui_banniere_annuler`, `ui_reduction_quartiers`, `ui_formations`, `ui_debordement`, `ui_logement`, `ui_accord_quantites`, `ui_accord_luxes`, `ui_avancement` et les mods d'interface repris. Les correctifs n'en sont pas (`ui_epingles`, `tours_production`, `ui_merveilles`, `ui_rendements`), ni `ui_recentrage`, dont « off » est le comportement de BGE. Un nouvel ajout d'interface réglable va dans `NOUVEAUTES_UI` et porte `nouveaute_ui = true` dans l'onglet ; sa valeur `off` doit être le jeu sans l'ajout. Un test du proxy de démarrage vérifie que les deux listes concordent |
 | `ui_boutons=on\|off` (`-UiBoutons`) | on | boutons d'attaque (ville, campement) et de frappe nucléaire (silo) au-dessus des drapeaux d'unités ; `ConsumeMouse` sur les boutons nucléaires |
 | `ui_recentrage=on\|off` (`-UiRecentrage`) | off | off : plus de recentrage de la caméra au clic sur ces boutons |
 | `ui_journal=on\|off` (`-UiJournal`) | off | note chaque script Lua et chaque XML lus |
 | `ui_epingles=on\|off` (`-UiEpingles`) | on | ajoute [src/ui_epingles_opti.lua](src/ui_epingles_opti.lua) à `MapPinManager.lua` et `MapPinListPanel.lua` : pas de reconstruction quand aucune épingle n'a changé, une lecture de `GetMapPins` par joueur et par reconstruction, liste fermée reconstruite à son ouverture (voir [map_pins](../map_pins/README.md)) ; test hors jeu : `lua proxy/tests/test_ui_epingles_opti.lua` |
+| `ui_epingles_touches=on\|off` (`-UiEpinglesTouches`) | on | ajoute [src/ui_epingles_touches.lua](src/ui_epingles_touches.lua) à `MapPinManager.lua` : Maj+A ouvre la fenêtre d'épingle du jeu sur la case sous le curseur, ou sur celle de l'épingle du joueur dont le drapeau est sous la souris, Maj+D supprime l'épingle du joueur sous la souris (son drapeau ou sa case), Maj+S cache ou montre les épingles (les touches de Detailed Map Tacks). Dans cette fenêtre, un double clic sur une icône la choisit et valide (partie réglée de [src/ui_epingles_fenetre.lua](src/ui_epingles_fenetre.lua), le correctif de `MapPinPopup.lua` plus bas). Ajout, supprimé : un envoi de la configuration du joueur, comme la fenêtre et son bouton Supprimer ; cacher : local, rien n'est envoyé. Rien ne tourne à `PlayerInfoChanged`. La case vient de `UI.GetCursorPlotCoord`, comme dans DMT : les drapeaux d'unités et les bannières de villes ne la masquent pas. Seulement quand la carte a la main (`InputContext.World`, écrit en dur : `MapPinManager.lua` n'inclut pas `InputSupport.lua`) ; à la touche relâchée, comme les touches du jeu, sans Ctrl ni Alt. Maj+D ne fait rien quand les épingles sont cachées ; Maj+A et la pose depuis la liste les remontrent. Pas ajouté si le fichier pose déjà son gestionnaire d'entrée ; un mod qui inclut `MapPinManager.lua` puis pose le sien (DMT, qui a ses propres raccourcis) remplace celui-ci. Les touches sont fixes : les actions réglables dans les options du jeu viennent de sa base de configuration, que BGE ne complète pas sans mod. Test hors jeu : `lua proxy/tests/test_ui_epingles_touches.lua` |
 | `ui_carte_entiere=on\|off` (`-UiCarteEntiere`) | on | [src/carte.rs](src/carte.rs) : minimap et caméra sur la carte entière dès le premier tour, sans épingles aux bords. Deux octets de l'exe (le `jnc` qui garde le rectangle des cases révélées devient deux `nop`), site trouvé par signature dans les exe DX12 et DX11, remis au déchargement du proxy. Purement local, sans effet en multijoueur (voir [minimap](../minimap/README.md)) ; test : `cargo test` (signature unique dans les deux exe) |
 | `ui_merveilles=on\|off` (`-UiMerveilles`) | on | ajoute [src/ui_merveilles.lua](src/ui_merveilles.lua) à `ProductionHelper.lua` : une merveille retirée de la file par un échange est remise en tête par des commandes du jeu (rajout, puis échanges), rejouées à l'identique chez tous les joueurs, proxy ou non (voir [wonder_queue](../wonder_queue/README.md)) ; test hors jeu : `lua proxy/tests/test_ui_merveilles.lua` |
 | `ui_banniere_annuler=on\|off` (`-UiBanniereAnnuler`) | on | ajoute [src/ui_banniere_annuler.lua](src/ui_banniere_annuler.lua) à `CityBannerManager.lua` (XP2 ou BSM) : un clic droit sur l'icône de production du bandeau d'une de ses villes retire l'élément en tête (`BUILD`, `VALUE_REMOVE_AT`, commande ordinaire du jeu) ; test hors jeu : `lua proxy/tests/test_ui_banniere.lua` |
@@ -756,9 +757,9 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   (correctifs POL, et ce correctif chez tous les humains : voir « Correctifs POL à bit »), et
   `BgdPartieReseau`. Sans eux, les relais appellent les mêmes fonctions que le jeu, dans le même
   ordre, le saut de la fiche fait les deux mêmes écritures, et les relevés sont effacés à chaque début
-  de tour. Mac (arm64) : [analyse_villes_mac](src/analyse_villes_mac.rs), même règle, pas encore
-  essayé avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans
-  `MAC_SANS_ESSAI` ; sans, avec un Mac dans la partie, il est coupé pour tous.
+  de tour. Mac : [analyse_villes_mac](src/analyse_villes_mac.rs), même règle, posé par défaut en
+  arm64 (`MAC_SANS_ESSAI`), pas encore essayé avec un PC ; en x86_64 (Mac Intel, Rosetta), seulement
+  avec `macos_essai=on`, jamais essayé dans le jeu : sans ce réglage, il est coupé pour tous.
 - **Limites connues, par lecture.** L'évaluation de l'effet des quartiers parcourt les villes que le
   joueur a quand la tâche l'évalue : une ville prise pendant que les tâches de son joueur tournent peut
   compter sur une machine et pas sur l'autre. Un client qui rejoint en cours de tour n'a pas de relevé
@@ -830,6 +831,31 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   lit par l'export `BgdPrioritesDiag`. Test : `tests/test_ui_diag_priorites.lua`.
 - **Tests.** `cargo test`, `check_hooks.py`.
 
+## Durée minimale d'une guerre (option de partie « Minimum War Duration (BGE) »)
+
+[src/duree_guerre.rs](src/duree_guerre.rs), règles dans
+[src/duree_guerre_regle.rs](src/duree_guerre_regle.rs), communes avec macOS
+([src/duree_guerre_mac.rs](src/duree_guerre_mac.rs)) et avec le proxy de démarrage. Analyse :
+[duree_guerre](../analyses/duree_guerre/README.md). Pas encore essayé en partie.
+
+- **Le comportement du jeu.** La paix est refusée avant `DIPLOMACY_WAR_MIN_TURNS`, mis à l'échelle de la vitesse
+  de partie : 10 dans le jeu de base (8 tours en ligne), 19 avec BBG (12 tours). Seule `1802a0cd0`
+  (`CanMakePeaceWith`) lit ce champ (`+0x2a0` des GlobalParameters, pointeur `180b8aa70`).
+- **Le détour.** Avant l'originale, il écrit dans ce champ la valeur choisie par l'hôte. Rien n'est remis ensuite :
+  le jeu refait cet objet à chaque partie.
+- **Option de partie et correctif POL.** `BGD_DUREE_GUERRE`, un entier choisi avant le lancement
+  ([option_partie.lua](../startup_proxy/src/option_partie.lua)), 0 par défaut (ne rien changer). Le détour n'écrit
+  que si `BgdPolActifs` et `BgdPartieReseau` rendent 1 et que `BgdDureeGuerre`, exports du proxy de démarrage,
+  rend une valeur admise (5, 10, 15, 19, 23 ou 30) ; ils sont lus à chaque appel. Sinon il appelle l'originale.
+  `duree_guerre=on|off` dans les seuls builds de diagnostic.
+- **Garde-fou.** Le prologue et les deux lectures (pointeur, champ) doivent correspondre (1.0.12.58, 1.0.12.74,
+  1.0.12.54), sinon aucun détour et `ST_POL` est retiré, quelle que soit l'option. Le module est posé après
+  `vision_guerre`, qui lève `ST_POL`.
+- **macOS.** Même détour, arm64 et x86_64 (Civ6 1.4.6), contrôlé par l'empreinte de toute la fonction. Un échec de
+  la pose prive la machine de `ST_POL`. Mêmes conditions que sous Windows, `BgdPartieReseau` compris.
+- **Journal.** `war duration: minimum war duration 19 -> 10`, une fois par partie, quand le champ change.
+- **Tests.** `cargo test`, `check_hooks.py`.
+
 ## Départ et fin de tour simultanés (option de partie « No First/Last moves (BGE) »)
 
 [src/depart.rs](src/depart.rs), [src/ui_depart.lua](src/ui_depart.lua),
@@ -867,6 +893,27 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   ```bash
   lua proxy/tests/test_ui_depart.lua
   ```
+
+## Délégations des coéquipiers (option de partie « Accept teammates' delegations (BGE) »)
+
+[src/ui_delegations.lua](src/ui_delegations.lua), ajouté à `DiplomacyActionView.lua` après
+`ui_diplomatie.lua`. Si l'hôte a coché l'option (`BGD_DELEGATIONS_EQUIPE`, ajoutée au salon par le proxy de
+démarrage, cochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir
+l'écran du dirigeant, chez chaque joueur qui a BGE. Les correctifs POL ne sont pas nécessaires : la
+réponse part sur le réseau comme un clic. Option absente (hôte Mac ou d'une version précédente) : comme
+décochée.
+
+- **La demande.** Sa notification « en attente » (`DIPLOMACY_SESSION`, valeurs `FromPlayer`, `ToPlayer`,
+  `Initiator`, `StatementType`) est activée comme par un clic. Activée quand le joueur a fini son tour,
+  elle ne fait rien : elle l'est de nouveau quand il le reprend, ou au début de son tour si elle est
+  arrivée avant. Une demande d'un tour passé ne l'est plus : la session de l'envoyeur s'est fermée au
+  passage du tour, une réponse ne crée plus la délégation, et la notification reste comme sans l'option.
+- **La réponse.** La déclaration qui en sort reçoit celle du bouton Accepter
+  (`DiplomacyManager.AddResponse`, « POSITIVE »).
+- Délégations d'une IA ou d'un autre camp, autres demandes d'un coéquipier : la notification attend le
+  clic, l'écran s'ouvre comme avant.
+
+Test hors jeu : `lua proxy/tests/test_ui_delegations.lua`.
 
 ## Merveille retirée de la file après deux échanges
 
@@ -988,7 +1035,7 @@ plus les tours des routes commerciales.
   - Better Builder Charges Tracking : wltk ; remerciements : DeepLogic, 小小雨10101 ;
   - Team Resource Visibility Sharing : 号码菌.
 
-## Défauts d'interface corrigés (raccourcis, émissaires, colon, déplacements)
+## Défauts d'interface corrigés (raccourcis, émissaires, colon, déplacements, épingles)
 
 Interface seule, rien ne part sur le réseau, pas de réglage (bugs purs). Ce sont des entrées de
 `FIXES` dans [src/ui.rs](src/ui.rs), appliquées dès que l'accroche Lua est posée. Échap des émissaires, Entrée et
@@ -1003,6 +1050,7 @@ raccourcis et lentille du colon : encore à confirmer.
 | `CityStates.lua` (jeu ou BSM) | émissaires en attente effacés à chaque rafraîchissement de l'écran : émissaire, quête, guerre ou paix de n'importe quel joueur | [src/ui_emissaires.lua](src/ui_emissaires.lua), ajouté à la fin : les choix en attente sont gardés, sauf pour une cité-État détruite ou à laquelle l'équipe du joueur déclare la guerre ; une cité-État en guerre par son suzerain garde les siens, qui ne partent pas à la confirmation | [emissaires_reinit](../analyses/emissaires_reinit/README.md) |
 | `MinimapPanel.lua` | lentille du colon vide sur les cases visibles : `OnCityAddedToMap` vide la couche à chaque ville fondée, par n'importe quel joueur, sans la recolorier (les cases du brouillard gardent leur ancienne couleur) ; défaut secondaire : les cases à 2 ou 3 d'une ville fondée hors des terres du joueur restent coloriées comme fondables (bit du cache de GameCore périmé) | `OnCityAddedToMap` redemande le coloriage, `OnFlushChanges` recolorie si la couche est allumée, [src/ui_colon_fin.lua](src/ui_colon_fin.lua) recolorie à la sélection d'une unité ; [src/ui_colon.lua](src/ui_colon.lua) passe les cases trop proches en interdites (villes révélées seulement, sous `pcall`) | [filtre_colon](../analyses/filtre_colon/README.md) |
 | `ActionPanel.lua` | Entrée fait « Action suivante » même retirée des touches : `OnInputHandler` la teste en dur | [src/ui_entree.lua](src/ui_entree.lua) : Entrée n'agit que si l'action `EndTurn` porte Entrée, Maj+Entrée (fin de tour forcée) reste toujours actif ; première lecture notée dans `Lua.log` (`Action suivante = […]`) | [raccourci_entree](../analyses/raccourci_entree/README.md) |
+| `MapPinPopup.lua` (inclus par DMT) | Entrée finit le tour quand la fenêtre d'épingle est ouverte : la fenêtre ne gère qu'Échap, et Entrée va au panneau d'action dès que la zone du nom n'a plus la main ; après la fermeture, aucune touche n'atteint la carte jusqu'au clic suivant : la zone du nom garde le clavier (`KeepFocus`) | [src/ui_epingles_fenetre.lua](src/ui_epingles_fenetre.lua), ajouté à la fin : Entrée valide comme OK et s'arrête là, la zone du nom rend le clavier (`DropFocus`) quand la fenêtre se cache ; avec `ui_epingles_touches`, un double clic sur une icône valide aussi. Pas ajouté si un nom utilisé manque ou si le fichier pose déjà un gestionnaire de masquage. Test hors jeu : `lua proxy/tests/test_ui_epingles_fenetre.lua` | |
 | `SelectedUnit.lua` | pas de zone de déplacement sur un quartier défendable ennemi : le parcours de GameCore donne 0 PM à la case de départ | [src/ui_mouvements.lua](src/ui_mouvements.lua) enveloppe `RealizeMoveRadius` et refait la zone avec les chemins du survol (`GetMoveToPathEx`), dans ce cas seulement (quartier terminé ou non) : exploration par front, chemins réutilisés, cases inaccessibles écartées d'après la vraie case (infranchissable, eau sans embarquement, océan non débloqué), zones de contrôle ennemies dessinées et non traversées, zone en cache, budget de 50 ms ; lignes `BGD mouvements:` dans `Lua.log` avec `ui_mesure_mouvements=on` (`-UiMesureMouvements`, off par défaut, option avancée de l'onglet) ; test hors jeu : `lua proxy/tests/test_ui_mouvements.lua` | [quartier_capture_mouvements](../analyses/quartier_capture_mouvements/README.md) |
 | `GreatPeoplePopup.lua`, `CivilopediaPage_GreatPerson.lua` | effet d'Imhotep à 175 quelle que soit la vitesse : `LOC_GREAT_PERSON_INDIVIDUAL_IMHOTEP_PRODUCTION_ANCIENT_CLASSICAL` écrit le nombre en dur (les autres ingénieurs passent par `{Amount}`), alors que les deux modificateurs (`_OTHER` 175, `_ANCIENT_CLASSICAL` 350) sont `ScaleByGameSpeed` : 87 et 175 en vitesse en ligne | [src/ui_imhotep.lua](src/ui_imhotep.lua), ajouté à la fin des deux fichiers : enveloppe `PopulateData` (écran des personnages illustres) et `GetModifierText` (Civilopédie), remplace ce texte par `LOC_BGD_IMHOTEP_EFFET` rempli avec les montants de la base × `CostMultiplier` de la vitesse (arrondi à l'entier inférieur) ; texte d'un autre mod laissé tel quel s'il ne porte plus 175 ; test hors jeu : `lua proxy/tests/test_ui_imhotep.lua` | — |
 | `NotificationPanel.lua` | blocage ou plantage possible quand le panneau des notifications est reconstruit (`NotificationManager.RestoreVisualState`, au changement de joueur local : vu à la fin du jeu automatique ; à plusieurs sur un même écran, les contrôles détruits sont aussi utilisés à chaque changement de joueur, sans blocage vu) : `ClearNotifications` parcourt `m_IDs` pendant que `ReleaseNotificationEntry` en retire des éléments, une notification empilée sur deux est sautée ; `OnNotificationRefreshRequested` détruit ensuite les contrôles, et la notification suivante du même type pose ses clics sur un contrôle détruit | [src/ui_notifications_vidage.lua](src/ui_notifications_vidage.lua), ajouté à la fin : enveloppe `ClearNotifications` et libère, sur une copie des listes, ce qu'elle a laissé ; le bouton « tout effacer » ([src/mods/notifications.lua](src/mods/notifications.lua)), détruit de la même façon, est retiré avec le reste puis recréé ; test hors jeu : `lua proxy/tests/test_ui_notifications_vidage.lua` ; essayé en jeu sur Mac arm64 (fin du jeu automatique, deux joueurs sur un même écran), pas sous Windows | — |
@@ -1111,8 +1159,8 @@ un joueur peut le couper sans gêner les autres.
     ranimé personne : le client seul voit l'annonce « joueur ranimé », et son IA diplomatique en
     reçoit l'événement.
 
-  Le chargement d'une partie, qui lit dans des objets neufs, ne change pas (sauf la remise à zéro des
-  analyseurs, voir `partie_chargee`).
+  Le chargement d'une partie, qui lit dans des objets neufs, ne change pas (sauf la remise à zéro,
+  voir `partie_chargee`).
 
   Sur l'hôte comme sur le client, avec le même réglage, et seulement si tous les détours de
   `relecture` sont posés : l'IA religieuse (`AI::Religious.m_conversionInfo`, `1804ec440`)
@@ -1134,8 +1182,8 @@ Quand un client crée ou retire sur place un objet que l'hôte n'a pas (`creatio
 démarrage), sa liste et son compteur ne suivent plus ceux de l'hôte : ses objets suivants prennent un
 autre numéro, le contrôle les trouve d'un seul côté, et la réparation recommence à chaque tour. Deux
 modules, correctifs POL à bit (voir « Correctifs POL à bit ») : actifs seulement quand POL l'est et
-que tous les joueurs les ont (un Mac en arm64 avec `macos_essai=on`, ou une fois leur bit dans
-`MAC_SANS_ESSAI`), en réseau, sans réglage :
+que tous les joueurs les ont (un Mac en arm64 les a, un Mac Intel seulement avec `macos_essai=on`), en réseau,
+sans réglage :
 
 - [places_libres](src/places_libres.rs) : une place rendue prend son rang dans la liste, triée par
   numéro, au lieu de passer en tête. La liste ne dépend plus de l'ordre des destructions, que la
@@ -1300,8 +1348,8 @@ toutes les machines.
 - Mac (arm64) : [messages_retenus_mac](src/messages_retenus_mac.rs), la même boucle, dont le
   `cbnz w8` devient un saut vers un relais du même rôle, avec le chargeur
   (startup_proxy/src/macos_attente_ecouteurs.rs) ; remise à zéro par le détour de
-  `DllCreateGameContext` (`drop_slot_mac`). Pas encore essayé avec un PC : posé seulement avec
-  `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`.
+  `DllCreateGameContext` (`drop_slot_mac`). Posé par défaut (`MAC_SANS_ESSAI`), pas
+  encore essayé avec un PC.
 - `cargo test` : le relais, et le site dans les GameCore 1.0.12.58 et 1.0.12.74 présents.
 
 ## Correctifs POL à bit
@@ -1311,10 +1359,10 @@ Les correctifs POL que tous les portages n'ont pas ont un bit chacun (`POL_BIT_*
 correctifs POL actifs, et ce correctif chez tous les humains de la partie (export `BgdPolBits` du
 proxy de démarrage, d'après une annonce à part au salon, voir
 [startup_proxy/README.md](../startup_proxy/README.md)). Le Mac a ceux de ses portages (`POL_BITS`
-pour macOS), pas encore essayés avec un PC : il ne les pose et ne les annonce qu'avec `macos_essai=on`
-([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis), ou une fois confirmés,
-quand leur bit est dans `MAC_SANS_ESSAI` (version.rs ; `MAC_SANS_ESSAI = POL_BITS` retire
-l'interrupteur). Sans, avec un Mac, ils sont coupés pour tous et les autres correctifs POL restent
+pour macOS) ; il pose et annonce ceux de `MAC_SANS_ESSAI` (version.rs) : en arm64, tous depuis le
+2026-12-29, pas encore essayés avec un PC ; en x86_64, aucun sans `macos_essai=on`
+([analyses/macos/TESTS.md](../analyses/macos/TESTS.md), section 4 bis). Ceux qu'un Mac de la partie
+ne pose pas (tous sur un Mac Intel, sans ce réglage) sont coupés pour tous et les autres correctifs POL restent
 actifs. Un portage qui reçoit un de ces correctifs ajoute son bit à son `POL_BITS`. Proxy de démarrage absent ou sans cet export :
 coupés. Journal : `pol: POL bits <bits> of <bits du portage>` à chaque changement.
 

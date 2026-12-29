@@ -126,6 +126,23 @@ do
 	events.PlayerInfoChanged.Fire(0);
 	check(mpm.refreshes == 4, "visibilité changée : reconstruction");
 
+	-- Épingle d'un autre joueur que le joueur local ne voit pas (privée) : rien chez lui.
+	pins[1][4] = { x = 7, y = 7, name = "privée", icon = "ICON_MAP_PIN_CIRCLE", visible = false };
+	events.PlayerInfoChanged.Fire(1);
+	check(mpm.refreshes == 4, "épingle invisible ajoutée : pas de reconstruction");
+	pins[1][4].name, pins[1][4].x = "renommée", 8;
+	events.PlayerInfoChanged.Fire(1);
+	check(mpm.refreshes == 4, "épingle invisible changée : pas de reconstruction");
+	pins[1][4].visible = true;
+	events.PlayerInfoChanged.Fire(1);
+	check(mpm.refreshes == 5, "épingle devenue visible : reconstruction");
+	pins[1][4].visible = false;
+	events.PlayerInfoChanged.Fire(1);
+	check(mpm.refreshes == 6, "épingle redevenue invisible : reconstruction");
+	pins[1][4] = nil;
+	events.PlayerInfoChanged.Fire(1);
+	check(mpm.refreshes == 6, "épingle invisible supprimée : pas de reconstruction");
+
 	-- Hors reconstruction, GetMapPin lit la configuration comme avant.
 	getMapPins = 0;
 	local flag = setmetatable({ m_Player = mpm.Players[0], m_pinID = 1 }, mpm.MapPinFlag);
@@ -191,6 +208,10 @@ BuildMapPinList()
 	pins[1][0].name = "ouverte";
 	events.PlayerInfoChanged.Fire(1);
 	check(list.builds == 3, "ouverte, nom changé : reconstruction");
+	pins[1][5] = { x = 3, y = 3, name = "privée", icon = "ICON_MAP_PIN_CIRCLE", visible = false };
+	events.PlayerInfoChanged.Fire(1);
+	check(list.builds == 3, "ouverte, épingle invisible ajoutée : rien");
+	pins[1][5] = nil;
 
 	-- Fermée et modifiée, puis rouverte par une diffusion avant la mise à jour de l'image.
 	panelHidden = true;

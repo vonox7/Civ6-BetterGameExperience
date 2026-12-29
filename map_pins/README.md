@@ -206,6 +206,16 @@ Session `map_pins/runs/20261030-234301`, de 46 à 75 épingles (0:29→49, 2:17�
 les épingles : environ 21 ms par diffusion à 75 épingles, dont 13 ms pour la liste MPH ;
 `GetMapPins` passe de 324 à 527 appels par reconstruction.
 
+## Raccourcis et fenêtre d'épingle
+
+Sur Windows (y compris sous Proton) et macOS, le réglage `ui_epingles_touches` de l'onglet
+BetterGameExperience active Maj+A (ouvrir), Maj+D (supprimer son épingle), Maj+S (masquer ou
+afficher) et le double clic sur une icône pour valider. Même désactivé, Entrée valide sans finir
+le tour et la carte reprend le clavier à la fermeture. Le réglage `ui_epingles` reste indépendant.
+
+Sur Mac, la version de test utilise les touches du jeu (`Keys.A`, `Keys.D`, `Keys.S`) et
+`IsShiftDown()` à la réception de `KeyUp`. La détection de Maj à cet instant reste à vérifier en jeu.
+
 ## Corrections : `ui_epingles=on` (proxy, actif par défaut)
 
 Le lag n'a pas été reproduit, mais ce travail est inutile et ne coûte rien à retirer. Le proxy ajoute
@@ -214,11 +224,15 @@ Le lag n'a pas été reproduit, mais ce travail est inutile et ne coûte rien à
 s'il est actif. Rien ne change sur le réseau, et les autres joueurs n'ont rien à installer.
 
 - **Pas de reconstruction quand rien n'a changé.** `OnPlayerInfoChanged` calcule une signature de ce
-  que les drapeaux, ou la liste, affichent : pour chaque joueur concerné et chaque épingle, la
-  position, le nom, l'icône et la visibilité pour le joueur local. Si elle n'a pas changé depuis la
-  dernière reconstruction, on ne fait rien. Cela couvre les diffusions qui ne touchent aucune épingle
-  (votes, pause et contrôle des déconnexions de MPH) et les doublons identiques. Le coût est un passage
-  sur les épingles, au lieu de tout détruire et recréer.
+  que les drapeaux, ou la liste, affichent : pour chaque joueur concerné et chaque épingle visible du
+  joueur local, la position, le nom et l'icône. Si elle n'a pas changé depuis la dernière
+  reconstruction, on ne fait rien. Cela couvre les diffusions qui ne touchent aucune épingle (votes,
+  pause et contrôle des déconnexions de MPH), les doublons identiques, et les épingles que le joueur
+  local ne voit pas : une épingle privée, ou partagée avec une autre équipe, ne coûte aux autres que
+  ce passage. Le jeu cache leur drapeau et leur ligne, et range ces épingles après les visibles
+  d'une case (`SortPinStack`), sans décaler celles-ci. Une épingle qui devient visible ou invisible
+  entre dans la signature ou en sort, et reconstruit. Le coût est un passage sur les épingles, au lieu
+  de tout détruire et recréer.
 - **Une lecture de `GetMapPins()` par joueur et par reconstruction.** Pendant `Refresh`,
   `MapPinFlag.GetMapPin` lit la table du joueur dans un cache vidé à la fin, même en cas d'erreur. On
   passe d'environ 7 lectures par drapeau à une par joueur, de `n²` à `n`. Hors `Refresh`, rien ne
@@ -233,7 +247,8 @@ s'il est actif. Rien ne change sur le réseau, et les autres joueurs n'ont rien 
   `GetValue` renvoie la même chaîne.
 
 Tests hors jeu : `lua proxy/tests/test_ui_epingles_opti.lua`. Ils couvrent le saut, la reconstruction
-après un nom, un ajout ou une visibilité changés, le cache, l'erreur dans `Refresh`, le double
+après un nom, un ajout ou une visibilité changés, le saut pour une épingle invisible ajoutée, changée
+ou supprimée, le cache, l'erreur dans `Refresh`, le double
 chargement base puis mod, la liste fermée puis ouverte, et la mesure par-dessus. En jeu, `Lua.log`
 doit montrer `EpinglesOpti <fichier> actif`, et le bloc de mesure doit voir moins de
 reconstructions et moins d'appels à `GetMapPins`.

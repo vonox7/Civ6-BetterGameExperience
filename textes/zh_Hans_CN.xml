@@ -230,6 +230,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="zh_Hans_CN">
 			<Text>没有变化时不再重建地图标记及其列表：减少多人游戏中的卡顿。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="zh_Hans_CN">
+			<Text>地图标记快捷键</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="zh_Hans_CN">
+			<Text>Shift+A 打开光标下单元格的地图标记窗口，Shift+D 删除你在该单元格的标记，Shift+S 隐藏或显示所有地图标记。在该窗口中，双击图标即可确认。这些是 Detailed Map Tacks 的按键；启用该模组时会使用它自己的快捷键。隐藏标记只影响你自己的屏幕。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="zh_Hans_CN">
 			<Text>从一开始显示整张地图</Text>
 		</Row>
@@ -533,8 +539,23 @@
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="zh_Hans_CN">
 			<Text>为所有玩家隐藏 BetterGameExperience 的高级指示：当前科技与市政已投入的科技值、文化值及总花费 (x/y)，作为溢出保留的科技值与文化值 (+z)，以及城市储存的生产力。默认关闭。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="zh_Hans_CN">
+			<Text>接受队友的代表团（BGE）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="zh_Hans_CN">
+			<Text>在团队游戏中，人类队友派遣的代表团会在所有安装了 BetterGameExperience 的玩家处立即被接受，不会打开领袖界面。来自 AI 或其他队伍的代表团以及其他所有请求，仍会照常打开界面。默认开启。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="zh_Hans_CN">
 			<Text>当多名玩家在同一次回合切换时完成同一座世界奇观，奇观归剩余生产力最多的玩家所有。同样，伟人会提供给点数最多的玩家。文化胜利只判定一次，在所有玩家都获得本回合的文化值和旅游业绩之后进行；若有多名玩家满足条件，则游客领先最多的玩家获胜。不启用此选项时，游戏按大厅中的顺序决定；启用后，大厅顺序只用于平局。所有玩家都需要安装相同版本的 BetterGameExperience。必须在游戏开始前选择。默认关闭。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="zh_Hans_CN">
+			<Text>战争至少要持续多少回合才能议和。选项按联机速度给出；在其他速度下，时长随游戏速度变化。8 回合是原版游戏的数值，12 回合是 Better Balanced Game（BBG）的数值。“默认”保留游戏或模组的数值。所有玩家都需要安装相同版本的 BetterGameExperience，否则此选项无效。必须在游戏开始前选择，之后无法更改。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="zh_Hans_CN">
+			<Text>默认（游戏或模组的数值）</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="zh_Hans_CN">
+			<Text>{1} 回合（联机速度）</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="zh_Hans_CN">
 			<Text>所有玩家都安装了 BetterGameExperience {1}：POL 修正已启用。</Text>

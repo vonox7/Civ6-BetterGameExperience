@@ -82,6 +82,10 @@ mod priorites_diag;
 mod priorites_culture;
 #[path = "priorites_regle.rs"]
 mod priorites_regle;
+#[path = "duree_guerre_mac.rs"]
+mod duree_guerre;
+#[path = "duree_guerre_regle.rs"]
+mod duree_guerre_regle;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -114,6 +118,10 @@ mod executions;
 mod relecture;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
+#[path = "trade_window.rs"]
+mod trade_window;
+#[path = "trade_window_mac.rs"]
+mod trade_window_mac;
 // Correctifs à bit (version.rs) : `poser_essais`.
 #[path = "places_libres_mac.rs"]
 mod places_libres;
@@ -138,10 +146,6 @@ mod analyse_villes_regle;
 #[path = "analyse_villes_mac.rs"]
 mod analyse_villes;
 
-#[path = "trade_window.rs"]
-mod trade_window;
-#[path = "trade_window_mac.rs"]
-mod trade_window_mac;
 #[cfg(test)]
 #[path = "cibles_mac.rs"]
 mod cibles;
@@ -271,7 +275,7 @@ unsafe fn poser_correctifs() {
     };
     // Le bit ST_POL n'est levé que si tous les correctifs portés sont posés, ceux de ce tableau et
     // `priorites` plus bas : sinon la machine annoncerait des règles qu'elle n'applique pas.
-    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 15] = [
+    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 16] = [
         ("citoyens", citoyens::installer),
         ("fin de tour", fin_tour::installer),
         ("ports", ports::installer),
@@ -285,6 +289,7 @@ unsafe fn poser_correctifs() {
         ("absents", absent_reactivation::installer),
         ("échange d'unités", echange::installer),
         ("vision après une guerre", vision_guerre::installer),
+        ("durée de guerre", duree_guerre::installer),
         ("unités promises", unites_promises::installer),
         ("progression des unités", progression_unites::installer),
         ("partie chargée", partie_chargee::installer),
@@ -432,8 +437,8 @@ pub extern "C" fn BgdPolBitsRefuses() -> u32 {
 }
 
 /// Pose les correctifs à bit portés sur le Mac (`POL_BITS`, version.rs) que le chargeur annonce
-/// (`bits_du_chargeur`) : tous avec `macos_essai=on`, sinon ceux qu'un essai avec un PC a confirmés
-/// (`MAC_SANS_ESSAI`). Chacun ne s'applique qu'avec les correctifs POL et son bit
+/// (`bits_du_chargeur`) : ceux de `MAC_SANS_ESSAI`, et tous avec `macos_essai=on`. Chacun ne
+/// s'applique qu'avec les correctifs POL et son bit
 /// (`pol::bit`). Un correctif qui ne se pose pas ne retire pas `ST_POL` : son bit est refusé
 /// (`BgdPolBitsRefuses`), le Mac ne l'annonce plus aux salons suivants, et l'hôte le coupe pour tous.
 /// Ce proxy n'étant chargé qu'au lancement de la première partie, le premier salon de la session a

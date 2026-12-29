@@ -27,6 +27,8 @@ mod noms;
 #[path = "../../proxy/src/version.rs"]
 #[allow(dead_code)]
 mod version;
+#[path = "../../proxy/src/duree_guerre_regle.rs"]
+mod duree_guerre_regle;
 #[path = "../../proxy/src/macho.rs"]
 #[allow(dead_code)]
 pub(crate) mod macho;
@@ -354,13 +356,13 @@ unsafe fn installer() {
     if let Err(e) = logos::installer(mh, slide) {
         log(&format!("logos : {e}"));
     }
-    poser_essais(slide);
     if let Err(e) = chargement::installer(mh, slide) {
         log(&format!("load: {e}"));
     }
     if let Err(e) = text_converter::install(mh, slide) {
         log(&format!("text converter: {e}"));
     }
+    poser_essais(slide);
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
     }
@@ -371,8 +373,8 @@ unsafe fn installer() {
 }
 
 /// Les correctifs à bit de l'exe portés sur le Mac (`POL_BITS`, version.rs), posés comme ceux de
-/// GameCore (`poser_essais` du proxy) : tous avec `macos_essai=on`, sinon ceux qu'un essai avec un PC
-/// a confirmés (`MAC_SANS_ESSAI`, `bits_mac_poses`). Un échec refuse le bit (`pol::refuser`), que ce
+/// GameCore (`poser_essais` du proxy) : ceux de `MAC_SANS_ESSAI`, et tous avec
+/// `macos_essai=on` (`bits_mac_poses`). Un échec refuse le bit (`pol::refuser`), que ce
 /// Mac n'annonce alors pas.
 unsafe fn poser_essais(slide: isize) {
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.

@@ -1,8 +1,8 @@
 //! Numéros des objets des conteneurs à places de GameCore (unités, formations, villes, quartiers,
 //! IA de ville, opérations, arbres de comportement…). Correctif POL à bit (`POL_BIT_NUMEROS_SERIE`,
 //! version.rs) : il change la simulation, il n'est appliqué que si tous les joueurs ont le proxy et
-//! ce correctif (`pol::bit` ; le Mac ne l'a qu'en arm64, avec `macos_essai=on` ou son bit dans
-//! `MAC_SANS_ESSAI`, numeros_serie_mac.rs), et seulement en réseau. Règle commune avec le Mac :
+//! ce correctif (`pol::bit` ; le Mac ne l'a qu'en arm64,
+//! numeros_serie_mac.rs), et seulement en réseau. Règle commune avec le Mac :
 //! numeros_serie_regle.rs.
 //!
 //! Le numéro d'un objet est sa place, avec au-dessus un numéro de série : un compteur du conteneur

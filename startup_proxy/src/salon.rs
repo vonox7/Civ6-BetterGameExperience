@@ -41,6 +41,10 @@
 //! configuration de la partie à chaque écran de chargement (`chargement.lua`). Sans les correctifs
 //! POL, elle n'a pas d'effet (`priorites` du proxy de GameCore).
 //!
+//! **L'option de partie `BGD_DUREE_GUERRE`** (« Minimum War Duration (BGE) ») de même : export
+//! `BgdDureeGuerre`, un entier, posé aux mêmes moments, et remis à 0 quand LoadScreen.lua est compilé
+//! (`oublier_duree_guerre`). Une valeur hors du menu compte pour 0 (`duree_guerre_regle`), ce qui laisse la durée du jeu (`duree_guerre` du proxy de GameCore).
+//!
 //! Une machine qui n'appliquerait pas ces correctifs ne doit pas s'annoncer : `Civ6Proxy_Version()`
 //! rend alors nil et la raison (proxy de GameCore absent, désactivé, d'une autre version que ce
 //! proxy, ou correctifs non posés, ceux de GameCore comme ceux de ce proxy : `retirer_pol`).
@@ -54,7 +58,7 @@
 use crate::options::{hks, publish_natives, push_str, Natives};
 use crate::version::{NIVEAU_DEPARTS, POL_BITS, VERSION};
 pub(crate) use crate::salon_texte::*;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 /// Correctifs POL actifs pour la partie en cours (voir l'en-tête). Désactivés tant que l'interface
@@ -118,6 +122,23 @@ static PRIORITES: AtomicBool = AtomicBool::new(false);
 
 pub fn priorites_tour() -> bool {
     PRIORITES.load(Ordering::Relaxed)
+}
+
+/// Option de partie « Minimum War Duration (BGE) » (`BGD_DUREE_GUERRE`, option_partie.lua) pour la
+/// partie chargée : une valeur du menu, ou 0 pour ne rien changer. Posée comme `PRIORITES`.
+static GUERRE: AtomicI32 = AtomicI32::new(0);
+
+pub fn duree_guerre() -> i32 {
+    GUERRE.load(Ordering::Relaxed)
+}
+
+/// Oublie la durée de la partie précédente. Appelé quand LoadScreen.lua est compilé, une fois par partie,
+/// avant le chargement de GameCore : le détour écrit la durée dans un champ du jeu qui dure toute la
+/// partie, donc un appel fait avant `LoadScreenContentReady` ne doit pas voir l'ancienne valeur (une
+/// partie solo ne passe pas par le salon). `chargement.lua` pose ensuite la vraie valeur, qui est
+/// journalisée. Analyse : analyses/duree_guerre/README.md.
+fn oublier_duree_guerre() {
+    GUERRE.store(0, Ordering::Relaxed);
 }
 
 /// Bits de `RolloverProxyStatus`, l'export d'état du proxy de GameCore (proxy/src/lib_windows.rs).
@@ -475,6 +496,20 @@ unsafe extern "C-unwind" fn lua_priorites_tour(l: *mut std::ffi::c_void) -> i32 
     0
 }
 
+/// `Civ6Proxy_DureeGuerre(valeur)`, un entier en texte : l'option de partie `BGD_DUREE_GUERRE`. Une valeur
+/// hors du menu compte pour 0. Journalisé quand elle change.
+unsafe extern "C-unwind" fn lua_duree_guerre(l: *mut std::ffi::c_void) -> i32 {
+    let texte = arg_str(l, 1).unwrap_or_default();
+    let valeur = crate::duree_guerre_regle::lire(&texte);
+    if GUERRE.swap(valeur, Ordering::Relaxed) != valeur {
+        crate::log(&format!("option : durée minimale de guerre {valeur} (0 : celle du jeu ou du mod)"));
+    }
+    if valeur == 0 && !matches!(texte.trim(), "0" | "0.0") {
+        crate::log(&format!("option : durée minimale de guerre {texte:?} refusée, celle du jeu ou du mod"));
+    }
+    0
+}
+
 /// `Civ6Proxy_PolActifs()` → 1 si les correctifs POL sont actifs sur cette machine, sinon 0.
 unsafe extern "C-unwind" fn lua_pol_state(l: *mut std::ffi::c_void) -> i32 {
     let Some(h) = hks() else { return 0 };
@@ -534,6 +569,7 @@ pub const NATIVES: Natives = &[
     (lua_fix_pol, b"Civ6Proxy_FixerPol\0"),
     (lua_fix_departs, b"Civ6Proxy_FixerDeparts\0"),
     (lua_priorites_tour, b"Civ6Proxy_PrioritesTour\0"),
+    (lua_duree_guerre, b"Civ6Proxy_DureeGuerre\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
     (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
     (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
@@ -555,6 +591,7 @@ const CHARGEMENT_NATIVES: Natives = &[
     (lua_fix_pol_bits, b"Civ6Proxy_FixerPolBits\0"),
     (lua_partie_reseau, b"Civ6Proxy_PartieReseau\0"),
     (lua_priorites_tour, b"Civ6Proxy_PrioritesTour\0"),
+    (lua_duree_guerre, b"Civ6Proxy_DureeGuerre\0"),
 ];
 const PARTIE_NATIVES: Natives = &[
     (lua_log, b"Civ6Proxy_Journal\0"),
@@ -609,6 +646,7 @@ pub unsafe fn prepare(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
 
 /// Appelée par l'accroche sur LoadScreen.lua.
 pub unsafe fn prepare_chargement(l: *mut std::ffi::c_void, src: &[u8]) -> Vec<u8> {
+    oublier_duree_guerre();
     publish_natives(l, CHARGEMENT_NATIVES, "chargement");
     patch_load_screen_lua(src)
 }
@@ -738,6 +776,15 @@ mod tests {
         assert!(bge_actif(Ok(("mode=coalesce\n".into(), true))));
         assert!(!bge_actif(Ok(("actif=off\n".into(), true))), "désactivé");
         assert!(!bge_actif(Ok((String::new(), false))), "proxy de GameCore absent");
+    }
+
+    /// Compiler LoadScreen.lua oublie la durée de guerre de la partie précédente.
+    #[test]
+    fn duree_guerre_oubliee_au_chargement() {
+        GUERRE.store(10, Ordering::Relaxed);
+        // Hors du jeu, HavokScript est absent : les natives ne sont pas posées, l'état n'est pas lu.
+        unsafe { prepare_chargement(std::ptr::null_mut(), b"Initialize();") };
+        assert_eq!(duree_guerre(), 0);
     }
 
     #[test]

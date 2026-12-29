@@ -544,8 +544,8 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
     la fin de `LoadScreen.lua`, le met à 1 : une seule machine, rien à désynchroniser ;
   - en réseau, rien d'autre ne le change jusqu'au prochain salon.
 - **Les bits des correctifs POL.** Les correctifs POL que tous les portages n'ont pas ont un bit
-  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, posés
-  seulement avec `macos_essai=on` ou une fois dans `MAC_SANS_ESSAI`).
+  chacun (`POL_BIT_*` et `POL_BITS`, proxy/src/version.rs ; le Mac a ceux de ses portages, en
+  arm64, posés quand ils sont dans `MAC_SANS_ESSAI` : tous depuis le 2026-12-29).
   Chaque machine écrit `BGD_POL_BITS = "<ses bits>#<son jeton personnel>"` ; une machine sans la
   native `Civ6Proxy_PolBits` (un Mac qui ne pose aucun bit) n'en écrit pas et efface celle d'une
   session précédente.
@@ -555,7 +555,7 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   (salon, compte à rebours, `chargement.lua`, tous en solo et en hotseat). À l'écran de chargement,
   chaque machine reprend les bits du dernier verdict de l'hôte, plus bas ou plus haut : un joueur
   connecté pendant le lancement peut encore les baisser chez l'hôte. Avec un Mac dans le salon, ceux
-  qu'il ne pose pas sont coupés pour tous (tous sans `macos_essai=on` ni `MAC_SANS_ESSAI`) et les
+  qu'il ne pose pas sont coupés pour tous (tous avec un Mac Intel sans `macos_essai=on`) et les
   autres correctifs POL restent actifs. Une migration d'hôte en partie : le nouvel hôte récrit ce
   verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
   écrit les siens. Un client efface les verdicts restés dans son
@@ -568,6 +568,14 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   rechargement de tous. Toujours 0 en solo, en hotseat et en PlayByCloud. L'empreinte des réglages
   (`BGD.Empreinte`) ne compte cette clé que cochée : une version qui ne la connaît pas garde la même
   empreinte tant que l'option est décochée.
+- **L'option « Minimum War Duration (BGE) »** (`BGD_DUREE_GUERRE`, un menu déroulant, figée au lancement).
+  `BgdDureeGuerre`, export de ce proxy, rend la valeur choisie pour la partie chargée, 0 pour laisser celle du jeu
+  ou du mod. L'interface la tient à jour par `Civ6Proxy_DureeGuerre`, aux mêmes moments que la précédente ; le proxy
+  la remet aussi à 0 quand `LoadScreen.lua` est compilé, avant le chargement de GameCore. Une valeur hors du
+  menu compte pour 0. Dans l'empreinte des réglages, 0 et une clé absente ne comptent pas, et 10,
+  10.0 et « 10 » s'écrivent pareil. Sa durée pour chaque preset de Multiplayer Helper est dans la table
+  `PRESETS_GUERRE` d'`option_partie.lua`, toutes à 0 pour l'instant. Analyse :
+  [duree_guerre](../analyses/duree_guerre/README.md). Pas encore essayé en partie.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
@@ -1189,9 +1197,8 @@ diagnostic) :
   chemin d'origine, comme tout en solo, en hotseat, en PlayByCloud et hors POL. Une machine où il ne
   se pose pas n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `Lua listeners: ...`.
   Mac (arm64) : [macos_ecouteurs_lua](src/macos_ecouteurs_lua.rs), même règle
-  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), pas encore essayé avec un PC : posé seulement
-  avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI` (journal du Mac :
-  `ordre des écouteurs Lua (macos_essai) : …`).
+  ([ecouteurs_lua_regle](src/ecouteurs_lua_regle.rs)), posé par défaut (`MAC_SANS_ESSAI`),
+  pas encore essayé avec un PC (journal du Mac : `ordre des écouteurs Lua : …`).
 - [attente_ecouteurs](src/attente_ecouteurs.rs), POL à bit, en partie réseau : les écouteurs Lua de
   `CityProductionChanged`, `ImprovementAddedToMap` et `PlayerTurnDeactivated` tournent juste après le
   message de GameCore qui a lancé leur événement. Le jeu range ces événements dans une file que le
@@ -1218,9 +1225,9 @@ diagnostic) :
   et rien n'est retenu avant la première distribution vue. Une machine où il ne se pose pas
   n'annonce pas les correctifs POL (`salon::retirer_pol`). Journal : `event wait: ...`. Mac (arm64) :
   [macos_attente_ecouteurs](src/macos_attente_ecouteurs.rs), avec `messages_retenus_mac` du proxy de
-  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), pas encore essayé
-  avec un PC : posé seulement avec `macos_essai=on`, ou une fois son bit dans `MAC_SANS_ESSAI`
-  (journal du Mac : `attente des écouteurs (macos_essai) : …`).
+  GameCore, même règle ([attente_ecouteurs_regle](src/attente_ecouteurs_regle.rs)), posé par
+  défaut (`MAC_SANS_ESSAI`), pas encore essayé avec un PC (journal du Mac :
+  `attente des écouteurs : …`).
 - [relecture_sur_place](src/relecture_sur_place.rs), client seulement, avec un réglage
   (`relecture_fidele`, options avancées, section Performances, comme `relecture` dans le proxy de GameCore ; pas POL) :
   quand l'hôte renvoie en données de création une archive que le client a déjà, le client ne relit
@@ -1689,12 +1696,14 @@ cd startup_proxy && cargo build --release
   ```
 - Le bloc des options de partie « No First/Last moves (BGE) » (cochée par défaut) et « Disable
   Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous), des signaux d'équipe et de
-  « Fair Wonders & Great People (BGE) » (décochées par défaut) (`option_partie.lua`, à la
-  fin de `SetupParameters.lua`) : lignes ajoutées à `Parameters` avant chaque lecture des options,
+  « Fair Wonders & Great People (BGE) » (décochées par défaut), et des délégations des coéquipiers
+  acceptées (cochée) (`option_partie.lua`, à la fin de
+  `SetupParameters.lua`) : lignes ajoutées à `Parameters` avant chaque lecture des options,
   sans doublon, valeur par défaut remise sur une ligne d'une version précédente, cache vidé,
   libellés français et anglais, écriture refusée sans casser l'écran ; options grisées chez un hôte
   dont BetterGameExperience est désactivé (`actif=off` ou proxy de GameCore absent, native
-  `Civ6Proxy_Actif()`), les autres options intactes, règle du jeu gardée chez les clients. Voir
+  `Civ6Proxy_Actif()`), les autres options intactes, règle du jeu gardée chez les clients. « Minimum War
+  Duration (BGE) » : menu, valeurs entières, presets, clé absente, correctifs POL perdus. Voir
   [depart_tour/README.md](../depart_tour/README.md).
 
   ```bash

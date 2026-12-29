@@ -250,7 +250,11 @@ fn fnv(octets: &[u8]) -> u64 {
 }
 
 unsafe fn conforme(at: usize, f: &Fonction) -> Result<(), String> {
-    if fnv(std::slice::from_raw_parts(at as *const u8, f.taille)) != f.empreinte {
+    let mut octets = std::slice::from_raw_parts(at as *const u8, f.taille).to_vec();
+    if f.adresse == JEU.vidange.adresse {
+        super::messages_retenus::rendre_test(&mut octets);
+    }
+    if fnv(&octets) != f.empreinte {
         return Err(format!("version inattendue ({:#x}), aucun détour", f.adresse));
     }
     Ok(())

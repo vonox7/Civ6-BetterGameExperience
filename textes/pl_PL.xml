@@ -230,6 +230,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_AIDE" Language="pl_PL">
 			<Text>Znaczniki i ich lista nie są już przebudowywane, gdy nic się nie zmieniło: mniej spowolnień w trybie wieloosobowym.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_NOM" Language="pl_PL">
+			<Text>Skróty klawiszowe znaczników mapy</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_UI_EPINGLES_TOUCHES_AIDE" Language="pl_PL">
+			<Text>Shift+A otwiera okno znacznika dla pola pod kursorem, Shift+D usuwa twój znacznik z tego pola, a Shift+S ukrywa lub pokazuje wszystkie znaczniki. W tym oknie podwójne kliknięcie ikony zatwierdza wybór. To klawisze z Detailed Map Tacks, który po włączeniu używa własnych skrótów. Ukrycie znaczników zmienia tylko twój ekran.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_UI_CARTE_ENTIERE_NOM" Language="pl_PL">
 			<Text>Cała mapa od początku</Text>
 		</Row>
@@ -533,8 +539,23 @@
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="pl_PL">
 			<Text>Ukrywa przed wszystkimi graczami zaawansowane wskaźniki BetterGameExperience: nauka i kultura już włożone oraz całkowity koszt bieżącej technologii i idei (x/y), nauka i kultura zachowane jako nadwyżka (+z) oraz produkcja zachowana przez miasta. Domyślnie wyłączone.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_NOM" Language="pl_PL">
+			<Text>Przyjmowanie delegacji sojuszników z drużyny (BGE)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="pl_PL">
+			<Text>W grach drużynowych delegacja wysłana przez sojusznika z drużyny sterowanego przez człowieka jest od razu przyjmowana, bez otwierania ekranu przywódcy, u wszystkich graczy z BetterGameExperience. Delegacje od SI lub innych drużyn oraz wszystkie inne prośby otwierają ekran jak dotąd. Domyślnie włączone.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pl_PL">
 			<Text>Gdy kilku graczy kończy ten sam cud świata przy tej samej zmianie tury, otrzymuje go ten, kto ma największą nadwyżkę produkcji. Podobnie wielki człowiek jest proponowany graczowi, który ma najwięcej punktów. Zwycięstwo kulturowe jest sprawdzane tylko raz, gdy wszyscy gracze otrzymają kulturę i turystykę z danej tury; jeśli warunek spełnia kilku graczy, wygrywa ten z największą przewagą liczby turystów. Bez tej opcji gra kieruje się kolejnością w lobby; z nią ta kolejność rozstrzyga tylko remisy. Wszyscy gracze muszą mieć BetterGameExperience w tej samej wersji. Trzeba ją wybrać przed rozpoczęciem gry. Domyślnie wyłączona.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_AIDE" Language="pl_PL">
+			<Text>Minimalny czas trwania wojny, zanim będzie można zawrzeć pokój. Wartości podano dla szybkości sieciowej; przy innych szybkościach czas zależy od szybkości gry. 8 tur to wartość z podstawowej gry, a 12 z Better Balanced Game (BBG). „Domyślnie” zachowuje wartość z gry lub jej modów. Wszyscy gracze muszą mieć BetterGameExperience w tej samej wersji; w przeciwnym razie ta opcja nie działa. Trzeba ją wybrać przed rozpoczęciem gry: później nie można jej zmienić.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_DEFAUT" Language="pl_PL">
+			<Text>Domyślnie (wartość z gry lub moda)</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_GUERRE_TOURS" Language="pl_PL">
+			<Text>Tury: {1} (szybkość sieciowa)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="pl_PL">
 			<Text>Wszyscy gracze mają BetterGameExperience {1}: poprawki POL włączone.</Text>

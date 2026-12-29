@@ -12,6 +12,8 @@
 --                                         ni PlayByCloud), lu par le proxy de GameCore
 --   Civ6Proxy_PrioritesTour(actif)     -> 1 si l'option de partie BGD_PRIORITES_TOUR est cochée
 --                                         (option_partie.lua), lu par le proxy de GameCore
+--   Civ6Proxy_DureeGuerre(valeur)      -> valeur de l'option de partie BGD_DUREE_GUERRE, un entier en
+--                                         texte ("0" : ne rien changer), lue par le proxy de GameCore
 -- Une partie qui n'est pas en réseau (solo, hotseat) ne tourne que sur cette machine : rien à
 -- désynchroniser, les correctifs POL y sont actifs. En réseau, c'est le salon qui a décidé
 -- (salon.lua).
@@ -100,6 +102,33 @@ local function BGD_PrioritesDuChargement()
 	end
 end
 
+-- Option de partie « Minimum War Duration (BGE) » : un entier, à part du reste et posé à chaque
+-- chargement comme la précédente. 0 hors réseau en direct, option absente ou laissée par défaut ; le
+-- proxy refuse toute valeur hors du menu (proxy/src/duree_guerre_regle.rs). Passée en texte entier :
+-- HavokScript peut écrire 10 « 10.0 ».
+local function BGD_GuerreDuChargement()
+	if Civ6Proxy_DureeGuerre == nil then return; end
+	local ok, texte = pcall(function()
+		if not GameConfiguration.IsNetworkMultiplayer() or GameConfiguration.IsPlayByCloud()
+			or GameConfiguration.IsHotseat() then return "0"; end
+		local v = GameConfiguration.GetValue("BGD_DUREE_GUERRE");
+		local n = tonumber(v);
+		if n == nil or n % 1 ~= 0 then return "0"; end
+		return string.format("%d", n);
+	end);
+	Civ6Proxy_DureeGuerre(ok and texte or "0");
+	if not ok and Civ6Proxy_Journal ~= nil then
+		Civ6Proxy_Journal("chargement : option BGD_DUREE_GUERRE illisible, valeur par défaut : " .. tostring(texte));
+	end
+end
+-- Le proxy remet cette valeur à 0 quand il compile ce fichier, une fois par partie, avant les
+-- événements plus bas. Si le jeu recharge à chaud ses fichiers d'interface pendant une partie (jamais vu
+-- dans les journaux relevés), ces événements ne reviennent pas : la valeur est reposée tout de suite.
+do
+	local ok, aChaud = pcall(function() return ContextPtr:IsHotLoad(); end);
+	if ok and aChaud then BGD_GuerreDuChargement(); end
+end
+
 if Civ6Proxy_FixerPol ~= nil then
 	local dit, ditDeparts, ditBits = false, false, nil;
 	local function BGD_PolDuChargement()
@@ -147,10 +176,12 @@ if Civ6Proxy_FixerPol ~= nil then
 	Events.LoadScreenContentReady.Add(function()
 		dit, ditDeparts, ditBits = false, false, nil;
 		BGD_PrioritesDuChargement();
+		BGD_GuerreDuChargement();
 		BGD_PolDuChargement();
 	end);
 	Events.LoadScreenClose.Add(function()
 		BGD_PrioritesDuChargement();
+		BGD_GuerreDuChargement();
 		BGD_PolDuChargement();
 	end);
 end

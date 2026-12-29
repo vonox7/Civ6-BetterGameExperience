@@ -107,6 +107,9 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   disputés au passage de tour, au plus gros excédent et au plus de points au lieu de l'ordre du salon, et
   victoire culturelle testée après la culture et le tourisme de tous (correctif POL, option de partie « Fair Wonders & Great People (BGE) » décochée par défaut, pas encore
   essayé en partie) ;
+- [duree_guerre](analyses/duree_guerre/README.md) : durée minimale d'une guerre avant la paix, choisie par
+  l'hôte (correctif POL, option de partie « Minimum War Duration (BGE) », valeur du jeu ou du mod par
+  défaut, pas encore essayé en partie) ;
 - [unites_superposees](analyses/unites_superposees/README.md) : deux unités sur la même case après
   un déplacement (analyse statique, détour POL proposé, pas encore corrigé) ou un échange d'unités
   (rapport BGE-DAA7E7, correctif POL, pas encore essayé en partie) ;
