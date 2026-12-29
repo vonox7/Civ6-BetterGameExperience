@@ -207,6 +207,9 @@ local PROXY_REGLAGES = {
 		choix = PROXY_ON_OFF },
 	{ cle = "ui_rendements", defaut = "on",
 		choix = PROXY_ON_OFF },
+	-- Rivières sans embouchure dans l'eau (src/rivieres.rs).
+	{ cle = "rivieres", defaut = "on", demarrage = true,
+		choix = PROXY_ON_OFF },
 
 	{ titre = "LOC_BGD_OPT_TITRE_MODS" },
 	{ cle = "ui_charges", defaut = "on", nouveaute_ui = true,

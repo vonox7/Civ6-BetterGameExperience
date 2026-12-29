@@ -50,7 +50,8 @@ toujours échouer la vérification.
 ### Complément du 2026-12-20 : chaque module de l'exe, DX12 et DX11
 
 Revue de tous les modules du proxy de démarrage qui touchent au code de l'exe, sur les deux exe
-Epic. Tous sont pris en charge sauf `pings` et `relink` (transport Steam) :
+Epic. Tous sont pris en charge sauf `pings` et `relink` (transport Steam), et `config_menu`, sans objet
+ici (complément du 2026-12-28) :
 
 | Module | Repérage | .54 DX12 | .54 DX11 | Test qui lit les exe .54 |
 |---|---|---|---|---|
@@ -67,6 +68,7 @@ Epic. Tous sont pris en charge sauf `pings` et `relink` (transport Steam) :
 | `logos` | import `CreateFileA` de `bink2w64.dll` | présent | présent | — (DLL, pas l'exe) |
 | `wmd` (proxy de GameCore) | table `EXES` de `wmd.rs` | CombatVisBegin `1400d14d0`, End `1400d1530` | `1400ce920`, `1400ce980` | `agencement_des_exe_installes` |
 | `pings`, `relink` | table `EXES` | **absent** | **absent** | aucune entrée ne correspond |
+| `config_menu` | motifs | **sans objet** | **sans objet** | `sites_dans_les_exes` (vérifie l'absence) |
 
 Preuves :
 
@@ -95,6 +97,30 @@ Ce qui reste :
 - **En jeu** : rien n'a été essayé dans le jeu Epic. Les vérifications sont statiques (octets,
   motifs, références) ; le comportement de chaque correctif (renvois, rechargements, synchro,
   chargement) ne se vérifie qu'en jouant, en DX12 et en DX11.
+
+### Complément du 2026-12-28 : `config_menu` n'a rien à faire dans l'exe Epic
+
+`config_menu` encadre l'appel qui, à l'arrivée au menu, écrit dans la base de localisation les textes
+du contenu téléchargé (carrousel, panthéon des défis). Son motif ne correspond à rien dans les deux
+exe Epic, DX12 et DX11, parce que ce mécanisme y manque (adresses DX12) :
+
+- **Fonctions** : ni l'appel (`1400a25af` en .58), ni la fonction appelée (`1400a2b80`), même avec un
+  motif raccourci.
+- **Chaînes** : `CarouselEntry`, `CarouselImage` et `HallOfFameBadgeEarned`, présentes dans les quatre
+  exe .58 et .74, manquent aux deux exe Epic.
+- **Étapes du cadre de mods** : la .58 rejoue `1400a2b80` puis appelle `NotifyDatabaseUpdated` en
+  trois endroits (`14024522e`, `1402489f8`, `140249444`). La .54 n'a que la notification
+  (`14021be44`, `14021f720`, `1402201ac`). Son étape de configuration (`14021a670`), presque identique
+  par ailleurs, n'a pas non plus la relecture du compteur en `+0x238` qui suit ce rejeu.
+- **Arrivée au menu** (`14008b130` en .58, `140086920` en .54) : à la place de l'attente du paquet, la
+  .54 appelle `14021c0c0`, qui existe toujours en .58 (`1402454e0`) : ce n'est donc pas la
+  fonction absente. Son rôle exact n'a pas été relevé.
+
+Pour un joueur Epic, rien n'était perdu : `config_gardee` était déjà posé, et le journal portait
+seulement, à chaque lancement, « menu texts not hooked (menu text call: 0 matches instead of 1) ».
+`config_menu` reconnaît maintenant la 1.0.12.54 et l'écrit au journal ; dans tout autre exe, un appel
+introuvable reste une erreur. Cette cause de deuxième configuration n'existe donc pas sur Epic ; pas
+vérifié en jeu.
 
 ## Vérification complète du GameCore (2026-12-20)
 
@@ -325,7 +351,8 @@ la .58.
   `reload_all`, `snapshots`, `sync_notes`, `debit_steam`, `wmd`) : toutes refusent l'exe Epic
   (« unexpected bytes », « unexpected vtable »). La vérification octet par octet tient : rien ne se
   poserait au mauvais endroit.
-- **Sites cherchés par signature** : retrouvés dans l'exe Epic DX12 ; les tests n'échouent que parce
+- **Sites cherchés par signature** : retrouvés dans l'exe Epic DX12 (sauf `config_menu`, ajouté
+  depuis : complément du 2026-12-28) ; les tests n'échouent que parce
   qu'ils attendent les adresses de la .58.
 
   | Module | Sites dans l'exe Epic DX12 |

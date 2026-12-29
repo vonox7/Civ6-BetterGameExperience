@@ -95,10 +95,12 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
         )),
         super::recherche_dirigeants::SCRIPT_SOLO => Some((super::recherche_dirigeants::patch_lua_solo(source), "configuration solo : recherche de dirigeants ajoutée")),
         super::liste_parties::SCRIPT => Some((super::liste_parties::patch_lua(source), "liste des parties : un seul affichage par image")),
-        super::salon::SCRIPT_PARTIE => Some((
-            super::depart::partie(l, super::rapport::suivi_lua(l, super::salon::partie_lua(l, source))),
-            "partie : relais du verdict, suivi des rapports de bug et départ simultané ajoutés",
-        )),
+        super::salon::SCRIPT_PARTIE => {
+            let texte = super::depart::partie(l, super::rapport::suivi_lua(l, super::salon::partie_lua(l, source)));
+            #[cfg(feature = "diag")]
+            let texte = super::priorites_diag::partie(l, texte);
+            Some((texte, "partie : relais du verdict, suivi des rapports de bug et départ simultané ajoutés"))
+        }
         super::rapport::SCRIPT => Some((super::rapport::menu_lua(l, source), "rapport : bouton « Signaler un bug » du menu Échap ajouté")),
         super::rapport::SCRIPT_MENU => Some((super::rapport::menu_principal(l, source), "menu principal : version de BGE ajoutée")),
         super::background_saves::PANEL => super::background_saves::panel_lua(l, source).map(|t| (t, "background saves: message for a lost autosave")),

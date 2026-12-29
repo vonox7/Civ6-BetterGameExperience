@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="en_US">
 			<Text>The top bar updates after a governor title, a governor move or a great person, without changing a citizen. Display only: no desync.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="en_US">
+			<Text>Draw every river in 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="en_US">
+			<Text>Some rivers exist in the game but are missing from the 3D map: those that do not end in water, or whose mouth is hidden by a flaw of the map script. They are now drawn. The end of such a river may reach into a land tile. Display only: no desync, no effect on the game. Takes effect at the next game launch.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="en_US">
 			<Text>Repaired data read back exactly</Text>
 		</Row>
@@ -526,6 +532,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="en_US">
 			<Text>Hides BetterGameExperience's advanced indicators for every player: science and culture already put in and total cost of the current technology and civic (x/y), science and culture kept in excess (+z), and the production stored by cities. Off by default.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="en_US">
+			<Text>When several players finish the same world wonder at the same turn change, it goes to the one with the most excess production. Likewise, a Great Person is offered to the player with the most points. Without this option, the game follows the lobby order; with it, that order is only used to break ties. Every player needs BetterGameExperience, at the same version. Must be chosen before the game is launched. Off by default.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="en_US">
 			<Text>All players have BetterGameExperience {1}: POL fixes enabled.</Text>

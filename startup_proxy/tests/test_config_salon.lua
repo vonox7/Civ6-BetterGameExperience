@@ -299,6 +299,45 @@ do
 	check((lobby.machines[1].log or ""):find("BGD_TEAM_PINGS=nnil;Game%.CITY_STATE_COUNT=") ~= nil, "ordre de la requête gardé");
 end
 
+-- « Fair Wonders & Great People (BGE) » n'entre dans l'empreinte que cochée : une version de BGE qui
+-- ne connaît pas l'option (0.17.0) garde la même empreinte que l'hôte tant qu'elle est décochée.
+do
+	local AVEC = { { ConfigurationGroup = "Game", ConfigurationId = "BGD_PRIORITES_TOUR" },
+		{ ConfigurationGroup = "Game", ConfigurationId = "CITY_STATE_COUNT" },
+		{ ConfigurationGroup = "Map", ConfigurationId = "MAP_SIZE" } };
+	-- `ancien` : le client compte ses clés comme la 0.17.0, sans rien savoir de l'option.
+	local function Salon(valeur, ancien)
+		local lobby = NewLobby(2);
+		lobby.machines[0].env.DB.ConfigurationQuery = function() return AVEC; end
+		lobby.machines[0].game.BGD_PRIORITES_TOUR = valeur;
+		lobby.open();
+		if ancien then
+			-- L'ancienne empreinte : celle d'une configuration qui n'a pas la clé.
+			local env = lobby.machines[1].env;
+			local lire = env.GameConfiguration.GetValue;
+			env.GameConfiguration.GetValue = function(k) if k ~= "BGD_PRIORITES_TOUR" then return lire(k); end end
+		end
+		lobby.pret(0, true);
+		lobby.tic(6);
+		return lobby;
+	end
+	for _, v in ipairs({ "absente", false, 0 }) do
+		local valeur = v;
+		if v == "absente" then valeur = nil; end
+		check(#Rouges(Salon(valeur, true)) == 0, "option " .. tostring(v) .. " : même empreinte qu'une version sans l'option");
+	end
+	check(#Rouges(Salon(true, false)) == 0, "option cochée, même version : même empreinte");
+	check(#Rouges(Salon(true, true)) == 1, "option cochée, version sans l'option : réglages différents");
+	-- La cocher retire le « Prêt » des autres : les réglages ont changé.
+	local lobby = NewLobby(2);
+	lobby.open();
+	lobby.machines[0].env.Network.BroadcastGameConfig();
+	lobby.pret(1, true);
+	lobby.machines[0].game.BGD_PRIORITES_TOUR = true;
+	lobby.machines[0].env.Network.BroadcastGameConfig();
+	check(not lobby.estPret(1), "option cochée par l'hôte : Bob n'est plus prêt");
+end
+
 if failures == 0 then
 	print("config salon : tous les tests passent");
 else

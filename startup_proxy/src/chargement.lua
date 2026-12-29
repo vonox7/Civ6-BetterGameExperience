@@ -10,6 +10,8 @@
 --   Civ6Proxy_Journal(texte)           -> écrit dans RolloverProxy.log
 --   Civ6Proxy_PartieReseau(actif)      -> 1 pour une partie en réseau en direct (ni solo, ni hotseat,
 --                                         ni PlayByCloud), lu par le proxy de GameCore
+--   Civ6Proxy_PrioritesTour(actif)     -> 1 si l'option de partie BGD_PRIORITES_TOUR est cochée
+--                                         (option_partie.lua), lu par le proxy de GameCore
 -- Une partie qui n'est pas en réseau (solo, hotseat) ne tourne que sur cette machine : rien à
 -- désynchroniser, les correctifs POL y sont actifs. En réseau, c'est le salon qui a décidé
 -- (salon.lua).
@@ -78,6 +80,26 @@ local function BGD_PolBitsAuLancement()
 	return tonumber(bits);
 end
 
+-- Option de partie « Fair Wonders & Great People (BGE) ». Elle change la simulation : toutes les machines
+-- la lisent dans la configuration de la partie, la même pour toutes, avant le premier ordre du jeu
+-- (les messages reçus pendant le chargement attendent sa fin). Posée à chaque chargement, à 0 aussi :
+-- hors réseau en direct, option absente ou décochée. À part du reste, dont une erreur ne doit pas la
+-- laisser à la valeur de la partie précédente.
+local function BGD_PrioritesDuChargement()
+	if Civ6Proxy_PrioritesTour == nil then return; end
+	local ok, cochee = pcall(function()
+		if not GameConfiguration.IsNetworkMultiplayer() or GameConfiguration.IsPlayByCloud()
+			or GameConfiguration.IsHotseat() then return false; end
+		-- Passer par une variable : GetValue d'une clé absente ne rend aucune valeur.
+		local v = GameConfiguration.GetValue("BGD_PRIORITES_TOUR");
+		return v == true or v == 1;
+	end);
+	Civ6Proxy_PrioritesTour((ok and cochee) and 1 or 0);
+	if not ok and Civ6Proxy_Journal ~= nil then
+		Civ6Proxy_Journal("chargement : option BGD_PRIORITES_TOUR illisible, décochée : " .. tostring(cochee));
+	end
+end
+
 if Civ6Proxy_FixerPol ~= nil then
 	local dit, ditDeparts, ditBits = false, false, nil;
 	local function BGD_PolDuChargement()
@@ -124,7 +146,11 @@ if Civ6Proxy_FixerPol ~= nil then
 	end
 	Events.LoadScreenContentReady.Add(function()
 		dit, ditDeparts, ditBits = false, false, nil;
+		BGD_PrioritesDuChargement();
 		BGD_PolDuChargement();
 	end);
-	Events.LoadScreenClose.Add(BGD_PolDuChargement);
+	Events.LoadScreenClose.Add(function()
+		BGD_PrioritesDuChargement();
+		BGD_PolDuChargement();
+	end);
 end

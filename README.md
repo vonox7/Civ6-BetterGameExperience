@@ -135,6 +135,12 @@ launching. Every player needs BetterGameExperience, at the same version.
 no player sees the research and civic progress (**x/y (+z)**) or the stored production of cities,
 whatever their own settings.
 
+**Fair Wonders & Great People (BGE)** is unticked by default. When several players finish the same world
+wonder at the same turn change, it goes to the one with the most excess production, and a Great Person is
+offered to the player with the most points. Without it, the game follows the lobby order; with it, that
+order only breaks ties. The host must tick it before launching, and every player needs
+BetterGameExperience, at the same version.
+
 **Team pings (BGE)** is off by default for new network games. The host can turn it on in game setup.
 It uses the same lobby version check as No First/Last moves, including connected observers.
 The host must select it before starting the game; it is locked for games already started,

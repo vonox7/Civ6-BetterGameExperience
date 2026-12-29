@@ -759,6 +759,11 @@ unsafe extern "C" fn hook_loadbuffer(l: *mut c_void, buf: *const u8, size: usize
         Some(Err(e)) => log(&format!("ui : {chunk} : reprise de mod laissée de côté : {e}")),
         None => {}
     }
+    #[cfg(feature = "diag")]
+    if let Some(t) = crate::priorites_diag::ajouter(l, &chunk, text.as_deref().unwrap_or(src)) {
+        text = Some(t);
+        what.push("départages annoncés dans le chat (diagnostic)".into());
+    }
     if let Some(t) = patch_equipes(text.as_deref().unwrap_or(src)) {
         text = Some(t);
         what.push("équipes absentes de Teams tolérées".into());

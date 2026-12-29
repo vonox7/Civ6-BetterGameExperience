@@ -74,6 +74,7 @@ mod vsync;
 mod fin_chargement;
 mod pool;
 mod remap_leger;
+mod rivieres;
 mod presets_mph;
 mod presets_texte;
 #[cfg(feature = "diag")]
@@ -135,6 +136,13 @@ pub extern "system" fn BgdEvenementsEnAttente() -> u32 {
 #[no_mangle]
 pub extern "system" fn BgdEvenementsNouvellePartie() {
     attente_ecouteurs::nouvelle_partie()
+}
+
+/// Export lu par le proxy de GameCore (`priorites`) : 1 si l'option de partie `BGD_PRIORITES_TOUR` est
+/// cochée pour la partie chargée (voir `salon`).
+#[no_mangle]
+pub extern "system" fn BgdPrioritesTour() -> u32 {
+    salon::priorites_tour() as u32
 }
 
 /// Exports lus par le proxy de GameCore (`executions`) : le compteur des messages qu'il exécute, et
@@ -276,6 +284,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, _reserv
             fin_chargement::install(exe_base);
             pool::install(exe_base);
             remap_leger::install(exe_base);
+            rivieres::install(exe_base);
             #[cfg(feature = "diag")]
             zones::install();
             // Après les modules du contrôle de synchro : leurs recherches lisent intactes les fonctions

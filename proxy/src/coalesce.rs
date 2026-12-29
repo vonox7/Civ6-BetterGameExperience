@@ -15,7 +15,8 @@
 //!
 //! Le détour de la passe est aussi posé pour `rendements_empire` (`ui_rendements=on`), même en
 //! mode Off ou avec `portee=cascade` : il appelle alors seulement `rendements_empire::after_step`
-//! à la fin de la passe la plus externe.
+//! à la fin de la passe la plus externe. De même pour `priorites`, qui a besoin de savoir si une passe
+//! est en cours (`in_step`), quand elle commence et quand elle finit.
 //!
 //! L'état de portée est un statique protégé par un verrou, rattaché au thread qui l'a ouverte :
 //! pas de `thread_local!`, dont les destructeurs survivraient au déchargement du proxy.
@@ -93,7 +94,7 @@ static TRAMP_DECLARE: AtomicUsize = AtomicUsize::new(0);
 static TRAMP_STEP: AtomicUsize = AtomicUsize::new(0);
 /// Base de l'originale une fois les détours posés, pour les retirer au déchargement.
 static HOOKED_BASE: AtomicUsize = AtomicUsize::new(0);
-/// Le détour de la passe n'est posé qu'avec `portee=message`.
+/// Le détour de la passe est posé : avec `portee=message`, ou pour `rendements_empire` et `priorites`.
 static STEP_HOOKED: AtomicU8 = AtomicU8::new(0);
 
 fn mode() -> Mode {
@@ -227,7 +228,8 @@ unsafe extern "system" fn hook_declare_war(this: usize, target: usize, reason: u
     leave();
 }
 
-/// Passes de `Game_Processor` en cours : `rendements_empire` n'agit qu'à la fin de la plus externe.
+/// Passes de `Game_Processor` en cours : `rendements_empire` et `priorites` n'agissent qu'aux bornes de
+/// la plus externe.
 static STEP_DEPTH: AtomicU32 = AtomicU32::new(0);
 
 /// Vrai pendant une passe de `Game_Processor` (détour posé).
@@ -235,12 +237,24 @@ pub fn in_step() -> bool {
     STEP_DEPTH.load(Ordering::Relaxed) != 0
 }
 
+/// Le détour de la passe est posé : `in_step` est fiable.
+pub fn step_hooked() -> bool {
+    STEP_HOOKED.load(Ordering::Relaxed) != 0
+}
+
 unsafe extern "system" fn hook_step(a: usize, b: usize, c: usize, d: usize) -> usize {
     let f: StepFn = std::mem::transmute(TRAMP_STEP.load(Ordering::Relaxed));
-    // Le détour sert aussi à `rendements_empire` : la portée n'est ouverte qu'avec `portee=message`.
+    // Le détour sert aussi à `rendements_empire` et à `priorites` : la portée n'est ouverte qu'avec
+    // `portee=message`.
     let scoped = mode() != Mode::Off && scope() == Scope::Message && enter(false);
-    STEP_DEPTH.fetch_add(1, Ordering::Relaxed);
+    if STEP_DEPTH.fetch_add(1, Ordering::Relaxed) == 0 {
+        crate::priorites::avant_passe();
+    }
     let r = f(a, b, c, d);
+    // Encore dans la passe et dans la portée : ce qui y est fait suit le même chemin que le reste.
+    if STEP_DEPTH.load(Ordering::Relaxed) == 1 {
+        crate::priorites::apres_passe();
+    }
     if scoped {
         leave();
     }
@@ -324,13 +338,15 @@ unsafe fn finish(p: Pending) {
 
 /// Appelé quand l'originale vient d'être chargée, avant le premier appel relayé.
 pub unsafe fn on_gamecore_loaded(base: usize) {
-    let refresh = crate::rendements_empire::enabled();
+    // `priorites` est un correctif POL : il lui faut la passe quels que soient les réglages du joueur, et son
+    // option de partie n'est pas encore connue.
+    let refresh = crate::rendements_empire::enabled() || crate::priorites::enabled();
     if mode() == Mode::Off {
         if !refresh {
             log("originale chargée, mode Off : aucun détour");
             return;
         }
-        // Seule la passe est détournée, pour `rendements_empire`.
+        // Seule la passe est détournée, pour `rendements_empire` et `priorites`.
         if let Err(e) = patch::check(base, &[STEP]) {
             log(&format!("originale chargée en {base:#x}, mode Off, passe inattendue, aucun détour : {e}"));
             return;
@@ -340,7 +356,7 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
                 TRAMP_STEP.store(t, Ordering::Relaxed);
                 STEP_HOOKED.store(1, Ordering::Relaxed);
                 HOOKED_BASE.store(base, Ordering::Relaxed);
-                log(&format!("originale chargée en {base:#x}, mode Off : seule la passe est détournée (rendements d'empire)"));
+                log(&format!("originale chargée en {base:#x}, mode Off : seule la passe est détournée (rendements d'empire, priorités du tour)"));
             }
             Err(e) => log(&format!("échec de la pose du détour de la passe : {e}")),
         }

@@ -46,6 +46,10 @@ mod pol;
 mod ports;
 mod production_calcul;
 mod production_modifiers;
+mod priorites;
+#[cfg(feature = "diag")]
+mod priorites_diag;
+mod priorites_regle;
 mod progression_unites;
 mod progression_unites_regle;
 mod relecture;
@@ -321,6 +325,9 @@ pub(crate) fn read_config() {
             if let Some(v) = line.trim().strip_prefix("progression_unites=") {
                 progression_unites::set_enabled(v.trim() != "off");
             }
+            if let Some(v) = line.trim().strip_prefix("priorites_tour=") {
+                priorites::set_enabled(v.trim() != "off");
+            }
         }
         if let Some(v) = line.trim().strip_prefix("relecture_fidele=") {
             relecture::set_enabled(v.trim() != "off");
@@ -408,6 +415,7 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             ports::on_proxy_unload();
             production_modifiers::on_proxy_unload();
             progression_unites::on_proxy_unload();
+            priorites::on_proxy_unload();
             fin_tour::on_proxy_unload();
             drop_slot::on_proxy_unload();
             absent_reactivation::on_proxy_unload();

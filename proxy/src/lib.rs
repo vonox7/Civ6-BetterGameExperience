@@ -20,7 +20,8 @@
 //! Les réglages de diagnostic `ui_journal`, `ui_mesure_epingles` et `ui_diag_accords` ne sont lus
 //! qu'avec la feature `diag` (builds locaux) : la release l'omet, ils y restent sur off. De même pour
 //! `unites_promises=on|count|off`, `visibilite_chargee`, `ecouteurs_charges`,
-//! `preferences_chargees`, `vision_guerre` et `progression_unites` (correctifs POL, toujours actifs en release, sans réglage joueur). Journal :
+//! `preferences_chargees`, `vision_guerre` et `progression_unites` (correctifs POL, toujours actifs en release, sans réglage joueur)
+//! et pour `priorites_tour` (en release, seule l'option de partie `BGD_PRIORITES_TOUR` en décide). Journal :
 //! `%LOCALAPPDATA%\Civ6RolloverProxy\RolloverProxy.log`, hors du dossier Logs du jeu.
 //!
 //! Sous macOS, le crate se réduit à [`macos`] : voir analyses/macos/README.md.

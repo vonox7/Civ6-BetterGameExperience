@@ -101,6 +101,12 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   [lentille du colon](analyses/filtre_colon/README.md) vidée par une ville fondée,
   [Entrée](analyses/raccourci_entree/README.md) active une fois retirée des touches,
   [zone de déplacement](analyses/quartier_capture_mouvements/README.md) sur un quartier ennemi ;
+- [batiments_exclusifs](analyses/batiments_exclusifs/README.md) : production perdue en passant d'un
+  bâtiment à son exclusif (caserne et écurie), cause et correctif proposé, pas corrigé ;
+- [priorites_tour](analyses/priorites_tour/README.md) : merveilles mondiales et personnages illustres
+  disputés au passage de tour, au plus gros excédent et au plus de points au lieu de l'ordre du salon
+  (correctif POL, option de partie « Fair Wonders & Great People (BGE) » décochée par défaut, pas encore
+  essayé en partie) ;
 - [unites_superposees](analyses/unites_superposees/README.md) : deux unités sur la même case après
   un déplacement (analyse statique, détour POL proposé, pas encore corrigé) ou un échange d'unités
   (rapport BGE-DAA7E7, correctif POL, pas encore essayé en partie) ;
@@ -108,6 +114,10 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
   rechargement, causés par le correctif « améliorations mémorisées » de la 0.14.0 (rapports
   BGE-2C7D19, BGE-E8B107, BGE-93D8D4 ; analyse statique, fonctions retrouvées sur .58 et .74, pas
   encore corrigé) ;
+- [rivieres_invisibles](analyses/rivieres_invisibles/README.md) : rivières présentes dans la partie
+  mais absentes de la vue 3D, quand elles ne finissent pas dans l'eau ou qu'une arête parasite du
+  script de carte masque leur embouchure (rapports BGE-0D5C24, BGE-F88DE3 ; corrigé dans le proxy de
+  démarrage, `rivieres`, Windows et macOS ; essayé en jeu le 2026-12-29, pas sur un Mac) ;
 - [gamecore_2024](analyses/gamecore_2024/README.md) : GameCore du 2024-06-26 refusé avec l'exe
   1.0.12.58 depuis la 0.14.0 (aucun correctif posé, signaux `.bgd_` visibles dans le chat), et
   correctifs POL annoncés à tort à la première partie ; même code que celui de la .58, accepté et

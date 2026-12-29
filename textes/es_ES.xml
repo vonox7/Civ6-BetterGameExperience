@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="es_ES">
 			<Text>La barra superior se actualiza tras un título de gobernador, un traslado de gobernador o un gran personaje, sin mover a ningún ciudadano. Solo visualización: sin desincronización.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="es_ES">
+			<Text>Dibujar todos los ríos en 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="es_ES">
+			<Text>Algunos ríos existen en la partida pero faltan en el mapa 3D: los que no terminan en el agua o cuya desembocadura queda oculta por un fallo del script del mapa. Ahora se dibujan. El extremo de uno de estos ríos puede adentrarse en una casilla de tierra. Solo visualización: sin desincronización ni efecto en la partida. Se aplica en el próximo inicio del juego.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="es_ES">
 			<Text>Datos reparados releídos tal cual</Text>
 		</Row>
@@ -526,6 +532,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="es_ES">
 			<Text>Oculta a todos los jugadores los indicadores avanzados de BetterGameExperience: ciencia y cultura ya invertidas y coste total de la tecnología y el principio actuales (x/y), ciencia y cultura guardadas como excedente (+z), y la producción que guardan las ciudades. Desactivada por defecto.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="es_ES">
+			<Text>Cuando varios jugadores terminan la misma maravilla mundial en el mismo cambio de turno, se la lleva el que tiene más producción sobrante. Del mismo modo, un gran personaje se ofrece al jugador con más puntos. Sin esta opción, el juego sigue el orden de la sala; con ella, ese orden solo sirve para desempatar. Todos los jugadores necesitan BetterGameExperience, en la misma versión. Debe elegirse antes de iniciar la partida. Desactivada por defecto.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="es_ES">
 			<Text>Todos los jugadores tienen BetterGameExperience {1}: correcciones POL activas.</Text>

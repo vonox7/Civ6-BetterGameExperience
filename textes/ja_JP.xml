@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="ja_JP">
 			<Text>総督の称号、総督の移動、偉人の後に、市民を動かさなくても上部バーが更新されます。表示のみで、同期ずれは起きません。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="ja_JP">
+			<Text>すべての川を3Dで描画</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="ja_JP">
+			<Text>ゲーム上は存在するのに3Dマップに表示されない川があります。水域で終わらない川や、マップスクリプトの不具合で河口が隠れている川です。これらも描画されるようになります。こうした川の先端は陸地のタイルに入り込むことがあります。表示のみで、同期ずれは起きず、ゲームには影響しません。次回のゲーム起動時に有効になります。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="ja_JP">
 			<Text>修復データを正確に再読み込み</Text>
 		</Row>
@@ -526,6 +532,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="ja_JP">
 			<Text>全プレイヤーに対して BetterGameExperience の詳細インジケーターを非表示にします: 研究中のテクノロジーと社会制度に投入済みの科学力・文化力と総コスト (x/y)、超過分として保持された科学力・文化力 (+z)、都市が蓄えている生産力。既定ではオフ。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="ja_JP">
+			<Text>複数のプレイヤーが同じターンの切り替わりで同じ世界遺産を完成させた場合、余剰生産力が最も多いプレイヤーのものになります。同様に、偉人は最も多くのポイントを持つプレイヤーに提示されます。このオプションがないと、ゲームはロビーの順番に従います。オプションを有効にすると、ロビーの順番は同点の場合にのみ使われます。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があります。ゲームの開始前に選択してください。デフォルトではオフです。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="ja_JP">
 			<Text>全プレイヤーが BetterGameExperience {1} を使用中: POL 修正は有効です。</Text>

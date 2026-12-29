@@ -8,10 +8,10 @@
 //! que soit la signature de la fonction (inconnue). Comme sous Windows, l'original reste chargé
 //! ensuite.
 //!
-//! Une fois l'original chargé, les correctifs portés sont posés dans son code (étape 4 de
-//! analyses/macos/README.md) : pour l'instant `citoyens_mac`, `fin_tour_mac`, `ports_mac`, `production_mac`, `empilement_mac`,
-//! `spectateurs_mac` et `congres_mac`, correctifs POL. Les autres restent à
-//! porter : le bit `ST_POL`, qui permettrait au salon d'annoncer la machine, n'est pas encore levé.
+//! Une fois l'original chargé, les correctifs portés sont posés dans son code (`poser_correctifs`,
+//! analyses/macos/README.md). Le bit `ST_POL`, sans lequel le salon n'annonce pas la machine, n'est levé
+//! que si les correctifs POL qui en dépendent sont tous posés, `priorites` compris (`conversions`, POL
+//! lui aussi, n'en dépend pas, comme sous Windows).
 
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -73,6 +73,13 @@ mod unites_promises_regle;
 mod progression_unites;
 #[path = "progression_unites_regle.rs"]
 mod progression_unites_regle;
+#[path = "priorites_mac.rs"]
+mod priorites;
+#[cfg(feature = "diag")]
+#[path = "priorites_diag.rs"]
+mod priorites_diag;
+#[path = "priorites_regle.rs"]
+mod priorites_regle;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -264,8 +271,8 @@ unsafe fn poser_correctifs() {
         log("correctifs : adresse de l'original introuvable, aucun posé");
         return;
     };
-    // Le bit ST_POL n'est levé que si tous les correctifs portés sont posés : sinon la machine
-    // annoncerait des règles qu'elle n'applique pas.
+    // Le bit ST_POL n'est levé que si tous les correctifs portés sont posés, ceux de ce tableau et
+    // `priorites` plus bas : sinon la machine annoncerait des règles qu'elle n'applique pas.
     let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 15] = [
         ("citoyens", citoyens::installer),
         ("fin de tour", fin_tour::installer),
@@ -304,9 +311,6 @@ unsafe fn poser_correctifs() {
             log(&format!("relecture : {e}"));
             tous = false;
         }
-    }
-    if tous {
-        STATUS.fetch_or(ST_POL, Ordering::Relaxed);
     }
     poser_essais(base);
     // No bit: it only keeps this machine equal to the others (accord_essai_mac.rs).
@@ -354,9 +358,10 @@ unsafe fn poser_correctifs() {
         Err(e) => log(&format!("tours : {e}")),
     }
     // Interface : instantanés des villes et de la diplomatie regroupés (mode=, portee=).
-    // Le détour de la passe sert aussi aux rendements d'empire (ui_rendements), même en mode=off.
+    // Le détour de la passe sert aussi aux rendements d'empire (ui_rendements) et aux priorités du
+    // tour (POL) : il est posé même en mode=off.
     let ui_rendements = rendements_empire::demande(&cfg);
-    let passe = match coalesce::installer(base, &cfg, ui_rendements) {
+    let passe = match coalesce::installer(base, &cfg) {
         Ok(m) => {
             log(&format!("coalesce : {m}"));
             true
@@ -366,6 +371,17 @@ unsafe fn poser_correctifs() {
             false
         }
     };
+    // Correctif POL, après `coalesce`, dont la passe lui sert. Dernier à pouvoir priver de ST_POL.
+    match priorites::installer(base) {
+        Ok(m) => log(&format!("priorités du tour : {m}")),
+        Err(e) => {
+            log(&format!("priorités du tour : {e}"));
+            tous = false;
+        }
+    }
+    if tous {
+        STATUS.fetch_or(ST_POL, Ordering::Relaxed);
+    }
     if passe {
         match rendements_empire::installer(base, &cfg) {
             Ok(m) => log(&format!("rendements d'empire : {m}")),

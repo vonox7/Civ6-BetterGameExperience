@@ -19,8 +19,8 @@
 //! With `verify`, the game writes its file itself, as without this option. The thread builds ours in
 //! `BetterGameExperience/save_check` and logs whether the two are equal. The player's files are only read.
 //!
-//! Manual saves, quicksaves and what is sent over the network stay as they are. Only arm64: the addresses are not known
-//! for x86_64. All functions relied on are checked whole (FNV-1a) at the start.
+//! Manual saves, quicksaves and what is sent over the network stay as they are. arm64 and x86_64; the addresses in these
+//! comments are those of arm64, `X86` has the others. All functions relied on are checked whole (FNV-1a) at the start.
 
 use super::journal::{data_dir, log};
 use super::options::{lire, publier, rendre, LuaCFn};
@@ -71,31 +71,97 @@ const DEFAULT_LEVEL: c_int = -1;
 /// Output buffer of the game's compressing stream, right after its `z_stream`.
 const GAME_BUFFER: c_uint = 0x1_0000;
 
-/// Writes the autosave of the turn: deletes an old one, requests the save and carries it out before it returns.
-const AUTOSAVE: (usize, usize, u64) = (0x1_0132_4a60, 0x6b4, 0xd482_1ffa_be66_e2aa);
-/// Writes the compressed game state to a stream in memory.
-const STATE: (usize, usize, u64) = (0x1_0131_b408, 0xfc, 0x3008_1302_ee48_1ee4);
-/// Opens a file for its object. 0: done.
-const OPEN: (usize, usize, u64) = (0x1_0089_a664, 0x58, 0xbf00_5eb1_f237_fec5);
-/// Writes a buffer to the file of an object. 0: done.
-const WRITE: (usize, usize, u64) = (0x1_0089_a7c0, 0x50, 0xb843_75a0_c670_529b);
-/// Every request to save, load or list goes through here.
-const REQUEST: (usize, usize, u64) = (0x1_0131_0d04, 0x734, 0x02ef_a549_08df_0cec);
-/// Not replaced, only relied on: serialization and its parts, writing the file, the compressing stream, the calls
-/// below them down to `fwrite`, the stream in memory.
-const RELIED_ON: [(usize, usize, u64); 9] = [
-    (0x1_0132_3010, 0x410, 0x24e3_7a43_eba3_f7e4),
-    (0x1_0131_2efc, 0xa74, 0xaa1b_db56_0b79_7fd5),
-    (0x1_0131_3970, 0x1ac, 0x5c47_f19a_f819_b8b1),
-    (0x1_0131_3b1c, 0xe8, 0xfaf3_fb0d_1c61_6f5e),
-    (0x1_008c_0368, 0x3cc, 0x3e30_bca3_3077_d291),
-    (0x1_008c_72ec, 0xb4, 0x1093_3056_b8d9_8335),
-    (0x1_0026_824c, 0x180, 0x78da_614e_74d2_8eef),
-    (0x1_0089_bc10, 0xb0, 0x857b_272a_68f7_7fcd),
-    (0x1_008c_7018, 0x154, 0xba47_0c24_5632_9891),
-];
-/// Where the requested save goes. 1: a local file.
-const LOCATION: usize = 0x1_0e42_8610;
+struct Function {
+    address: usize,
+    size: usize,
+    /// FNV-1a 64 of the whole body.
+    print: u64,
+    /// Whole instructions copied into the trampoline, none relative, at least as long as the jump (16 bytes on arm64, 14
+    /// on x86_64); 0: not replaced.
+    prologue: usize,
+}
+
+const fn replaced(address: usize, size: usize, print: u64, prologue: usize) -> Function {
+    Function { address, size, print, prologue }
+}
+
+const fn relied_on(address: usize, size: usize, print: u64) -> Function {
+    Function { address, size, print, prologue: 0 }
+}
+
+struct Exe {
+    /// Writes the autosave of the turn: deletes an old one, requests the save and carries it out before it returns.
+    autosave: Function,
+    /// Writes the compressed game state to a stream in memory.
+    state: Function,
+    /// Opens a file for its object. 0: done.
+    open: Function,
+    /// Writes a buffer to the file of an object. 0: done.
+    write: Function,
+    /// Every request to save, load or list goes through here.
+    request: Function,
+    /// Not replaced, only relied on: writing the file, serialization and its parts, the compressing stream, the calls
+    /// below them down to `fwrite`, the stream in memory, opening a file.
+    relied_on: [Function; 9],
+    /// Where the requested save goes. 1: a local file.
+    location: usize,
+    /// The import that lists a folder.
+    opendir: &'static str,
+}
+
+impl Exe {
+    fn functions(&self) -> impl Iterator<Item = &Function> {
+        [&self.autosave, &self.state, &self.open, &self.write, &self.request].into_iter().chain(&self.relied_on)
+    }
+}
+
+#[cfg_attr(target_arch = "x86_64", allow(dead_code))]
+const ARM: Exe = Exe {
+    autosave: replaced(0x1_0132_4a60, 0x6b4, 0xd482_1ffa_be66_e2aa, 16),
+    state: replaced(0x1_0131_b408, 0xfc, 0x3008_1302_ee48_1ee4, 16),
+    open: replaced(0x1_0089_a664, 0x58, 0xbf00_5eb1_f237_fec5, 16),
+    write: replaced(0x1_0089_a7c0, 0x50, 0xb843_75a0_c670_529b, 16),
+    request: replaced(0x1_0131_0d04, 0x734, 0x02ef_a549_08df_0cec, 16),
+    relied_on: [
+        relied_on(0x1_0132_3010, 0x410, 0x24e3_7a43_eba3_f7e4),
+        relied_on(0x1_0131_2efc, 0xa74, 0xaa1b_db56_0b79_7fd5),
+        relied_on(0x1_0131_3970, 0x1ac, 0x5c47_f19a_f819_b8b1),
+        relied_on(0x1_0131_3b1c, 0xe8, 0xfaf3_fb0d_1c61_6f5e),
+        relied_on(0x1_008c_0368, 0x3cc, 0x3e30_bca3_3077_d291),
+        relied_on(0x1_008c_72ec, 0xb4, 0x1093_3056_b8d9_8335),
+        relied_on(0x1_0026_824c, 0x180, 0x78da_614e_74d2_8eef),
+        relied_on(0x1_0089_bc10, 0xb0, 0x857b_272a_68f7_7fcd),
+        relied_on(0x1_008c_7018, 0x154, 0xba47_0c24_5632_9891),
+    ],
+    location: 0x1_0e42_8610,
+    opendir: "_opendir",
+};
+
+/// The same functions, in the same order. Here each prologue ends elsewhere: 16 bytes would cut an instruction of all but
+/// `open`.
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
+const X86: Exe = Exe {
+    autosave: replaced(0x1_013b_7c60, 0x800, 0xb209_434f_5337_f5ef, 20),
+    state: replaced(0x1_013a_dd70, 0xf0, 0xa4a4_d740_ab17_c24c, 15),
+    open: replaced(0x1_0093_b6b0, 0x50, 0x9d59_f90c_a64b_1e27, 16),
+    write: replaced(0x1_0093_b810, 0x40, 0xd5ec_23e0_93ea_ddf0, 17),
+    request: replaced(0x1_013a_2d00, 0x820, 0x69eb_d9de_d781_f99a, 20),
+    relied_on: [
+        relied_on(0x1_013b_5f20, 0x480, 0xe3ce_708d_b636_0254),
+        relied_on(0x1_013a_5100, 0xb60, 0x8688_f328_696b_6ab7),
+        relied_on(0x1_013a_5c60, 0x170, 0x50cb_fb09_6655_a4c0),
+        relied_on(0x1_013a_5dd0, 0xc0, 0xfa5b_d4b6_393b_f6cf),
+        relied_on(0x1_0096_2610, 0x370, 0x22e3_1d83_a823_2ddd),
+        relied_on(0x1_0096_8ac0, 0x90, 0xdb34_3f43_b341_0212),
+        relied_on(0x1_002b_4df0, 0x180, 0x31b4_01d2_2cdb_e18e),
+        relied_on(0x1_0093_cdc0, 0xe0, 0xc85c_b059_219a_56c3),
+        relied_on(0x1_0096_8830, 0x130, 0xe4a9_abb1_c760_d0a3),
+    ],
+    location: 0x1_0f24_6890,
+    opendir: "_opendir$INODE64",
+};
+
+const EXE: &Exe = if cfg!(target_arch = "x86_64") { &X86 } else { &ARM };
 
 /// In a stream in memory: its buffer (address, length).
 const STREAM_BUFFER: usize = 8;
@@ -141,6 +207,8 @@ extern "C" {
     fn fsync(fd: c_int) -> c_int;
     fn kill(pid: c_int, signal: c_int) -> c_int;
     fn pthread_set_qos_class_self_np(class: c_uint, relative: c_int) -> c_int;
+    /// On x86_64 the game reads the folder with the variant for 64-bit file numbers: it must also be opened with it.
+    #[cfg_attr(target_arch = "x86_64", link_name = "opendir$INODE64")]
     fn opendir(path: *const c_char) -> *mut c_void;
     fn exit(code: c_int) -> !;
     fn _exit(code: c_int) -> !;
@@ -647,7 +715,7 @@ unsafe extern "C-unwind" fn state_hook(stream: usize) -> usize {
     let original: unsafe extern "C-unwind" fn(usize) -> usize = std::mem::transmute(ORIGINAL_STATE.load(Acquire));
     let length = stream + STREAM_BUFFER + 8;
     if let Some(save) = current().filter(|s| s.complete.is_none() && s.stream == 0) {
-        if read::<u32>(image(LOCATION)) == 1 {
+        if read::<u32>(image(EXE.location)) == 1 {
             save.stream = stream;
             let begin = read::<usize>(length);
             let result = original(stream);
@@ -906,13 +974,10 @@ pub unsafe fn install(mh: *const macho::MachHeader64, slide: isize) -> Result<()
     if mode == OFF || actif_off(&cfg) {
         return Ok(());
     }
-    if !cfg!(target_arch = "aarch64") {
-        return Err("not installed (only for Apple silicon)".into());
-    }
     SLIDE.store(slide as usize, Relaxed);
-    for (address, size, print) in [AUTOSAVE, STATE, OPEN, WRITE, REQUEST].into_iter().chain(RELIED_ON) {
-        if fnv(std::slice::from_raw_parts(image(address) as *const u8, size)) != print {
-            return Err(format!("not installed, unknown version of the game ({address:#x})"));
+    for f in EXE.functions() {
+        if fnv(std::slice::from_raw_parts(image(f.address) as *const u8, f.size)) != f.print {
+            return Err(format!("not installed, unknown version of the game ({:#x})", f.address));
         }
     }
     // Outside of an autosave, all of them pass everything on.
@@ -920,7 +985,7 @@ pub unsafe fn install(mh: *const macho::MachHeader64, slide: isize) -> Result<()
         ("_deflateEnd", end_hook as *const () as usize),
         ("_deflate", deflate_hook as *const () as usize),
         ("_deflateInit_", init_hook as *const () as usize),
-        ("_opendir", opendir_hook as *const () as usize),
+        (EXE.opendir, opendir_hook as *const () as usize),
         ("_exit", exit_hook as *const () as usize),
         ("__exit", fast_exit_hook as *const () as usize),
     ] {
@@ -932,14 +997,14 @@ pub unsafe fn install(mh: *const macho::MachHeader64, slide: isize) -> Result<()
     atexit(at_exit);
     MODE.store(mode, Relaxed);
     // The autosave last: until it is in place, the others pass everything on.
-    for ((address, ..), hook, original) in [
-        (REQUEST, request_hook as *const () as usize, &ORIGINAL_REQUEST),
-        (WRITE, write_hook as *const () as usize, &ORIGINAL_WRITE),
-        (OPEN, open_hook as *const () as usize, &ORIGINAL_OPEN),
-        (STATE, state_hook as *const () as usize, &ORIGINAL_STATE),
-        (AUTOSAVE, autosave_hook as *const () as usize, &ORIGINAL_AUTOSAVE),
+    for (f, hook, original) in [
+        (&EXE.request, request_hook as *const () as usize, &ORIGINAL_REQUEST),
+        (&EXE.write, write_hook as *const () as usize, &ORIGINAL_WRITE),
+        (&EXE.open, open_hook as *const () as usize, &ORIGINAL_OPEN),
+        (&EXE.state, state_hook as *const () as usize, &ORIGINAL_STATE),
+        (&EXE.autosave, autosave_hook as *const () as usize, &ORIGINAL_AUTOSAVE),
     ] {
-        patch::hook_with_trampoline_publie(image(address), 16, hook, original)?;
+        patch::hook_with_trampoline_publie(image(f.address), f.prologue, hook, original)?;
     }
     log(match mode {
         VERIFY => "background saves: verify, the game writes its autosaves itself and ours are compared with them",

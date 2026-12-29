@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="zh_Hans_CN">
 			<Text>在总督头衔、总督调任或伟人之后，无需调整公民，顶部栏也会更新。仅影响显示：不会不同步。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="zh_Hans_CN">
+			<Text>以 3D 显示所有河流</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="zh_Hans_CN">
+			<Text>有些河流在游戏中存在，却没有出现在 3D 地图上：它们没有流入水域，或者河口因地图脚本的缺陷而被遮住。现在这些河流都会显示。此类河流的末端可能会伸入陆地单元格。仅影响显示：不会不同步，也不影响游戏。下次启动游戏时生效。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="zh_Hans_CN">
 			<Text>按原样重读修复的数据</Text>
 		</Row>
@@ -526,6 +532,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="zh_Hans_CN">
 			<Text>为所有玩家隐藏 BetterGameExperience 的高级指示：当前科技与市政已投入的科技值、文化值及总花费 (x/y)，作为溢出保留的科技值与文化值 (+z)，以及城市储存的生产力。默认关闭。</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="zh_Hans_CN">
+			<Text>当多名玩家在同一次回合切换时完成同一座世界奇观，奇观归剩余生产力最多的玩家所有。同样，伟人会提供给点数最多的玩家。不启用此选项时，游戏按大厅中的顺序决定；启用后，大厅顺序只用于平局。所有玩家都需要安装相同版本的 BetterGameExperience。必须在游戏开始前选择。默认关闭。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="zh_Hans_CN">
 			<Text>所有玩家都安装了 BetterGameExperience {1}：POL 修正已启用。</Text>

@@ -440,7 +440,8 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
 
 - **La version** est dans [proxy/src/version.rs](../proxy/src/version.rs), commune aux deux
   proxys : l'augmenter à chaque version qui change la simulation ou cet échange. Elle n'est pas
-  réglable, et seule elle est échangée : les correctifs POL n'ont pas de réglage.
+  réglable, et seule elle est échangée : les correctifs POL n'ont pas de réglage local (les options de
+  partie, choisies par l'hôte, viennent de la configuration de la partie).
 - **L'accroche.** La même accroche `luaL_loadbuffer` que l'onglet ajoute `salon.lua` à la fin de
   `StagingRoom.lua`, ou de son remplaçant du même nom (celui de MPH, par exemple), après avoir posé
   `Civ6Proxy_Version()`, `Civ6Proxy_Jeton()`, `Civ6Proxy_Journal(texte)` et
@@ -559,6 +560,14 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   verdict d'après ses propres bits chaque fois qu'il en diffère (`partie.lua`) ; un Mac devenu hôte
   écrit les siens. Un client efface les verdicts restés dans son
   emplacement, qu'un swap avec l'hôte y aurait laissés.
+- **L'option « Fair Wonders & Great People (BGE) »** (`BGD_PRIORITES_TOUR`, décochée par défaut, figée au
+  lancement). `BgdPrioritesTour`, export de ce proxy, rend 1 si elle est cochée pour la partie chargée ; le
+  proxy de GameCore n'applique alors sa règle que si `BgdPolActifs` rend 1 aussi. L'interface le tient à jour
+  par `Civ6Proxy_PrioritesTour` : 0 à chaque ouverture du salon, puis la valeur de la configuration de la
+  partie à chaque écran de chargement (`chargement.lua`) : lancement, arrivée en cours, sauvegarde,
+  rechargement de tous. Toujours 0 en solo, en hotseat et en PlayByCloud. L'empreinte des réglages
+  (`BGD.Empreinte`) ne compte cette clé que cochée : une version qui ne la connaît pas garde la même
+  empreinte tant que l'option est décochée.
 - **En cours de partie : reconnexions.** Un joueur qui rejoint ou se reconnecte repasse par le salon
   et tire un nouveau jeton, que l'hôte, en jeu, ne verrait pas. `partie.lua`, ajouté à la fin de
   `InGame.lua` (ou de son remplaçant, celui de MPH), le relaie : quand un humain connecté annonce la
@@ -1119,7 +1128,8 @@ that, 175 ms. Then they run 8 times faster, until Game Core computes again with 
 ## Autosave in the background on macOS (`background_saves`)
 
 [macos_background_saves](src/macos_background_saves.rs) (`background_saves=on|verify|off`, `off` by default, in
-`rollover_proxy.cfg` only), macOS on Apple silicon. Only the machine with BGE is concerned, nothing changes for the others.
+`rollover_proxy.cfg` only), macOS on Apple silicon and Intel (the addresses below are those of arm64). Only the machine with
+BGE is concerned, nothing changes for the others.
 
 **The problem.** The game writes the autosave of every turn on the Game Core thread, in one go, and the turn stands
 still meanwhile. Nearly all of that time is a single `deflate` of the game state (30 MB in a game at turn 136).
@@ -1147,7 +1157,10 @@ byte for byte.
 - `cargo test` plays the game's way of saving against the hooks: pieces of all sizes, the borders of a chunk, no temporary
   file, a failed rename, a missing state. `BGE_TEST_DISK=<folder on a small disk>` adds a full disk. `BGE_TEST_SAVES=<folder>` writes the saves of a folder again and compares them.
 
-Windows and Intel Macs: not ported, the addresses are not known there.
+- **Intel Macs and Rosetta**: the addresses come from reading the x86_64 part of the exe, and it has never run there. Start
+  with `verify`, which writes nothing in the place of the game, and use `on` once it says `EQUAL`.
+
+Windows: not ported, the addresses are not known there.
 
 ## Désynchros réparées sur place, rechargements plus rapides (contribution d'OzrielTheLost)
 
@@ -1292,7 +1305,9 @@ Rechargements (options avancées, section Performances) :
   deuxième configuration : 1,2 à 2,3 s dans les rapports de joueurs, 4,6 s sur un i7-1355U sous
   Linux/Proton. Le module encadre cette écriture : si rien d'autre n'a touché aux textes depuis la
   dernière configuration, il prévient le dictionnaire des textes et met à jour le compteur retenu
-  par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu.
+  par l'étape. Sinon, le jeu reconfigure comme avant. Pas encore vérifié en jeu. L'exe d'Epic
+  (1.0.12.54) n'a pas ces textes téléchargés : le module n'y pose rien
+  ([analyses/epic](../analyses/epic/README.md)).
 - Configuration des mods plus rapide (« Configuring game content » : ouverture d'un salon, retour au
   menu, chargement), sans rien changer au contenu. Trois leviers indépendants, tirés d'une mesure par
   échantillonnage sous Proton (gel de 1,5 à 5,8 s). Essayé en jeu le 2026-12-22 (1.0.12.74, Proton) :
@@ -1322,6 +1337,8 @@ Rechargements (options avancées, section Performances) :
   line. It also shortens a pause that only the Mac version has: while a game loads, the main thread sleeps
   500 ms per step, and the timings suggest that the loading thread waits for it. Now 20 ms, the game's own
   value for the end of the load. `pause_chargement=off` in `rollover_proxy.cfg` keeps the original pause (not in the options tab).
+- **macOS, text converter** ([macos_text_converter](src/macos_text_converter.rs)): the game opens a text converter (`iconv`) for every file name, and the threads that load wait for each other there. Now each thread keeps its own.
+  `faster_text_converter_game_load=off` in `rollover_proxy.cfg` keeps the original (not in the options tab).
 - [vsync](src/vsync.rs) (`vsync_chargement`) : aussi en DX11.
 
 Mesure de l'auteur (client, petite carte, deux joueurs, DX11) : 13 s → 9 s. Les sites DX12 ne sont
@@ -1620,6 +1637,25 @@ x86_64: same gap and same barrier in the code, same symbols; built, **not run**.
 - Log: `jobs: sent through libtbb's queue (1 import(s))`.
 - Race test, with the game installed: `cargo test --release --no-default-features race -- --ignored --nocapture`.
 
+## Rivières absentes de la vue 3D (`rivieres`)
+
+[rivieres](src/rivieres.rs), [macos_rivieres](src/macos_rivieres.rs), actif par défaut, dans la section des correctifs de l'onglet ; lu au
+lancement du jeu. Au chargement, la vue 3D trace chaque réseau de rivières depuis son embouchure, et
+n'accepte une embouchure que face à de l'eau : une rivière qui finit dans les terres, ou dont une
+arête parasite du script de carte repart de l'embouchure, n'est jamais dessinée (BGE-0D5C24,
+BGE-F88DE3). Le proxy retire ce seul test, deux octets de l'exe trouvés par motif en DX11 et DX12. Si
+le motif n'est pas unique, rien n'est posé. Sous macOS, le site est fixe (Civ6 1.4.6), et l'empreinte
+de la fonction est vérifiée avant d'écrire. Dessin seulement, chez le joueur qui l'a : sans effet sur
+la partie ni sur la synchro.
+
+Journal : `rivers: drawn even when they do not end in water`, `rivers: drawn as the game does
+(rivieres=off)` ou `rivers: not installed (…)`.
+
+Vérifié hors jeu : le site dans les exe des 1.0.12.54, .58 et .74, et le tracé sur les cartes de 31
+sauvegardes ; sous macOS, les octets et les empreintes des deux tranches, et le tracé par le code
+x86_64. Essayé en jeu le 2026-12-29 : les rivières sont dessinées. Correctif jamais posé sur un Mac.
+Détail : [analyses/rivieres_invisibles](../analyses/rivieres_invisibles/README.md).
+
 ## Compiler, tester, installer
 
 ```bash
@@ -1652,7 +1688,8 @@ cd startup_proxy && cargo build --release
   lua startup_proxy/tests/test_maj.lua
   ```
 - Le bloc des options de partie « No First/Last moves (BGE) » (cochée par défaut) et « Disable
-  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous) (`option_partie.lua`, à la
+  Advanced UI indicators (BGE) » (décochée par défaut, juste en dessous), des signaux d'équipe et de
+  « Fair Wonders & Great People (BGE) » (décochées par défaut) (`option_partie.lua`, à la
   fin de `SetupParameters.lua`) : lignes ajoutées à `Parameters` avant chaque lecture des options,
   sans doublon, valeur par défaut remise sur une ligne d'une version précédente, cache vidé,
   libellés français et anglais, écriture refusée sans casser l'écran ; options grisées chez un hôte

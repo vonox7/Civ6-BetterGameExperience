@@ -146,6 +146,12 @@ décocher avant le lancement. Tous les joueurs doivent avoir BetterGameExperienc
 coche, aucun joueur ne voit l'avancement de la recherche et du dogme (**x/y (+z)**) ni la production
 en réserve des villes, quels que soient ses propres réglages.
 
+**Fair Wonders & Great People (BGE)** est décochée par défaut. Quand plusieurs joueurs finissent la même
+merveille mondiale au même passage de tour, elle va à celui qui a le plus de production en excédent, et un
+personnage illustre est proposé au joueur qui a le plus de points. Sans elle, le jeu suit l'ordre du salon ;
+avec elle, cet ordre ne sert plus qu'en cas d'égalité. L'hôte doit la cocher avant le lancement, et tous les
+joueurs doivent avoir BetterGameExperience, à la même version.
+
 **Signaux d’équipe (BGE)** est désactivé par défaut pour les nouvelles parties en réseau. L’hôte peut
 le cocher dans les options de partie. Tous les joueurs et observateurs connectés doivent avoir la
 même version de salon BGE. Appuyez sur **X** pour marquer une case, ou maintenez **X**, déplacez la

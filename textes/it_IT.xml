@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="it_IT">
 			<Text>La barra superiore si aggiorna dopo un titolo di governatore, uno spostamento di governatore o un grande personaggio, senza spostare un cittadino. Solo visualizzazione: nessuna desincronizzazione.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="it_IT">
+			<Text>Disegna tutti i fiumi in 3D</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="it_IT">
+			<Text>Alcuni fiumi esistono nella partita ma mancano sulla mappa 3D: quelli che non finiscono in acqua o la cui foce è nascosta da un difetto dello script della mappa. Ora vengono disegnati. L'estremità di un fiume di questo tipo può inoltrarsi in una casella di terra. Solo visualizzazione: nessuna desincronizzazione, nessun effetto sulla partita. Ha effetto al prossimo avvio del gioco.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="it_IT">
 			<Text>Dati riparati riletti fedelmente</Text>
 		</Row>
@@ -526,6 +532,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="it_IT">
 			<Text>Nasconde a tutti i giocatori gli indicatori avanzati di BetterGameExperience: scienza e cultura già investite e costo totale della tecnologia e del civismo in corso (x/y), scienza e cultura conservate in eccedenza (+z), e la produzione conservata dalle città. Disattivata per impostazione predefinita.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="it_IT">
+			<Text>Quando più giocatori completano la stessa meraviglia mondiale allo stesso cambio di turno, la ottiene quello con più produzione in eccedenza. Allo stesso modo, un Grande Personaggio viene proposto al giocatore con più punti. Senza questa opzione, il gioco segue l'ordine della lobby; con l'opzione attiva, quest'ordine serve solo in caso di parità. Tutti i giocatori devono avere BetterGameExperience, nella stessa versione. Da scegliere prima di avviare la partita. Disattivata per impostazione predefinita.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="it_IT">
 			<Text>Tutti i giocatori hanno BetterGameExperience {1}: correzioni POL attive.</Text>

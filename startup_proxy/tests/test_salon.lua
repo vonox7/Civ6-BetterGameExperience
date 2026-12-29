@@ -109,7 +109,10 @@ local function NewLobby(joueurs, options)
 			env.UI = { PlaySound = function() end };
 		end
 		env.GameConfiguration = {
-			GetValue = function(key) if key == "BGD_TEAM_PINGS" then return options.pings; end end,
+			GetValue = function(key)
+				if key == "BGD_TEAM_PINGS" then return options.pings; end
+				if key == "BGD_PRIORITES_TOUR" then return options.priorites; end
+			end,
 			IsNetworkMultiplayer = function() return not options.hotseat; end,
 			IsHotseat = function() return options.hotseat == true; end,
 			IsPlayByCloud = function() return false; end,
@@ -176,6 +179,7 @@ local function NewLobby(joueurs, options)
 				return j.version or "0.1.0";
 			end
 			env.Civ6Proxy_FixerPol = function(actif) m.pol = (actif == 1); end
+			env.Civ6Proxy_PrioritesTour = function(actif) m.priorites = actif; end
 			env.Civ6Proxy_PolActifs = function() return m.pol and 1 or 0; end;
 			-- `niveau`: drop protection level (1 by default); false: a version without it.
 			if j.niveau ~= false then
@@ -738,6 +742,87 @@ do
 		check(direct == cas.direct, "partie en réseau en direct, réseau " .. tostring(cas.reseau) .. ", hotseat "
 			.. tostring(cas.hotseat) .. ", cloud " .. tostring(cas.cloud) .. " : " .. tostring(direct));
 	end
+end
+
+-- 16b. Option de partie « Fair Wonders & Great People (BGE) » : posée à chaque chargement, à 0 aussi.
+do
+	local etat = nil;  -- la native du proxy, commune à toutes les parties du même lancement
+	-- Une partie chargée. `valeur` : BGD_PRIORITES_TOUR dans sa configuration (nil : clé absente).
+	local function Partie(cas)
+		local pret, fin, log = NewEvent(), NewEvent(), {};
+		local env = setmetatable({
+			Events = { LoadScreenContentReady = pret, LoadScreenClose = fin },
+			GameConfiguration = {
+				IsNetworkMultiplayer = function() return cas.reseau ~= false; end,
+				IsHotseat = function() return cas.hotseat == true; end,
+				IsPlayByCloud = function() return cas.cloud == true; end,
+				-- Comme le jeu : une clé absente ne rend aucune valeur, pas nil.
+				GetValue = function(cle)
+					if cas.illisible then error("illisible"); end
+					if cle == "BGD_PRIORITES_TOUR" and cas.valeur ~= nil then return cas.valeur; end
+				end,
+			},
+			Network = {
+				GetLocalPlayerID = function() if cas.erreur then error("ailleurs"); end return 1; end,
+				GetGameHostPlayerID = function() return 0; end,
+			},
+			PlayerConfigurations = {},
+			Civ6Proxy_FixerPol = function() end,
+			Civ6Proxy_PartieReseau = function() if cas.erreur then error("ailleurs"); end end,
+			Civ6Proxy_Journal = function(t) table.insert(log, t); end,
+		}, { __index = _G });
+		if not cas.ancien then env.Civ6Proxy_PrioritesTour = function(a) etat = a; end; end
+		assert(load(CHARGEMENT, "=chargement.lua", "t", env))();
+		pret.Fire();
+		local auChargement = etat;
+		fin.Fire();
+		return auChargement, etat, log;
+	end
+	local function Attendu(cas, valeur, quoi)
+		local a, b, log = Partie(cas);
+		check(a == valeur and b == valeur, "merveilles et personnages, " .. quoi .. " : " .. tostring(a) .. ", " .. tostring(b));
+		return log;
+	end
+	Attendu({}, 0, "option absente de la partie");
+	Attendu({ valeur = true }, 1, "cochée");
+	Attendu({ valeur = true }, 1, "rechargement de tous, cochée");
+	Attendu({}, 0, "partie cochée puis partie sans l'option");
+	Attendu({ valeur = 1 }, 1, "cochée (nombre, comme après une sauvegarde)");
+	Attendu({ valeur = false }, 0, "partie cochée puis partie décochée");
+	Attendu({ valeur = true }, 1, "cochée de nouveau");
+	Attendu({ valeur = 0 }, 0, "décochée (nombre)");
+	for quoi, cas in pairs({ solo = { reseau = false }, hotseat = { hotseat = true }, PlayByCloud = { cloud = true },
+		["hotseat hors réseau"] = { reseau = false, hotseat = true } }) do
+		Attendu({ valeur = true }, 1, "avant " .. quoi);
+		cas.valeur = true;
+		Attendu(cas, 0, quoi);
+	end
+	local log = Attendu({ valeur = true, erreur = true }, 1, "erreur ailleurs dans le bloc");
+	check(table.concat(log, "\n"):find("chargement : erreur", 1, true) ~= nil, "l'erreur d'ailleurs a bien eu lieu");
+	log = Attendu({ valeur = true, illisible = true }, 0, "configuration illisible");
+	check(table.concat(log, "\n"):find("BGD_PRIORITES_TOUR illisible", 1, true) ~= nil, "configuration illisible : journalisé");
+	etat = "intact";
+	Attendu({ valeur = true, ancien = true }, "intact", "sans la native (ancien proxy) : rien, sans erreur");
+
+	-- Le salon remet à 0 à son ouverture, chez l'hôte comme chez un joueur qui rejoint une partie en
+	-- cours ; le chargement la pose ensuite, et les événements reçus en partie n'y touchent plus.
+	local l = NewLobby({ { nom = "Hôte" }, { nom = "Bob" } }, { priorites = true });
+	for _, m in pairs(l.machines) do m.priorites = 1; end
+	l.open();
+	check(l.machines[0].priorites == 0 and l.machines[1].priorites == 0, "salon ouvert : remise à 0, même cochée");
+	l.countdown();
+	Lancer(l);
+	local bob = l.machines[1];
+	bob.luaEvents.JoiningRoom_ShowStagingRoom.Fire();
+	check(bob.priorites == 0, "Bob revient par le salon : 0 jusqu'au chargement");
+	etat = bob.priorites;
+	check(Partie({ valeur = true }) == 1, "arrivée en cours de partie : cochée au chargement");
+	local hote = l.machines[0];
+	hote.priorites = 1;
+	hote.events.PlayerInfoChanged.Fire(1);
+	hote.events.MultiplayerPlayerConnected.Fire(1);
+	hote.events.MultiplayerHostMigrated.Fire(1);
+	check(hote.priorites == 1, "en partie : arrivée, migration d'hôte, rien ne la remet à 0");
 end
 
 -- 17. Diagnostic du bouton Prêt : une ligne à l'apparition de l'erreur d'un joueur, rien tant

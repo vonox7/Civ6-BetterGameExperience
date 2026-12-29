@@ -189,7 +189,7 @@ do
 		if not stacks[b.parent] then rows = -100; end
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; else titles = titles + 1; end
 	end
-	Check("63 réglages et 7 titres (crédits compris), dans le panneau", rows == 63 and titles == 7);
+	Check("64 réglages et 7 titres (crédits compris), dans le panneau", rows == 64 and titles == 7);
 
 	-- Options avancées : performances et diagnostic, cachées par défaut derrière un bouton.
 	local function StackOf(name)
@@ -259,7 +259,7 @@ do
 	for _, b in ipairs(m.built) do
 		if b.name == "PullDownParameterInstance" then rows = rows + 1; end
 	end
-	Check("release : 55 réglages", rows == 55);
+	Check("release : 56 réglages", rows == 56);
 	Check("release : réglages de diagnostic absents", m.Row("Journal des scripts et XML chargés") == nil
 		and m.Row("Mesure du coût des épingles") == nil and m.Row("Diagnostic des accords entre joueurs") == nil
 		and m.Row("Profil des zones de l'exe") == nil);
@@ -380,6 +380,17 @@ do
 	Check("event_limit: three choices", row and #row.PullDown.entries == 3 and m.Choose(row, "350 ms"));
 	m.env.Controls.ConfirmButton.callbacks.LClick();
 	Check("event_limit: choice written, restart asked", m.written[1] == "event_limit=350" and m.RestartShown());
+end
+
+do
+	local nom = "Dessiner toutes les rivières en 3D";
+	local m = NewScreen("", 1, 0);
+	local row = m.Row(nom);
+	Check("rivières : activé par défaut", row and row.PullDown.button.text == "Activé");
+	if row then m.Choose(row, "Désactivé"); end
+	m.env.Controls.ConfirmButton.callbacks.LClick();
+	Check("rivières : choix écrit, redémarrage demandé", m.written[1] == "rivieres=off" and m.RestartShown());
+	Check("rivières : réglage présent sous macOS", NewScreen("", 1, 0, nil, nil, true).Row(nom) ~= nil);
 end
 
 do

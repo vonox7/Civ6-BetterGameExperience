@@ -308,6 +308,12 @@
 		<Row Tag="LOC_BGD_OPT_UI_RENDEMENTS_AIDE" Language="de_DE">
 			<Text>Die obere Leiste aktualisiert sich nach einem Gouverneurstitel, einer Gouverneursversetzung oder einer Großen Persönlichkeit, ohne einen Bürger zu verschieben. Nur Anzeige: keine Desynchronisation.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_NOM" Language="de_DE">
+			<Text>Alle Flüsse in 3D zeichnen</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPT_RIVIERES_AIDE" Language="de_DE">
+			<Text>Manche Flüsse existieren in der Partie, fehlen aber auf der 3D-Karte: solche, die nicht im Wasser enden oder deren Mündung durch einen Fehler des Kartenskripts verdeckt ist. Sie werden nun gezeichnet. Das Ende eines solchen Flusses kann in ein Landfeld hineinragen. Nur Anzeige: keine Desynchronisation, keine Auswirkung auf die Partie. Wirkt ab dem nächsten Spielstart.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_OPT_RELECTURE_FIDELE_NOM" Language="de_DE">
 			<Text>Reparierte Daten exakt zurücklesen</Text>
 		</Row>
@@ -526,6 +532,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_INDICATEURS_AIDE" Language="de_DE">
 			<Text>Blendet die erweiterten Anzeigen von BetterGameExperience für alle Spieler aus: bereits investierte Wissenschaft und Kultur sowie Gesamtkosten der aktuellen Technologie und Ausrichtung (x/y), überschüssig gespeicherte Wissenschaft und Kultur (+z) und die von Städten gespeicherte Produktion. Standardmäßig aus.</Text>
+		</Row>
+		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="de_DE">
+			<Text>Wenn mehrere Spieler dasselbe Weltwunder beim selben Rundenwechsel fertigstellen, erhält es derjenige mit der meisten überschüssigen Produktion. Ebenso wird eine Große Persönlichkeit dem Spieler mit den meisten Punkten angeboten. Ohne diese Option richtet sich das Spiel nach der Reihenfolge in der Lobby; mit ihr zählt diese Reihenfolge nur noch bei Gleichstand. Alle Spieler brauchen BetterGameExperience in derselben Version. Muss vor dem Start der Partie gewählt werden. Standardmäßig aus.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="de_DE">
 			<Text>Alle Spieler haben BetterGameExperience {1}: POL-Korrekturen aktiv.</Text>

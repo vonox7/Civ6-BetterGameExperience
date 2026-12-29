@@ -574,6 +574,7 @@ mod tests {
         lib += include_str!("fin_chargement_regle.rs");
         lib += include_str!("pool.rs");
         lib += include_str!("remap_leger.rs");
+        lib += include_str!("rivieres.rs");
         lib += include_str!("presets_texte.rs");
         lib += include_str!("maths_communes.rs");
         lib += include_str!("resynchro_volume.rs");
@@ -597,6 +598,7 @@ mod tests {
             "attente_ecouteurs",
             "vision_guerre",
             "progression_unites",
+            "priorites_tour",
             "resynchro_volume",
             "resynchro_volume_ko",
             "resynchro_volume_archives",

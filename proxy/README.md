@@ -781,6 +781,47 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   effacés sans les correctifs POL), réservations du début du tour, fiches des autres villes lues dans
   la copie, vues des quartiers recalées dans la copie, code du saut de la fiche.
 
+## Merveilles et personnages illustres disputés au passage de tour (option de partie « Fair Wonders & Great People (BGE) »)
+
+[src/priorites.rs](src/priorites.rs), règles sans accès au jeu dans
+[src/priorites_regle.rs](src/priorites_regle.rs), communes avec macOS
+([src/priorites_mac.rs](src/priorites_mac.rs)). Analyse :
+[priorites_tour](../analyses/priorites_tour/README.md). Pas encore essayé en partie.
+
+- **Le comportement du jeu.** En tours simultanés, les humains font leur tour de production l'un après
+  l'autre, dans l'ordre du salon. Le premier qui atteint le coût d'une merveille mondiale, ou le prix d'un
+  personnage illustre, l'obtient, même si un suivant a mieux.
+- **La règle du correctif.** La merveille va au plus gros excédent, le personnage est proposé à l'humain qui a
+  le plus de points. Égalité : ordre du salon. Les IA restent hors comparaison.
+- **Les détours.** `180344a30` (tour d'un joueur) départage après le dernier humain attendu. `1800f5080`
+  (AddProgress) diffère la production versée à une merveille disputée, puis l'originale la rejoue, le plus gros
+  excédent d'abord ; `1800fc330` calcule avant cela la production qu'aurait une unité ou un quartier.
+  `18020d530` ne désigne plus personne pendant le tour d'un humain.
+- **La passe de `Game_Processor`.** Son détour (`coalesce`) est maintenant toujours posé, quels que soient
+  `mode`, `portee` et `ui_rendements` : rien n'est différé hors d'elle, et rien ne lui survit. Ces réglages
+  gardent leur effet.
+- **Option de partie, décochée par défaut, et correctif POL.** `BGD_PRIORITES_TOUR`, choisie par l'hôte avant
+  le lancement ([option_partie.lua](../startup_proxy/src/option_partie.lua)). La règle ne s'applique que si
+  `BgdPolActifs` **et** `BgdPrioritesTour`, exports du proxy de démarrage, rendent 1 ; ils sont lus au début du
+  tour de chaque humain. Export absent : décochée. Sinon les détours restent posés et appellent l'originale.
+  `priorites_tour=on|off` dans les seuls builds de diagnostic.
+- **Garde-fou.** Les quatre sites, les fonctions appelées et les instructions lues doivent correspondre
+  (1.0.12.58, 1.0.12.74, 1.0.12.54), sinon aucun détour et `ST_POL` est retiré, option cochée ou non :
+  elle n'est connue qu'au chargement de la partie. Le module est posé après `vision_guerre`, qui lève `ST_POL`.
+- **macOS.** Mêmes quatre détours et même déroulé, arm64 et x86_64 (Civ6 1.4.6), détour de la passe toujours
+  posé (`coalesce_mac`). Un échec de la pose remet les octets du jeu et `ST_POL` n'est pas levé : le salon
+  n'annonce pas la machine. Avant la première partie d'un lancement, GameCore n'est pas chargé et cet échec
+  n'est pas encore connu du salon ; c'est le cas de tous les correctifs POL du Mac (Windows contrôle déjà la
+  version du GameCore sur le disque, `gamecore_refuse`). Même option de partie, pas de réglage local
+  `priorites_tour`.
+- **Journal.** Lignes `turn priority:`, 60 au plus par partie : excédents ou points comparés, et gagnant.
+- **Annonce dans le chat, builds de diagnostic seulement** (feature `diag`, absente des releases). Chaque départage
+  écrit une ligne `BGE diag :` : valeurs comparées, gagnant, et ce qu'aurait donné l'ordre du salon. Affichage
+  local, rien n'est envoyé. `priorites` dépose les données dans une file ([src/priorites_diag.rs](src/priorites_diag.rs)),
+  que [src/ui_diag_priorites.lua](src/ui_diag_priorites.lua) vide à la fin d'InGame.lua ; sous macOS, le chargeur la
+  lit par l'export `BgdPrioritesDiag`. Test : `tests/test_ui_diag_priorites.lua`.
+- **Tests.** `cargo test`, `check_hooks.py`.
+
 ## Départ et fin de tour simultanés (option de partie « No First/Last moves (BGE) »)
 
 [src/depart.rs](src/depart.rs), [src/ui_depart.lua](src/ui_depart.lua),

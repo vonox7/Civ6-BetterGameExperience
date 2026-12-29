@@ -20,6 +20,12 @@
 //! dictionnaire des textes (`NotifyDatabaseUpdated`) puis range le nouveau compteur en `+0x238`,
 //! comme le fait l'étape de configuration, qui rejoue elle-même `1400a2b80`. Sinon il ne touche à
 //! rien et le jeu reconfigure comme avant.
+//!
+//! L'exe d'Epic (1.0.12.54), plus ancien, n'a pas ce paquet : ni l'attente à l'arrivée au menu, ni
+//! `1400a2b80`, ni les chaînes `CarouselEntry` et `HallOfFameBadgeEarned`. Aux trois endroits où les
+//! étapes de la 1.0.12.58 rejouent `1400a2b80` puis préviennent le dictionnaire, il ne fait que
+//! prévenir le dictionnaire. Le module n'y a rien à encadrer (relevé dans
+//! `analyses/epic/README.md`).
 
 use crate::config_gardee::{loc_counter, FW_CONFIG_COUNTER, INVALID};
 use crate::{exe, log, motifs, win};
@@ -100,6 +106,12 @@ unsafe extern "system-unwind" fn textes_hook(this: usize) -> u8 {
     r
 }
 
+/// L'exe de cette version est-il connu pour ne pas avoir le paquet de contenu téléchargé ? Seulement
+/// celui d'Epic, vérifié : dans tout autre exe, un appel introuvable reste une erreur.
+fn sans_paquet(version: Option<[u16; 4]>) -> bool {
+    version == Some([1, 0, 12, 54])
+}
+
 /// Les champs du paquet se répondent-ils ? `appelant` : (premier champ, paquet, drapeau « textes
 /// chargés ») lus autour de l'appel ; `cible` : (paquet lu, drapeau écrit) par la fonction appelée.
 fn champs_coherents(appelant: (u32, u32, u32), cible: (u32, u32)) -> bool {
@@ -147,6 +159,10 @@ unsafe fn reperer(exe_base: usize, config_fn: usize) -> Result<Sites, String> {
 
 /// Appelé par `config_gardee::install`, une fois ses accesseurs rangés (`loc_counter`).
 pub unsafe fn install(exe_base: usize, config_fn: usize) {
+    if sans_paquet(exe::module_version(exe_base)) {
+        log("configuration: no downloaded menu texts in this version of the game, nothing to hook");
+        return;
+    }
     let sites = match reperer(exe_base, config_fn) {
         Ok(s) => s,
         Err(e) => {
@@ -203,11 +219,27 @@ mod tests {
         assert!(!champs_coherents((0x310, 0x280, 0x311), (0x280, 0x312)));
     }
 
-    /// Les sites dans chaque exe connu qui est là (DX12 et DX11).
+    #[test]
+    fn versions_sans_paquet() {
+        assert!(sans_paquet(Some([1, 0, 12, 54])));
+        assert!(!sans_paquet(Some([1, 0, 12, 58])));
+        assert!(!sans_paquet(Some([1, 0, 12, 74])));
+        assert!(!sans_paquet(None));
+    }
+
+    /// Les sites dans chaque exe connu qui est là (DX12 et DX11). Dans ceux d'Epic, ni l'appel ni
+    /// la fonction : c'est ce qui permet à `install` de ne rien y chercher.
     #[test]
     fn sites_dans_les_exes() {
         use crate::config_gardee::{SIG_CONFIG, SIG_CONFIG_CALL};
         motifs::pour_chaque_exe(|chemin, _, image| unsafe {
+            if sans_paquet(exe::module_version(image)) {
+                for sig in [SIG_APPEL, SIG_TEXTES] {
+                    assert!(motifs::chercher(image, &motifs::motif(sig)).is_empty(), "{chemin}: {sig}");
+                }
+                eprintln!("{chemin}: no downloaded menu texts");
+                return;
+            }
             let config = motifs::chercher(image, &motifs::motif(SIG_CONFIG));
             let [c] = config[..] else { panic!("{chemin}: {} configuration step calls", config.len()) };
             let config_fn = motifs::cible_rel32(c + SIG_CONFIG_CALL);
@@ -216,6 +248,7 @@ mod tests {
             // La globale est dans l'image, hors du code.
             let (debut, taille) = exe::text_section(image).unwrap();
             assert!(s.cadre >= debut + taille, "{chemin}: {:#x}", s.cadre);
+            eprintln!("{chemin}: call {:#x}, texts {:#x}", s.appel - image + 0x1_4000_0000, s.textes - image + 0x1_4000_0000);
         });
     }
 }

@@ -181,7 +181,7 @@ unsafe extern "C-unwind" fn game_request(a: usize, _: usize, _: usize, _: usize,
 }
 
 fn hooks(mode: u8) {
-    SLIDE.store((&raw const PLACE as usize).wrapping_sub(LOCATION), Relaxed);
+    SLIDE.store((&raw const PLACE as usize).wrapping_sub(EXE.location), Relaxed);
     MODE.store(mode, Relaxed);
     BROKEN.store(false, Relaxed);
     *locked(&NOTICE) = None;
@@ -556,16 +556,17 @@ fn real_saves() {
     }
 }
 
-/// The functions in the installed game, if there is one.
+/// The functions in both parts (arm64 and x86_64) of the installed game, if there is one.
 #[test]
 fn functions_of_the_game() {
     const GAME: &str = "Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/MacOS/Civ6_Exe_Child";
     let Ok(file) = std::fs::read(Path::new(&std::env::var_os("HOME").unwrap()).join(GAME)) else { return };
     let word = |at: usize| u32::from_be_bytes(file[at..at + 4].try_into().unwrap());
-    const ARM64: u32 = 0x0100_000c;
-    let Some(slice) = (0..word(4) as usize).map(|i| 8 + 20 * i).find(|&a| word(a) == ARM64).map(|a| word(a + 8) as usize) else { return };
-    for (address, size, print) in [AUTOSAVE, STATE, OPEN, WRITE, REQUEST].into_iter().chain(RELIED_ON) {
-        let at = slice + address - 0x1_0000_0000;
-        assert_eq!(fnv(&file[at..at + size]), print, "{address:#x}");
+    for (cpu, exe) in [(0x0100_000c, &ARM), (0x0100_0007, &X86)] {
+        let Some(slice) = (0..word(4) as usize).map(|i| 8 + 20 * i).find(|&a| word(a) == cpu).map(|a| word(a + 8) as usize) else { continue };
+        for f in exe.functions() {
+            let at = slice + f.address - 0x1_0000_0000;
+            assert_eq!(fnv(&file[at..at + f.size]), f.print, "{:#x}", f.address);
+        }
     }
 }

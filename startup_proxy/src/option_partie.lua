@@ -1,8 +1,9 @@
 -- ===========================================================================
 -- BetterGameDLLs : options de partie « No First/Last moves (BGE) » (BGD_DEPART_SIMULTANE, voir
--- depart_tour/README.md) et « Disable Advanced UI indicators (BGE) » (BGD_INDICATEURS_OFF),
--- ajoutées à la fin de SetupParameters.lua (ou de son remplaçant du même nom, celui de MPH) par le
--- proxy de démarrage (startup_proxy/src/salon.rs). Fonctions natives :
+-- depart_tour/README.md), « Disable Advanced UI indicators (BGE) » (BGD_INDICATEURS_OFF), signaux
+-- d'équipe (BGD_TEAM_PINGS) et « Fair Wonders & Great People (BGE) » (BGD_PRIORITES_TOUR, voir
+-- analyses/priorites_tour/README.md), ajoutées à la fin de SetupParameters.lua (ou de son remplaçant
+-- du même nom, celui de MPH) par le proxy de démarrage (startup_proxy/src/salon.rs). Fonctions natives :
 --   Civ6Proxy_Journal(texte) -> écrit dans RolloverProxy.log
 --   Civ6Proxy_Actif() -> 1 si BetterGameExperience est actif sur cette machine, sinon 0 ; les options
 --     sont alors grisées (hôte qui a désactivé BGE)
@@ -16,6 +17,8 @@
 -- comme toute clé de mod. Pour BGD_DEPART_SIMULTANE, la valeur seule n'active rien : il faut aussi
 -- que tous les humains aient BetterGameDLLs à la même version (ui_depart.lua, en partie).
 -- BGD_INDICATEURS_OFF s'applique seule : elle ne fait que masquer des affichages de BetterGameDLLs.
+-- BGD_PRIORITES_TOUR change la simulation : lue une fois par chargement (chargement.lua), sans effet
+-- sans les correctifs POL, et figée au lancement.
 -- Tout passe par pcall : en cas d'échec, l'option manque et le reste de l'écran est intact.
 -- ===========================================================================
 do
@@ -40,7 +43,8 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 	-- Indicateurs avancés coupés pour tous (BGD_INDICATEURS_OFF : x/y (+z) de la recherche et du
 	-- dogme, production en réserve ; ui_avancement.lua, ui_debordement.lua), décochée par défaut,
 	-- juste en dessous. Signaux d'équipe (BGD_TEAM_PINGS, proxy/src/mods/pings), décochée par
-	-- défaut : l'hôte l'active.
+	-- défaut : l'hôte l'active. Merveilles et personnages disputés au passage de tour
+	-- (BGD_PRIORITES_TOUR, proxy/src/priorites.rs), décochée par défaut : elle change les règles.
 	local OPTIONS = {
 		{
 			id = "BGD_DEPART_SIMULTANE", nom = "No First/Last moves (BGE)", ordre = 43, defaut = 1,
@@ -53,6 +57,10 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 		{
 			id = "BGD_TEAM_PINGS", nom = "LOC_BGD_PINGS_NAME", ordre = 45, defaut = 0,
 			aide = "LOC_BGD_PINGS_HELP", avantPartie = true,
+		},
+		{
+			id = "BGD_PRIORITES_TOUR", nom = "Fair Wonders & Great People (BGE)", ordre = 46, defaut = 0,
+			aide = "LOC_BGD_OPTION_PRIORITES_AIDE", avantPartie = true,
 		},
 	};
 

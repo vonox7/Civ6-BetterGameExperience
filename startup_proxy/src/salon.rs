@@ -36,6 +36,11 @@
 //! humains, et chacun de ces correctifs ne s'applique qu'avec les correctifs POL et son bit
 //! (`salon.lua`). Export `BgdPolBits`, tenu par l'interface aux mêmes moments que `BgdPolActifs`.
 //!
+//! **L'option de partie `BGD_PRIORITES_TOUR`** (« Fair Wonders & Great People (BGE) ») change aussi la
+//! simulation : export `BgdPrioritesTour`, à 0 à chaque ouverture du salon, puis à la valeur de la
+//! configuration de la partie à chaque écran de chargement (`chargement.lua`). Sans les correctifs
+//! POL, elle n'a pas d'effet (`priorites` du proxy de GameCore).
+//!
 //! Une machine qui n'appliquerait pas ces correctifs ne doit pas s'annoncer : `Civ6Proxy_Version()`
 //! rend alors nil et la raison (proxy de GameCore absent, désactivé, d'une autre version que ce
 //! proxy, ou correctifs non posés, ceux de GameCore comme ceux de ce proxy : `retirer_pol`).
@@ -104,6 +109,15 @@ pub fn retirer_pol(raison: &str) {
     if r.is_none() {
         *r = Some(raison.to_string());
     }
+}
+
+/// Option de partie « Fair Wonders & Great People (BGE) » (`BGD_PRIORITES_TOUR`, option_partie.lua)
+/// cochée pour la partie chargée. Posé par `chargement.lua` à chaque écran de chargement, à 0 par
+/// `salon.lua` à chaque ouverture du salon. Décochée tant que l'interface n'a rien dit.
+static PRIORITES: AtomicBool = AtomicBool::new(false);
+
+pub fn priorites_tour() -> bool {
+    PRIORITES.load(Ordering::Relaxed)
 }
 
 /// Bits de `RolloverProxyStatus`, l'export d'état du proxy de GameCore (proxy/src/lib_windows.rs).
@@ -451,6 +465,16 @@ unsafe extern "C-unwind" fn lua_partie_reseau(l: *mut std::ffi::c_void) -> i32 {
     0
 }
 
+/// `Civ6Proxy_PrioritesTour(actif)`, actif 1 ou 0 : l'option de partie `BGD_PRIORITES_TOUR`. Journalisé
+/// quand elle change.
+unsafe extern "C-unwind" fn lua_priorites_tour(l: *mut std::ffi::c_void) -> i32 {
+    let actif = arg_str(l, 1).is_some_and(|v| v.trim() == "1");
+    if PRIORITES.swap(actif, Ordering::Relaxed) != actif {
+        crate::log(&format!("option : merveilles et personnages au plus méritant {}", if actif { "cochée" } else { "décochée" }));
+    }
+    0
+}
+
 /// `Civ6Proxy_PolActifs()` → 1 si les correctifs POL sont actifs sur cette machine, sinon 0.
 unsafe extern "C-unwind" fn lua_pol_state(l: *mut std::ffi::c_void) -> i32 {
     let Some(h) = hks() else { return 0 };
@@ -509,6 +533,7 @@ pub const NATIVES: Natives = &[
     (lua_log, b"Civ6Proxy_Journal\0"),
     (lua_fix_pol, b"Civ6Proxy_FixerPol\0"),
     (lua_fix_departs, b"Civ6Proxy_FixerDeparts\0"),
+    (lua_priorites_tour, b"Civ6Proxy_PrioritesTour\0"),
     (lua_niveau_departs, b"Civ6Proxy_NiveauDeparts\0"),
     (crate::synchro_commune::lua_niveau, b"Civ6Proxy_NiveauSynchro\0"),
     (crate::synchro_commune::lua_fixer, b"Civ6Proxy_FixerSynchro\0"),
@@ -529,6 +554,7 @@ const CHARGEMENT_NATIVES: Natives = &[
     (lua_pol_bits, b"Civ6Proxy_PolBits\0"),
     (lua_fix_pol_bits, b"Civ6Proxy_FixerPolBits\0"),
     (lua_partie_reseau, b"Civ6Proxy_PartieReseau\0"),
+    (lua_priorites_tour, b"Civ6Proxy_PrioritesTour\0"),
 ];
 const PARTIE_NATIVES: Natives = &[
     (lua_log, b"Civ6Proxy_Journal\0"),

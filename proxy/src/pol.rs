@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicU32, AtomicU8, AtomicUsize, Ordering};
 static EXPORT: AtomicUsize = AtomicUsize::new(0);
 /// Export `BgdPartieReseau` : 0 pas encore cherché, 1 absent, sinon son adresse.
 static RESEAU: AtomicUsize = AtomicUsize::new(0);
+/// Export `BgdPrioritesTour` : 0 pas encore cherché, 1 absent, sinon son adresse.
+static PRIORITES: AtomicUsize = AtomicUsize::new(0);
 /// Export `BgdDepartsActifs` : 0 pas encore cherché, 1 absent, sinon son adresse.
 static DEPARTS: AtomicUsize = AtomicUsize::new(0);
 /// Dernier état journalisé : 2 inconnu, puis 0 ou 1.
@@ -132,6 +134,30 @@ pub fn partie_reseau() -> bool {
             if f.is_null() { 1 } else { f as usize }
         };
         RESEAU.store(p, Ordering::Relaxed);
+    }
+    if p == 1 {
+        return false;
+    }
+    let f: extern "system" fn() -> u32 = unsafe { std::mem::transmute(p) };
+    f() != 0
+}
+
+/// Option de partie « Fair Wonders & Great People (BGE) » (`BGD_PRIORITES_TOUR`) cochée, selon l'export
+/// `BgdPrioritesTour` du proxy de démarrage, posé à chaque écran de chargement (`chargement.lua`).
+/// Proxy de démarrage absent ou d'une version sans cet export : non. Elle ne dit rien des correctifs
+/// POL : l'appelant contrôle aussi `actifs`.
+pub fn priorites_tour() -> bool {
+    let mut p = PRIORITES.load(Ordering::Relaxed);
+    if p == 0 {
+        p = unsafe {
+            let m = startup_module();
+            let f = if m.is_null() { std::ptr::null_mut() } else { win::GetProcAddress(m, b"BgdPrioritesTour\0".as_ptr()) };
+            if f.is_null() { 1 } else { f as usize }
+        };
+        if p == 1 {
+            log("pol : export BgdPrioritesTour absent du proxy de démarrage, option des merveilles et personnages sans effet");
+        }
+        PRIORITES.store(p, Ordering::Relaxed);
     }
     if p == 1 {
         return false;

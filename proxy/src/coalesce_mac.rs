@@ -2,7 +2,8 @@
 //! en-tête : villes d'un joueur et diplomatie d'un joueur, notées pendant une portée puis rejouées
 //! une fois chacune, dans l'ordre de première apparition, à la fermeture de la plus externe).
 //! Mêmes réglages : `mode=off|count|coalesce` (coalesce par défaut), `portee=cascade|message`
-//! (message par défaut). Le détour de la passe sert aussi à `rendements_empire` (`ui_rendements`).
+//! (message par défaut). Le détour de la passe sert aussi à `rendements_empire` (`ui_rendements`) et à
+//! `priorites`, correctif POL : il est donc posé quels que soient ces réglages, comme sous Windows.
 //!
 //! Retrouvé dans GameCore_XP2 (Civ6 Aspyr 1.4.6), adresses relatives à l'image :
 //!
@@ -30,7 +31,7 @@
 
 use super::journal::log;
 use super::patch;
-use std::sync::atomic::{AtomicI64, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 struct Fonction {
@@ -97,6 +98,8 @@ static T_PAIRE: AtomicUsize = AtomicUsize::new(0);
 static T_TOUS: AtomicUsize = AtomicUsize::new(0);
 static T_DECLARE: AtomicUsize = AtomicUsize::new(0);
 static T_PASSE: AtomicUsize = AtomicUsize::new(0);
+/// Le détour de la passe est écrit (`T_PASSE` est rempli avant, même si l'écriture échoue).
+static PASSE_POSEE: AtomicBool = AtomicBool::new(false);
 /// Appelée à la fin de la passe la plus externe (`rendements_empire::after_step`), 0 : aucune.
 static APRES_PASSE: AtomicUsize = AtomicUsize::new(0);
 
@@ -289,11 +292,22 @@ pub fn in_step() -> bool {
     STEP_DEPTH.load(Ordering::Relaxed) != 0
 }
 
-unsafe extern "C" fn hook_passe(a: usize, b: usize, c: usize, d: usize) -> usize {
-    let f: unsafe extern "C" fn(usize, usize, usize, usize) -> usize = std::mem::transmute(T_PASSE.load(Ordering::Relaxed));
+/// Le détour de la passe est posé : `in_step` est fiable.
+pub fn passe_posee() -> bool {
+    PASSE_POSEE.load(Ordering::Relaxed)
+}
+
+unsafe extern "C-unwind" fn hook_passe(a: usize, b: usize, c: usize, d: usize) -> usize {
+    let f: unsafe extern "C-unwind" fn(usize, usize, usize, usize) -> usize = std::mem::transmute(T_PASSE.load(Ordering::Relaxed));
     let scoped = T_VILLES.load(Ordering::Relaxed) != 0 && mode() != Mode::Off && scope() == Scope::Message && enter(false);
-    STEP_DEPTH.fetch_add(1, Ordering::Relaxed);
+    if STEP_DEPTH.fetch_add(1, Ordering::Relaxed) == 0 {
+        super::priorites::avant_passe();
+    }
     let r = f(a, b, c, d);
+    // Encore dans la passe et dans la portée : ce qui y est fait suit le même chemin que le reste.
+    if STEP_DEPTH.load(Ordering::Relaxed) == 1 {
+        super::priorites::apres_passe();
+    }
     if scoped {
         leave();
     }
@@ -391,19 +405,23 @@ unsafe fn poser(base: usize, f: &Fonction, hook: usize, tramp: &'static AtomicUs
     patch::hook_with_trampoline_publie(base + f.adresse, f.prologue, hook, tramp)
 }
 
-/// Pose les détours. `passe_seule` : `rendements_empire` a besoin de la passe même en mode off.
-pub unsafe fn installer(base: usize, cfg: &str, rendements_empire: bool) -> Result<String, String> {
+unsafe fn poser_passe(base: usize) -> Result<&'static str, String> {
+    let methode = poser(base, &JEU.passe, hook_passe as *const () as usize, &T_PASSE)?;
+    PASSE_POSEE.store(true, Ordering::Relaxed);
+    Ok(methode)
+}
+
+/// Pose les détours. Celui de la passe l'est toujours : `priorites` (POL) et `rendements_empire` en ont
+/// besoin même en mode off ou avec `portee=cascade`.
+pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
     let (mode, scope) = reglages(cfg);
     MODE.store(mode as u8, Ordering::Relaxed);
     SCOPE.store(scope as u8, Ordering::Relaxed);
     BASE.store(base, Ordering::Relaxed);
     if mode == Mode::Off {
-        if !rendements_empire {
-            return Ok("mode=off, rien n'est posé".into());
-        }
         conforme(base, &JEU.passe)?;
-        poser(base, &JEU.passe, hook_passe as *const () as usize, &T_PASSE)?;
-        return Ok("mode=off : seule la passe est détournée (rendements d'empire)".into());
+        poser_passe(base)?;
+        return Ok("mode=off : seule la passe est détournée (rendements d'empire, priorités du tour)".into());
     }
     for f in [&JEU.villes, &JEU.diplo, &JEU.diplo_paire, &JEU.diplo_tous, &JEU.declare, &JEU.passe] {
         conforme(base, f)?;
@@ -414,8 +432,7 @@ pub unsafe fn installer(base: usize, cfg: &str, rendements_empire: bool) -> Resu
     poser(base, &JEU.diplo_paire, hook_paire as *const () as usize, &T_PAIRE)?;
     poser(base, &JEU.diplo_tous, hook_tous as *const () as usize, &T_TOUS)?;
     poser(base, &JEU.declare, hook_declare as *const () as usize, &T_DECLARE)?;
-    let avec_passe = scope == Scope::Message || rendements_empire;
-    let methode = if avec_passe { poser(base, &JEU.passe, hook_passe as *const () as usize, &T_PASSE)? } else { "" };
+    let methode = poser_passe(base)?;
     Ok(format!("détours posés, mode {mode:?}, portée {scope:?} ({methode})"))
 }
 

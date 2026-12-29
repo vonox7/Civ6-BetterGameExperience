@@ -102,6 +102,8 @@ mod messages;
 mod flush;
 #[path = "macos_carte.rs"]
 mod carte;
+#[path = "macos_rivieres.rs"]
+mod rivieres;
 #[path = "macos_pings.rs"]
 mod pings;
 #[path = "macos_signaux.rs"]
@@ -144,8 +146,13 @@ mod attente_ecouteurs_regle;
 mod attente_ecouteurs;
 #[path = "macos_chargement.rs"]
 mod chargement;
+#[path = "macos_text_converter.rs"]
+mod text_converter;
 #[path = "rapport_texte.rs"]
 mod rapport_texte;
+#[cfg(feature = "diag")]
+#[path = "macos_priorites_diag.rs"]
+mod priorites_diag;
 #[path = "macos_rapport.rs"]
 mod rapport;
 
@@ -306,6 +313,9 @@ unsafe fn installer() {
     if let Err(e) = carte::installer(mh, slide) {
         log(&format!("carte : {e}"));
     }
+    if let Err(e) = rivieres::installer(mh, slide) {
+        log(&format!("rivers: {e}"));
+    }
     if let Err(e) = pings::installer(mh, slide) {
         log(&format!("pings: {e}"));
     }
@@ -347,6 +357,9 @@ unsafe fn installer() {
     poser_essais(slide);
     if let Err(e) = chargement::installer(mh, slide) {
         log(&format!("load: {e}"));
+    }
+    if let Err(e) = text_converter::install(mh, slide) {
+        log(&format!("text converter: {e}"));
     }
     if std::env::var_os("BGE_DIAG_FICHIERS").is_some() {
         lua::diag_fichiers(mh, slide);
