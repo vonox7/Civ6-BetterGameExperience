@@ -4,10 +4,18 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-29, 13:30)
 
-**Merged:** BGE #53 to #56, and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #58, #59 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` holds BGE `main` 72235e8, the fork's `main` cfcf793; newest tested build `all-fixes-7` (main 466312b).
+**Merged:** BGE #53 to #56, and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #58, #59 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` cfcf793; newest tested build `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
 Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, the only large conflict.
 
-**To do first: merge `main` cfcf793 into `all-fixes`** (17 files conflict, mostly older copies of OzrielTheLost's branches: take main's), then a match.
+**What BGE #57 (OzrielTheLost, merged) has on Windows only.** None changes the simulation by itself, a mixed match stays safe; they repair better or cost less.
+
+| part | what a Mac misses | Windows code | verdict |
+|---|---|---|---|
+| #35 `controles_perimes` | a Mac host who leaves a match and hosts another compares old checks with the new match: false repairs of MBs | 486 lines | **port first**, small; show the fault on the Mac before |
+| #32 `relecture` | a Mac client that got a repair loses what only a load builds: ships cannot enter cities, AI plans and city sites gone, the same difference returns | 2,658 lines | **second**, in parts: map plots, settle sites, AI operations |
+| #41 delegations | the option is shown on the Mac and on by default, but the Lua part is only added in `proxy/src/ui.rs` (Windows) | about 10 lines | small, if anybody plays in teams |
+| #34 `creation_sur_place`, `loyaute` | full reload where Windows builds the missing object; loyalty never compared | 4,800 lines | not now |
+| #37 `synchro_compacte`, `index_synchro` | speed with large mod lists and many players | 3,660 lines | not now |
 
 **Opened on the main repository, drafts in the fork closed:**
 - BGE #58 `trade-window-lock`: gap in our #51, found by Goaterino by reading. The AI's thread can add a city while the trade window is undone. Seen in the game: 3 overlaps in 4,700 ratings, 0 in 2,500 with the lock; the desync itself not seen. `journal/sync.md`, 29 December.
@@ -16,9 +24,8 @@ Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, th
 **Next for desyncs, in this order**
 1. **Remembered map after a load** (`routes_memorisees` c9ebb80, `couche_commune` e59eea2 on `testbed-sync-relays`). The only difference left in 1229-125859 after a restart: `Visibility::Instance.m_aExplicitLayers` of 7 viewers, 360 KB. With both fixes 0 (1227-192158).
    **Must have its Windows part from the start:** a Mac that no longer rebuilds would differ from a PC when everybody loads. Windows addresses of about 5 functions are missing; the real 1.0.12.74 files are on the AWS machine, or Goaterino looks them up.
-2. OzrielTheLost's fixes are merged: try them in a match on `main`; their bits let a fix run only when all machines have it.
-3. Windows sync fixes missing on the Mac: none that matters (table in `analyses/macos/README.md`; `relecture_sur_place` is for a diagnostic mode only). Ported but not tried in a match, by the table: `conversions`, `coalesce`, `relink`, `resynchro_volume`, `priorites` (new, it installs on Apple silicon).
-- In `all-fixes`, `wmd` (faster strike) does not install: #36 changes the same function (`0x848ba0`). On `main` it does.
+2. The table above: #35, then parts of #32.
+3. Ported but not tried in a match, by the table: `conversions`, `coalesce`, `relink`, `resynchro_volume`, `priorites` (new, it installs on Apple silicon).
 
 ## Before (2026-12-28, 20:30)
 
