@@ -534,7 +534,7 @@
 			<Text>Ukrywa przed wszystkimi graczami zaawansowane wskaźniki BetterGameExperience: nauka i kultura już włożone oraz całkowity koszt bieżącej technologii i idei (x/y), nauka i kultura zachowane jako nadwyżka (+z) oraz produkcja zachowana przez miasta. Domyślnie wyłączone.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pl_PL">
-			<Text>Gdy kilku graczy kończy ten sam cud świata przy tej samej zmianie tury, otrzymuje go ten, kto ma największą nadwyżkę produkcji. Podobnie wielki człowiek jest proponowany graczowi, który ma najwięcej punktów. Bez tej opcji gra kieruje się kolejnością w lobby; z nią ta kolejność rozstrzyga tylko remisy. Wszyscy gracze muszą mieć BetterGameExperience w tej samej wersji. Trzeba ją wybrać przed rozpoczęciem gry. Domyślnie wyłączona.</Text>
+			<Text>Gdy kilku graczy kończy ten sam cud świata przy tej samej zmianie tury, otrzymuje go ten, kto ma największą nadwyżkę produkcji. Podobnie wielki człowiek jest proponowany graczowi, który ma najwięcej punktów. Zwycięstwo kulturowe jest sprawdzane tylko raz, gdy wszyscy gracze otrzymają kulturę i turystykę z danej tury; jeśli warunek spełnia kilku graczy, wygrywa ten z największą przewagą liczby turystów. Bez tej opcji gra kieruje się kolejnością w lobby; z nią ta kolejność rozstrzyga tylko remisy. Wszyscy gracze muszą mieć BetterGameExperience w tej samej wersji. Trzeba ją wybrać przed rozpoczęciem gry. Domyślnie wyłączona.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="pl_PL">
 			<Text>Wszyscy gracze mają BetterGameExperience {1}: poprawki POL włączone.</Text>

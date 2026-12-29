@@ -781,10 +781,11 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   effacés sans les correctifs POL), réservations du début du tour, fiches des autres villes lues dans
   la copie, vues des quartiers recalées dans la copie, code du saut de la fiche.
 
-## Merveilles et personnages illustres disputés au passage de tour (option de partie « Fair Wonders & Great People (BGE) »)
+## Merveilles, personnages illustres et victoire culturelle au passage de tour (option de partie « Fair Wonders & Great People (BGE) »)
 
 [src/priorites.rs](src/priorites.rs), règles sans accès au jeu dans
-[src/priorites_regle.rs](src/priorites_regle.rs), communes avec macOS
+[src/priorites_regle.rs](src/priorites_regle.rs) et, pour la victoire culturelle,
+[src/priorites_culture.rs](src/priorites_culture.rs), communes avec macOS
 ([src/priorites_mac.rs](src/priorites_mac.rs)). Analyse :
 [priorites_tour](../analyses/priorites_tour/README.md). Pas encore essayé en partie.
 
@@ -793,6 +794,13 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   personnage illustre, l'obtient, même si un suivant a mieux.
 - **La règle du correctif.** La merveille va au plus gros excédent, le personnage est proposé à l'humain qui a
   le plus de points. Égalité : ordre du salon. Les IA restent hors comparaison.
+- **Victoire culturelle.** D'origine, la condition est testée au tout début du tour de chaque joueur majeur,
+  avant sa propre culture : un attaquant placé avant son défenseur est jugé avec son attaque du tour contre la
+  défense de la veille. `18089dea0` (visiteurs contre touristes domestiques) répond maintenant « non remplie »
+  tant qu'un majeur, IA comprise, n'a pas fait son tour. Après le dernier, les touristes de toutes les paires
+  sont recalculés, puis les touristes domestiques de chacun, puis la condition est réévaluée une fois. Plusieurs
+  attaquants la remplissent : la plus grande marge sur son défenseur le plus proche, puis l'ordre du salon.
+  C'est le jeu qui déclare la victoire. Culture et tourisme ne sont ni différés ni rejoués.
 - **Les détours.** `180344a30` (tour d'un joueur) départage après le dernier humain attendu. `1800f5080`
   (AddProgress) diffère la production versée à une merveille disputée, puis l'originale la rejoue, le plus gros
   excédent d'abord ; `1800fc330` calcule avant cela la production qu'aurait une unité ou un quartier.
@@ -805,16 +813,16 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   `BgdPolActifs` **et** `BgdPrioritesTour`, exports du proxy de démarrage, rendent 1 ; ils sont lus au début du
   tour de chaque humain. Export absent : décochée. Sinon les détours restent posés et appellent l'originale.
   `priorites_tour=on|off` dans les seuls builds de diagnostic.
-- **Garde-fou.** Les quatre sites, les fonctions appelées et les instructions lues doivent correspondre
+- **Garde-fou.** Les cinq sites, les fonctions appelées et les instructions lues doivent correspondre
   (1.0.12.58, 1.0.12.74, 1.0.12.54), sinon aucun détour et `ST_POL` est retiré, option cochée ou non :
   elle n'est connue qu'au chargement de la partie. Le module est posé après `vision_guerre`, qui lève `ST_POL`.
-- **macOS.** Mêmes quatre détours et même déroulé, arm64 et x86_64 (Civ6 1.4.6), détour de la passe toujours
+- **macOS.** Mêmes cinq détours et même déroulé, arm64 et x86_64 (Civ6 1.4.6), détour de la passe toujours
   posé (`coalesce_mac`). Un échec de la pose remet les octets du jeu et `ST_POL` n'est pas levé : le salon
   n'annonce pas la machine. Avant la première partie d'un lancement, GameCore n'est pas chargé et cet échec
   n'est pas encore connu du salon ; c'est le cas de tous les correctifs POL du Mac (Windows contrôle déjà la
   version du GameCore sur le disque, `gamecore_refuse`). Même option de partie, pas de réglage local
   `priorites_tour`.
-- **Journal.** Lignes `turn priority:`, 60 au plus par partie : excédents ou points comparés, et gagnant.
+- **Journal.** Lignes `turn priority:`, 60 au plus par partie : excédents, points ou avances en touristes comparés, et gagnant.
 - **Annonce dans le chat, builds de diagnostic seulement** (feature `diag`, absente des releases). Chaque départage
   écrit une ligne `BGE diag :` : valeurs comparées, gagnant, et ce qu'aurait donné l'ordre du salon. Affichage
   local, rien n'est envoyé. `priorites` dépose les données dans une file ([src/priorites_diag.rs](src/priorites_diag.rs)),

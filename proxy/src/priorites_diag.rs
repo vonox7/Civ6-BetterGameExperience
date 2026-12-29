@@ -11,12 +11,16 @@
 //!   Pas de réponse (`Salon::Inconnu`) si l'état a bougé depuis : merveille déjà attribuée dans le même
 //!   départage, plusieurs merveilles achevables, récupération de 50 %, file changée, ville perdue ;
 //! - personnage : à chaque gain de points, le calcul du jeu (`18020d530`) est refait sur l'état du moment,
-//!   IA comprises. Le premier joueur qu'il aurait désigné est retenu. Un réclamant déjà en place reste.
+//!   IA comprises. Le premier joueur qu'il aurait désigné est retenu. Un réclamant déjà en place reste ;
+//! - victoire culturelle : au début du tour de chaque majeur, quand le jeu l'aurait testée, le premier
+//!   attaquant qui remplit la condition sur l'état du moment.
 //!
 //! Une ligne : `genre;index;pris;gagnant;ordre du salon;égalité;joueur:valeur,joueur:valeur…`, valeurs en
-//! 24.8, la plus grande d'abord. Genre `M` (merveille) ou `P` (personnage) ; ordre du salon : un joueur,
-//! `v` (une autre ville du gagnant), `-` (personne), `?` (inconnu).
+//! 24.8, la plus grande d'abord. Genre `M` (merveille), `P` (personnage) ou `C` (victoire culturelle : index
+//! 0, valeurs en touristes, gagnant -1 si personne ne remplit la condition) ; ordre du salon : un joueur, `v`
+//! (une autre ville du gagnant), `-` (personne), `?` (inconnu).
 
+use super::priorites_culture::Bilan;
 use super::priorites_regle::{Candidat, Tete};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -58,6 +62,8 @@ struct Etat {
     passes: u64,
     /// Des joueurs du tour précédent n'avaient pas été suivis d'une désignation.
     reste: bool,
+    /// Premier à qui le jeu aurait donné la victoire culturelle depuis le dernier test.
+    culture: Option<i32>,
 }
 
 static ETAT: Mutex<Option<Etat>> = Mutex::new(None);
@@ -245,6 +251,25 @@ pub fn fin_designation() {
     e.reste = false;
 }
 
+// ------------------------------------------------------------------ victoire culturelle
+
+/// Début du tour d'un majeur : `vainqueur` que le jeu d'origine désignerait à cet instant.
+pub fn culture_avant_tour(vainqueur: Option<i32>) {
+    let mut g = etat();
+    let e = g.e();
+    e.culture = e.culture.or(vainqueur);
+}
+
+/// Test final. Rien à dire si personne n'a gagné et que le jeu d'origine n'aurait désigné personne.
+pub fn culture(b: &Bilan) {
+    let salon = etat().e().culture.take();
+    if b.gagnant().is_none() && salon.is_none() {
+        return;
+    }
+    let valeurs = b.marges.iter().map(|m| (m.joueur, m.marge)).collect();
+    deposer(ligne('C', 0, b.victoire, b.gagnant().unwrap_or(-1), salon.map_or(Salon::Personne, Salon::Joueur), valeurs));
+}
+
 // ------------------------------------------------------------------ interface
 
 /// Windows : la native et le bloc, ajoutés à InGame.lua (`ui::hook_loadbuffer`).
@@ -339,6 +364,7 @@ pub unsafe extern "C" fn BgdPrioritesDiag(sortie: *mut u8, taille: usize) -> usi
 
 #[cfg(test)]
 mod tests {
+    use super::super::priorites_culture::Marge;
     use super::*;
 
     fn c(joueur: i32, index: i32, excedent: i32) -> Candidat {
@@ -439,6 +465,19 @@ mod tests {
         personnage(70, -1, &e, 1, true);
         assert_eq!(prendre().unwrap(), "P;70;1;1;?;0;1:200,0:100");
         fin_designation();
+
+        // Victoire culturelle : le premier que le jeu aurait désigné est gardé jusqu'au test final.
+        let b = |marges: &[(i32, i32)], victoire| Bilan { marges: marges.iter().map(|&(joueur, marge)| Marge { joueur, marge }).collect(), victoire };
+        culture_avant_tour(None);
+        culture(&b(&[(0, -3)], false));
+        assert_eq!(prendre(), None, "personne, des deux côtés");
+        culture_avant_tour(None);
+        culture_avant_tour(Some(0));
+        culture_avant_tour(Some(1));
+        culture(&b(&[(1, 0), (0, -3)], false));
+        assert_eq!(prendre().unwrap(), "C;0;0;-1;0;0;1:0,0:-3");
+        culture(&b(&[(1, 4), (0, 2)], true));
+        assert_eq!(prendre().unwrap(), "C;0;1;1;-;0;1:4,0:2", "oublié après chaque test");
 
         // File bornée, les plus anciennes perdues ; lignes assez courtes pour le tampon de Lua.
         for i in 0..LIGNES as i32 + 3 {

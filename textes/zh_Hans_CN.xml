@@ -534,7 +534,7 @@
 			<Text>为所有玩家隐藏 BetterGameExperience 的高级指示：当前科技与市政已投入的科技值、文化值及总花费 (x/y)，作为溢出保留的科技值与文化值 (+z)，以及城市储存的生产力。默认关闭。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="zh_Hans_CN">
-			<Text>当多名玩家在同一次回合切换时完成同一座世界奇观，奇观归剩余生产力最多的玩家所有。同样，伟人会提供给点数最多的玩家。不启用此选项时，游戏按大厅中的顺序决定；启用后，大厅顺序只用于平局。所有玩家都需要安装相同版本的 BetterGameExperience。必须在游戏开始前选择。默认关闭。</Text>
+			<Text>当多名玩家在同一次回合切换时完成同一座世界奇观，奇观归剩余生产力最多的玩家所有。同样，伟人会提供给点数最多的玩家。文化胜利只判定一次，在所有玩家都获得本回合的文化值和旅游业绩之后进行；若有多名玩家满足条件，则游客领先最多的玩家获胜。不启用此选项时，游戏按大厅中的顺序决定；启用后，大厅顺序只用于平局。所有玩家都需要安装相同版本的 BetterGameExperience。必须在游戏开始前选择。默认关闭。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="zh_Hans_CN">
 			<Text>所有玩家都安装了 BetterGameExperience {1}：POL 修正已启用。</Text>

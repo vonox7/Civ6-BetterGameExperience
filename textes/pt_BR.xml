@@ -534,7 +534,7 @@
 			<Text>Oculta de todos os jogadores os indicadores avançados do BetterGameExperience: ciência e cultura já investidas e custo total da tecnologia e do cívico atuais (x/y), ciência e cultura guardadas como excedente (+z), e a produção guardada pelas cidades. Desativada por padrão.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pt_BR">
-			<Text>Quando vários jogadores terminam a mesma maravilha mundial na mesma virada de turno, ela vai para quem tem mais produção excedente. Da mesma forma, uma Grande Personalidade é oferecida ao jogador com mais pontos. Sem esta opção, o jogo segue a ordem da sala; com ela, essa ordem só serve para desempatar. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão. Deve ser escolhida antes de iniciar a partida. Desativada por padrão.</Text>
+			<Text>Quando vários jogadores terminam a mesma maravilha mundial na mesma virada de turno, ela vai para quem tem mais produção excedente. Da mesma forma, uma Grande Personalidade é oferecida ao jogador com mais pontos. A vitória cultural é verificada uma única vez, depois que todos os jogadores receberam a cultura e o turismo do turno; se vários jogadores cumprirem a condição, vence o que tiver a maior vantagem em turistas. Sem esta opção, o jogo segue a ordem da sala; com ela, essa ordem só serve para desempatar. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão. Deve ser escolhida antes de iniciar a partida. Desativada por padrão.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="pt_BR">
 			<Text>Todos os jogadores têm o BetterGameExperience {1}: correções POL ativas.</Text>

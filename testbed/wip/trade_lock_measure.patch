@@ -1,0 +1,79 @@
+diff --git a/proxy/src/trade_window_mac.rs b/proxy/src/trade_window_mac.rs
+index ae218e0..6577492 100644
+--- a/proxy/src/trade_window_mac.rs
++++ b/proxy/src/trade_window_mac.rs
+@@ -81,6 +81,21 @@ fn wanted(cfg: &str) -> bool {
+ 
+ /// The lock of GameCore, held from its creation to its end.
+ struct Lock;
++static NOLOCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++static OWNER: AtomicUsize = AtomicUsize::new(0);
++static LIST: AtomicUsize = AtomicUsize::new(0);
++static CROSS: [AtomicUsize; 3] = [const { AtomicUsize::new(0) }; 3];
++static TAKES: [AtomicUsize; 6] = [const { AtomicUsize::new(0) }; 6];
++extern "C" { fn pthread_self() -> usize; }
++unsafe fn flag(function: usize) -> bool {
++    let engine: usize = std::ptr::read((BASE.load(Ordering::Relaxed) + GAME.engine) as *const usize);
++    let f: unsafe extern "C" fn(usize) -> u32 = std::ptr::read((std::ptr::read(engine as *const usize) + function) as *const _);
++    f(engine) & 1 != 0
++}
++fn report() {
++    let v = |a: &AtomicUsize| a.load(Ordering::Relaxed);
++    log(&format!("MEASURE lock={} ratings {} held-already {} worker-busy {} wait total {} us max {} us, held max {} us | learned meanwhile on another thread {}, same list {}, on this thread {}", !NOLOCK.load(Ordering::Relaxed), v(&TAKES[0]), v(&TAKES[1]), v(&TAKES[2]), v(&TAKES[3]), v(&TAKES[4]), v(&TAKES[5]), v(&CROSS[0]), v(&CROSS[1]), v(&CROSS[2])));
++}
+ 
+ const TAKE: usize = 0x40;
+ const GIVE_BACK: usize = 0x38;
+@@ -95,14 +110,27 @@ impl Lock {
+     }
+ 
+     fn take() -> Self {
+-        Self::call(TAKE);
++        unsafe {
++            let n = TAKES[0].fetch_add(1, Ordering::Relaxed) + 1;
++            if flag(0x30) { TAKES[1].fetch_add(1, Ordering::Relaxed); }
++            if flag(0x58) { TAKES[2].fetch_add(1, Ordering::Relaxed); }
++            let t = std::time::Instant::now();
++            if !NOLOCK.load(Ordering::Relaxed) { Self::call(TAKE); }
++            let us = t.elapsed().as_micros() as usize;
++            TAKES[3].fetch_add(us, Ordering::Relaxed);
++            if TAKES[4].fetch_max(us, Ordering::Relaxed) < us && us > 1000 { report(); }
++            OWNER.store(pthread_self(), Ordering::SeqCst);
++            if n.is_power_of_two() || n % 500 == 0 { report(); }
++        }
+         Lock
+     }
+ }
+ 
+ impl Drop for Lock {
+     fn drop(&mut self) {
+-        Self::call(GIVE_BACK);
++        OWNER.store(0, Ordering::SeqCst);
++        LIST.store(0, Ordering::SeqCst);
++        if !NOLOCK.load(Ordering::Relaxed) { Self::call(GIVE_BACK); }
+     }
+ }
+ 
+@@ -156,6 +184,14 @@ unsafe extern "C-unwind" fn on_process(action: i32, from: i32, to: i32, deal: us
+ 
+ unsafe extern "C" fn on_learn(list: usize, key: usize) {
+     let original: unsafe extern "C" fn(usize, usize) = std::mem::transmute(LEARN.load(Ordering::Acquire));
++    let owner = OWNER.load(Ordering::SeqCst);
++    if owner == pthread_self() { CROSS[2].fetch_add(1, Ordering::Relaxed); LIST.store(list, Ordering::SeqCst); }
++    else if owner != 0 {
++        let n = CROSS[0].fetch_add(1, Ordering::Relaxed) + 1;
++        let same = LIST.load(Ordering::SeqCst) == list;
++        if same { CROSS[1].fetch_add(1, Ordering::Relaxed); }
++        if n.is_power_of_two() || same { report(); }
++    }
+     RATING.with_borrow_mut(|e| {
+         if let Some(e) = e {
+             if !e.iter().any(|r| r.is(list)) {
+@@ -170,6 +206,7 @@ pub unsafe fn installer(base: usize, cfg: &str) -> Result<String, String> {
+     if !wanted(cfg) {
+         return Ok("trade_window=off".into());
+     }
++    NOLOCK.store(cfg.lines().any(|l| l.trim() == "trade_lock=off"), Ordering::Relaxed);
+     let j = &GAME;
+     for f in [&j.items, &j.process, &j.learn, &j.free] {
+         if fnv(std::slice::from_raw_parts((base + f.address) as *const u8, f.size)) != f.fingerprint {

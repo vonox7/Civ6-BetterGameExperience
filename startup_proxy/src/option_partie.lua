@@ -43,8 +43,8 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 	-- Indicateurs avancés coupés pour tous (BGD_INDICATEURS_OFF : x/y (+z) de la recherche et du
 	-- dogme, production en réserve ; ui_avancement.lua, ui_debordement.lua), décochée par défaut,
 	-- juste en dessous. Signaux d'équipe (BGD_TEAM_PINGS, proxy/src/mods/pings), décochée par
-	-- défaut : l'hôte l'active. Merveilles et personnages disputés au passage de tour
-	-- (BGD_PRIORITES_TOUR, proxy/src/priorites.rs), décochée par défaut : elle change les règles.
+	-- défaut : l'hôte l'active. Merveilles et personnages disputés au passage de tour,
+	-- victoire culturelle testée après le tour de tous (BGD_PRIORITES_TOUR, proxy/src/priorites.rs), décochée par défaut : elle change les règles.
 	local OPTIONS = {
 		{
 			id = "BGD_DEPART_SIMULTANE", nom = "No First/Last moves (BGE)", ordre = 43, defaut = 1,

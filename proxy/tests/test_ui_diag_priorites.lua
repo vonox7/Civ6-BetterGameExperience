@@ -79,6 +79,16 @@ Ligne("P;70;1;1;-;0;1:38912,0:35968",
 	"personnage illustre disputé (Hypatie). Points : Alice 152,0 ; Bob 140,5. Proposé à Alice (le jeu d'origine ne l'aurait proposé à personne ce tour-ci).", "personnage que le jeu n'aurait proposé à personne");
 Ligne("P;70;0;1;0;0;1:38912,0:35968",
 	"personnage illustre disputé (Hypatie). Points : Alice 152,0 ; Bob 140,5. Alice avait la priorité, mais le jeu a refusé.", "personnage refusé par le jeu");
+Ligne("C;0;0;-1;0;0;1:0,0:-3",
+	"victoire culturelle. Marge en touristes : Alice +0 ; Bob −3. Personne ne gagne (l'ordre du salon aurait fait gagner Bob).", "victoire culturelle évitée");
+Ligne("C;0;1;1;0;0;1:4,0:2",
+	"victoire culturelle. Marge en touristes : Alice +4 ; Bob +2. Va à Alice (l'ordre du salon aurait fait gagner Bob).", "victoire culturelle, autre vainqueur");
+Ligne("C;0;1;1;-;0;1:4,0:-20",
+	"victoire culturelle. Marge en touristes : Alice +4 ; Bob −20. Va à Alice (le jeu d'origine ne l'aurait constatée qu'au tour suivant).", "victoire culturelle constatée plus tôt");
+Ligne("C;0;1;0;0;1;0:4,1:4",
+	"victoire culturelle. Marge en touristes : Bob +4 ; Alice +4. Va à Bob (égalité, ordre du salon).", "victoire culturelle, égalité");
+Ligne("C;0;0;1;1;0;1:4,0:2",
+	"victoire culturelle. Marge en touristes : Alice +4 ; Bob +2. Alice remplit la condition, mais le jeu n'a pas donné la victoire.", "victoire culturelle non donnée");
 Ligne("M;99;1;1;9;0;1:256,9:0",
 	"merveille disputée (bâtiment n° 99). Production en excédent : Alice +1,0 ; joueur 9 +0,0. Va à Alice (l'ordre du salon aurait donné joueur 9).", "noms inconnus : numéros bruts");
 

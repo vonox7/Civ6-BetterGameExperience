@@ -128,6 +128,7 @@ SITES = (  # nom, RVA, prologue d'origine
     ("production du tour", 0xFC330, "48895c241855565741564157488d6c24c9"),
     ("production versée", 0xF5080, "4889742420554154415541564157488d6c24e0"),
     ("points de personnage", 0x20D530, "4885d20f84450100004489442418"),
+    ("exigence de victoire culturelle", 0x89DEA0, "48895c24084889742410574883ec40"),
     ("villes à convertir", 0x4EC440, "4889542410555341564157488d6c24f84881ec08010000"),
 )
 for name, rva, _ in SITES:

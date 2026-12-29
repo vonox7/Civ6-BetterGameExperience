@@ -256,7 +256,7 @@ GameCore, exe : l'exe du jeu).
 | Windows | Binaire | POL | macOS | Suite |
 |---|---|---|---|---|
 | les 15 correctifs POL de GameCore (citoyens… départ simultané) | GC | oui | portés, arm64 et x86_64 | — |
-| `priorites` (merveilles et personnages disputés au passage de tour, option de partie décochée par défaut) | GC | oui | **porté le 2026-12-27** (priorites_mac.rs ; règles communes priorites_regle.rs ; [priorites_tour/macos.md](../priorites_tour/macos.md)) | essai en partie, puis partie mixte Windows et Mac |
+| `priorites` (merveilles et personnages disputés au passage de tour, victoire culturelle, option de partie décochée par défaut) | GC | oui | **porté le 2026-12-27** (priorites_mac.rs ; règles communes priorites_regle.rs ; [priorites_tour/macos.md](../priorites_tour/macos.md)), victoire culturelle **le 2026-12-29** (priorites_culture.rs ; [culturelle_macos.md](../priorites_tour/culturelle_macos.md)) | essai en partie, puis partie mixte Windows et Mac |
 | `conversions` | GC | oui | **porté le 2026-12-17** (conversions_mac.rs) | essai en partie |
 | `ui` (boutons d'attaque, congrès, MPH, BSM, correctifs en texte seul) | Lua/XML | non | portés (macos_ui, macos_congres, macos_mph, macos_bsm) | — |
 | `mods_ui` (reprises des mods du Workshop) | Lua/XML | non | portés (macos_mods) | — |
@@ -461,7 +461,8 @@ atteint `ConnectionClosed` (le détour en ligne le couvre, quel que soit l'appel
      `ST_POL`, comme sous Windows. Pas encore essayé en partie.
    - **Priorités du tour** ([proxy/src/priorites_mac.rs](../../proxy/src/priorites_mac.rs)) : porté
      (arm64 et x86_64) le 2026-12-27. Posé après `coalesce`, dont il utilise la passe, et compté dans
-     `ST_POL` : s'il échoue, le salon n'annonce pas la machine. Pas encore essayé en partie.
+     `ST_POL` : s'il échoue, le salon n'annonce pas la machine. Pas encore essayé en partie. La victoire
+     culturelle y est ajoutée le 2026-12-29 (cinquième détour) ; non essayée non plus.
    - Correctifs POL portés le 2026-12-09 : le suffixe `-macos-partiel` n'est plus annoncé par
      défaut depuis le 2026-12-10, seulement avec `macos_pol=off` (macos_salon.rs).
 5. Distribution : installation sous macOS, signature ad hoc des dylibs (obligatoire en arm64),

@@ -148,9 +148,12 @@ en réserve des villes, quels que soient ses propres réglages.
 
 **Fair Wonders & Great People (BGE)** est décochée par défaut. Quand plusieurs joueurs finissent la même
 merveille mondiale au même passage de tour, elle va à celui qui a le plus de production en excédent, et un
-personnage illustre est proposé au joueur qui a le plus de points. Sans elle, le jeu suit l'ordre du salon ;
-avec elle, cet ordre ne sert plus qu'en cas d'égalité. L'hôte doit la cocher avant le lancement, et tous les
-joueurs doivent avoir BetterGameExperience, à la même version.
+personnage illustre est proposé au joueur qui a le plus de points. La victoire culturelle est testée une seule
+fois par passage de tour, quand tous les joueurs ont reçu leur culture et leur tourisme : l'attaquant ne profite
+plus d'être placé avant le défenseur. Si plusieurs joueurs remplissent la condition, la plus grande avance en
+touristes l'emporte. Sans l'option, le jeu suit l'ordre du salon ; avec elle, cet ordre ne sert plus qu'en cas
+d'égalité. L'hôte doit la cocher avant le lancement, et tous les joueurs doivent avoir BetterGameExperience, à la
+même version.
 
 **Signaux d’équipe (BGE)** est désactivé par défaut pour les nouvelles parties en réseau. L’hôte peut
 le cocher dans les options de partie. Tous les joueurs et observateurs connectés doivent avoir la

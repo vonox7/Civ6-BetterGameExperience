@@ -78,6 +78,8 @@ mod priorites;
 #[cfg(feature = "diag")]
 #[path = "priorites_diag.rs"]
 mod priorites_diag;
+#[path = "priorites_culture.rs"]
+mod priorites_culture;
 #[path = "priorites_regle.rs"]
 mod priorites_regle;
 #[path = "partie_chargee_mac.rs"]

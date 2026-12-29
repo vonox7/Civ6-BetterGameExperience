@@ -1,8 +1,8 @@
 -- ===========================================================================
 -- Civ6RolloverProxy (src/ui_diag_priorites.lua) : builds de diagnostic seulement. Annonce dans le chat
 -- de ce joueur chaque départage de `priorites` (merveille au plus gros excédent, personnage illustre au
--- plus de points), avec les valeurs comparées et ce qu'aurait donné l'ordre du salon. Rien n'est envoyé :
--- chaque machine calcule la même chose. Ajouté à la fin d'InGame.lua.
+-- plus de points, victoire culturelle à la plus grande marge), avec les valeurs comparées et ce qu'aurait
+-- donné l'ordre du salon. Rien n'est envoyé : chaque machine calcule la même chose. Ajouté à la fin d'InGame.lua.
 --   Civ6RolloverProxy_DiagPriorites() -> prochaine ligne de la file (src/priorites_diag.rs, qui en
 --                                        décrit le format), ou rien
 -- La file reste dans le proxy jusqu'à sa lecture : une ligne arrivée pendant que « No First/Last moves »
@@ -51,7 +51,37 @@ local BGD_DiagPrioritesOk, BGD_DiagPrioritesErr = pcall(function()
 		return table.concat(t, " ; ");
 	end
 
+	-- Victoire culturelle. Marge : visiteurs moins touristes domestiques de l'adversaire le plus difficile.
+	local function TexteCulture(ligne)
+		local pris, gagnant, salon, egalite, liste = string.match(ligne, "^C;0;([01]);(%-?%d+);([^;]+);([01]);(.+)$");
+		if pris == nil then return nil; end
+		gagnant = tonumber(gagnant);
+		local t = {};
+		for j, v in string.gmatch(liste, "(%d+):(%-?%d+)") do
+			v = tonumber(v);
+			table.insert(t, Nom(tonumber(j)) .. " " .. (v < 0 and "−" or "+") .. tostring(math.abs(v)));
+		end
+		local texte = "BGE diag : victoire culturelle. Marge en touristes : " .. table.concat(t, " ; ") .. ". ";
+		if gagnant < 0 then
+			return texte .. "Personne ne gagne (l'ordre du salon aurait fait gagner " .. Nom(tonumber(salon)) .. ").";
+		end
+		if pris ~= "1" then
+			return texte .. Nom(gagnant) .. " remplit la condition, mais le jeu n'a pas donné la victoire.";
+		end
+		local notes = {};
+		if egalite == "1" then table.insert(notes, "égalité, ordre du salon"); end
+		if salon == "-" then
+			table.insert(notes, "le jeu d'origine ne l'aurait constatée qu'au tour suivant");
+		elseif tonumber(salon) ~= gagnant then
+			table.insert(notes, "l'ordre du salon aurait fait gagner " .. Nom(tonumber(salon)));
+		elseif egalite ~= "1" then
+			table.insert(notes, "même résultat que l'ordre du salon");
+		end
+		return texte .. "Va à " .. Nom(gagnant) .. " (" .. table.concat(notes, " ; ") .. ").";
+	end
+
 	local function Texte(ligne)
+		if string.sub(ligne, 1, 2) == "C;" then return TexteCulture(ligne); end
 		local genre, index, pris, gagnant, salon, egalite, liste =
 			string.match(ligne, "^([MP]);(%-?%d+);([01]);(%d+);([^;]+);([01]);(.+)$");
 		if genre == nil then return nil; end

@@ -1,10 +1,10 @@
-//! Merveilles mondiales et personnages illustres disputés au passage de tour, sous macOS : le pendant
-//! de priorites.rs (voir son en-tête : le défaut, les quatre détours, le départage). Correctif
+//! Merveilles mondiales et personnages illustres disputés au passage de tour, et victoire culturelle, sous
+//! macOS : le pendant de priorites.rs (voir son en-tête : le défaut, les cinq détours, le départage). Correctif
 //! POL, soumis à l'option de partie `BGD_PRIORITES_TOUR`, décochée par défaut (`pol::priorites_tour`).
-//! Les règles sont communes avec Windows (priorites_regle.rs) et le déroulé est le même, fonction par
+//! Les règles sont communes avec Windows (priorites_regle.rs, priorites_culture.rs) et le déroulé est le même, fonction par
 //! fonction : toutes les machines d'une partie doivent décider de la même façon, au même instant.
 //!
-//! Relevé : analyses/priorites_tour/macos.md (Civ6 Aspyr 1.4.6, arm64 et x86_64). Ce qui diffère :
+//! Relevé : analyses/priorites_tour/macos.md et culturelle_macos.md (Civ6 Aspyr 1.4.6, arm64 et x86_64). Ce qui diffère :
 //! - `DoTurn` (`18005ca80`) est intégrée à `Player::Processor::Update` ; `TurnManager`, détournée des
 //!   deux côtés, existe.
 //! - Le type de la tête de file, la condition de rivière, le multiplicateur de quartier et `CanClaim`
@@ -13,6 +13,8 @@
 //!   `entree_en_ecriture` (personnages) le contiennent : elles notent la variable modifiée.
 //! - Trois fonctions écrivent leur résultat à une adresse reçue à part, `x8` en arm64, `rdi` en
 //!   x86_64 : elles passent par `appel_resultat_cache`, qui place les registres.
+//! - `18027ea50` (touristes que les autres prennent à un joueur) est intégrée à son appelante : refaite par la
+//!   somme des prises. L'exigence est réévaluée sans passer par le foncteur de son abonnement.
 //!
 //! Tout ou rien : les fonctions détournées, appelées ou lues sont comparées en entier avant le premier
 //! détour ; une pose interrompue rend les octets du jeu. Dans les deux cas `installer` échoue, macos.rs
@@ -23,6 +25,7 @@
 #![allow(dead_code)]
 
 use super::journal::log;
+use super::priorites_culture::{self as culture, Drapeaux, Suivi};
 use super::priorites_regle::{self as regle, Avancement, Candidat, Differe, Issue, Raison, Tete};
 use super::{coalesce, patch, pol};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, AtomicUsize, Ordering};
@@ -51,6 +54,9 @@ struct Jeu {
     progres: Detour,
     /// `18020d530` (personnages, joueur, classe) : désignation du réclamant.
     points: Detour,
+    /// `18089dea0` (exigence) -> 0 remplie, 1 non : visiteurs d'un attaquant contre touristes domestiques
+    /// d'un défenseur. D'autres exigences ont le même début, pas la même empreinte.
+    exigence: Detour,
 
     /// `18005b3e0` () -> hachage du mode de la phase
     mode_de_tour: Fonction,
@@ -88,16 +94,43 @@ struct Jeu {
     personnages: Fonction,
     /// `1802e3a90`, résultat caché (points du joueur, classe) -> i32
     total_points: Fonction,
+    /// `1802f9860` (joueur) -> bool
+    est_majeur: Fonction,
+    /// `1802a6be0` (diplomatie, id) -> bool
+    a_rencontre: Fonction,
+    /// `1802805b0` (culture) -> i32
+    visiteurs: Fonction,
+    /// `180282cb0` (culture, id de la cible) : recalcule les touristes pris
+    paire: Fonction,
+    /// `18064a6d0` (variable, *i32) : écrit une variable synchronisée
+    ecrire_i32: Fonction,
+    /// (exigence, publier) : la teste, puis publie son état s'il change
+    reevaluer: Fonction,
+
+    /// `18027ce10` (culture, joueur visé) -> i32. Détournée avant nous par `spectateurs`, qui en vérifie
+    /// lui-même l'empreinte et sans lequel les correctifs POL sont coupés : pas revérifiée ici.
+    prise: Fonction,
 
     /// Fonctions seulement lues, dont dépendent les décalages de ce module :
     /// `Player::Processor::Update` (drapeaux, `premier`), `1801049b0` (multiplicateurs, rivière,
-    /// quartier), `1803650f0` (villes d'un joueur, leur file), réglage de « simultané » d'un joueur.
-    contexte: [Fonction; 4],
+    /// quartier), `1803650f0` (villes d'un joueur, leur file), réglage de « simultané » d'un joueur,
+    /// `1809755e0` (publication de l'état d'une exigence), foncteur de l'abonnement au début de tour.
+    contexte: [Fonction; 6],
 
     /// Données : drapeaux d'un octet par joueur, puis index de phase (u32).
     tour_a_faire: usize,
     premier_tour: usize,
     phase: usize,
+    /// Octet par joueur : le jeu doit encore l'activer. Octet seul : tour de jeu fini.
+    a_activer: usize,
+    tour_fini: usize,
+    /// Pointeurs : partie, paramètres globaux, gestionnaire des joueurs (rendu par `gestionnaire`).
+    partie: usize,
+    parametres: usize,
+    /// Tables virtuelles de l'exigence culturelle et du foncteur qui l'abonne ; ce dernier dans un nœud.
+    vt_exigence: usize,
+    vt_foncteur: usize,
+    noeud_foncteur: usize,
 }
 
 const fn f(adresse: usize, taille: usize, empreinte: u64) -> Fonction {
@@ -113,6 +146,7 @@ const ARM: Jeu = Jeu {
     production: d(0x2a9c38, 0x494, 0x23be_289c_9822_f0a8, 16),
     progres: d(0x2aa188, 0x598, 0xa11b_8781_a3d8_98fa, 16),
     points: d(0x5faa34, 0x184, 0x2eb1_422a_0587_e692, 16),
+    exigence: d(0xd1753c, 0x150, 0xa6d1_2007_aa9f_101a, 16),
     mode_de_tour: f(0x8ae6d0, 0x3c, 0x194f_ad58_7554_b4b7),
     blocage: f(0x9f5f84, 0xb8, 0x37a3_c15f_8971_3209),
     gestionnaire: f(0x3bbe9c, 0x10, 0x213d_b14a_f936_b83f),
@@ -131,15 +165,31 @@ const ARM: Jeu = Jeu {
     entree_en_ecriture: f(0x5f6510, 0xf0, 0x5f5d_f1c7_cafc_131a),
     personnages: f(0x5f3d14, 0x54, 0xc251_b195_deea_6615),
     total_points: f(0x993aa0, 0x38, 0x305a_4f78_435d_b407),
+    est_majeur: f(0x9bee9c, 0x3c, 0xfcd0_a204_4460_2263),
+    a_rencontre: f(0x91fb20, 0x6c, 0xc291_d8eb_c1d3_4406),
+    visiteurs: f(0x8dd390, 0x90, 0xf919_dd7e_964f_47ec),
+    paire: f(0x8e8acc, 0x1ac, 0xf178_a77c_0343_61df),
+    ecrire_i32: f(0x4f3950, 0xcc, 0x68ad_1ca0_d303_9662),
+    reevaluer: f(0xc7b210, 0x4c, 0x05a6_bf86_81fa_0f6b),
+    prise: f(0x8e8c78, 0x100, 0x9277_f3e8_e731_8705),
     contexte: [
         f(0x9f6578, 0x1dc, 0x3d50_9baa_d3a3_c23b),
         f(0x2abf48, 0x4e0, 0x83a3_b6db_df58_5c48),
         f(0xad2ae0, 0xa34, 0x4b6f_e587_fc8d_79cb),
         f(0x9f6048, 0x27c, 0x57c4_8dbc_13af_fc1b),
+        f(0xc7b458, 0x12c, 0x6e05_ebde_433a_6c80),
+        f(0xeace88, 0xc8, 0x81d3_a301_42b0_4ed7),
     ],
     tour_a_faire: 0x1394150,
     premier_tour: 0x1394190,
     phase: 0x138e460,
+    a_activer: 0x13941d0,
+    tour_fini: 0x13936e5,
+    partie: 0x1390218,
+    parametres: 0x1390220,
+    vt_exigence: 0x132a2f0,
+    vt_foncteur: 0x1366440,
+    noeud_foncteur: 0x28,
 };
 
 const X86: Jeu = Jeu {
@@ -147,6 +197,7 @@ const X86: Jeu = Jeu {
     production: d(0x28f170, 0x4c0, 0x8b3a_23c2_3645_9a27, 20),
     progres: d(0x28f6d0, 0x600, 0x5aef_e696_c2f3_675b, 20),
     points: d(0x5f8740, 0x1b0, 0x05db_60aa_cd62_d177, 17),
+    exigence: d(0xd2df20, 0x110, 0x5603_8c50_8f55_755d, 15),
     mode_de_tour: f(0x891b50, 0x40, 0xac99_951e_a51c_e9c0),
     blocage: f(0x9ef150, 0xc0, 0xd2f6_8dfd_3a27_cf37),
     gestionnaire: f(0x3ae7c0, 0x20, 0x2914_a887_2e12_ab2d),
@@ -165,27 +216,43 @@ const X86: Jeu = Jeu {
     entree_en_ecriture: f(0x5f3be0, 0x100, 0x01ee_dc33_f698_0df0),
     personnages: f(0x5f13a0, 0x40, 0x3f61_a033_42e8_8221),
     total_points: f(0x987570, 0x40, 0xd095_1c67_5513_94f5),
+    est_majeur: f(0x9b5f60, 0x30, 0xbad0_5d00_bd01_b861),
+    a_rencontre: f(0x90c9a0, 0x60, 0x809e_95b6_7252_5599),
+    visiteurs: f(0x8c40d0, 0x90, 0x8e13_62aa_c43c_a361),
+    paire: f(0x8d0430, 0x1d0, 0xe948_340d_7247_b16e),
+    ecrire_i32: f(0x4e5500, 0xc0, 0xcb23_a040_0bb6_ff0d),
+    reevaluer: f(0xc95970, 0x40, 0x4dd6_33c2_668f_9f3e),
+    prise: f(0x8d0600, 0x110, 0x578b_f926_14c4_93f6),
     contexte: [
         f(0x9ef7a0, 0x1e0, 0xad7e_cd16_9656_1d58),
         f(0x291880, 0x580, 0x2809_f9d7_d440_d8e5),
         f(0xadaf00, 0xb30, 0xaf58_52ab_5fd6_a0a4),
         f(0x9ef220, 0x2f0, 0x7fee_3c2e_b80b_febf),
+        f(0xc95c10, 0x110, 0xdd10_4857_7bea_ecf5),
+        f(0xee5140, 0xa0, 0x63f2_5d5a_8c76_e3aa),
     ],
     tour_a_faire: 0x13e0118,
     premier_tour: 0x13e0158,
     phase: 0x13da2f0,
+    a_activer: 0x13e0198,
+    tour_fini: 0x13df675,
+    partie: 0x13dc0b0,
+    parametres: 0x13dc0b8,
+    vt_exigence: 0x1377bc0,
+    vt_foncteur: 0x13b3d10,
+    noeud_foncteur: 0x30,
 };
 
 const JEU: Jeu = if cfg!(target_arch = "x86_64") { X86 } else { ARM };
 
 impl Jeu {
-    fn detours(&self) -> [&Detour; 4] {
-        [&self.tour, &self.production, &self.progres, &self.points]
+    fn detours(&self) -> [&Detour; 5] {
+        [&self.tour, &self.production, &self.progres, &self.points, &self.exigence]
     }
 
-    /// Fonctions appelées, puis lues.
-    fn autres(&self) -> [&Fonction; 22] {
-        let [c0, c1, c2, c3] = &self.contexte;
+    /// Fonctions appelées (`APPELEES`), puis lues.
+    fn autres(&self) -> [&Fonction; 30] {
+        let [c0, c1, c2, c3, c4, c5] = &self.contexte;
         [
             &self.mode_de_tour,
             &self.blocage,
@@ -205,13 +272,23 @@ impl Jeu {
             &self.entree_en_ecriture,
             &self.personnages,
             &self.total_points,
+            &self.est_majeur,
+            &self.a_rencontre,
+            &self.visiteurs,
+            &self.paire,
+            &self.ecrire_i32,
+            &self.reevaluer,
             c0,
             c1,
             c2,
             c3,
+            c4,
+            c5,
         ]
     }
 }
+
+const APPELEES: usize = 24;
 
 // Modificateurs de production d'un joueur, en pourcentage : bâtiments, merveilles.
 const MOD_BATIMENTS: u32 = 0xc1a0_05d2;
@@ -224,6 +301,8 @@ const J_ACTIF: usize = 0x290;
 const J_SIMULTANE: usize = 0x2a8;
 const J_VILLES: usize = 0x6d8;
 const J_POINTS: usize = 0x748;
+const J_DIPLOMATIE: usize = 0x6e8;
+const J_CULTURE: usize = 0x6f8;
 // Liste des villes : premier nœud ; nœud : ville en +0, suivant.
 const VILLES_PREMIER: usize = 0xd8;
 const NOEUD_SUIVANT: usize = 0x10;
@@ -269,6 +348,28 @@ const E_CLASSE: usize = 4;
 const E_ERE: usize = 8;
 const E_RECLAMANT: usize = 0x10;
 
+// Culture d'un joueur : accumulée (24.8), touristes domestiques (variable synchronisée, puis valeur).
+const C_ACCUMULEE: usize = 0x5a0;
+const C_DOMESTIQUES_VAR: usize = 0x5a8;
+const C_DOMESTIQUES: usize = 0x5b8;
+// Majeurs vivants [début, fin) ; culture par touriste domestique (TOURISM_CULTURE_PER_CITIZEN).
+const GJ_MAJEURS_VIVANTS: usize = 0xb50;
+const P_CULTURE_PAR_TOURISTE: usize = 0x6d0;
+// Signaux de la partie ; sentinelle de la liste des abonnés au début de tour ; nœud : suivant en +0 ;
+// foncteur : table en +0, exigence ; exigence : attaquant, défenseur, son test dans sa table.
+const PARTIE_SIGNAUX: usize = 0x288;
+const S_DEBUT_DE_TOUR: usize = 0x998;
+const FO_EXIGENCE: usize = 8;
+const X_ATTAQUANT: usize = 0x30;
+const X_DEFENSEUR: usize = 0x40;
+const VT_EXIGENCE_TEST: usize = 0xb8;
+/// Appel du foncteur, dans sa table : `contexte[5]`.
+const VT_FONCTEUR_APPEL: usize = 0x30;
+/// Clé d'interface des objets d'une exigence (méthode +0x18).
+const CLE_OBJET: [u8; 16] = [0x49, 0x4c, 0xca, 0x3b, 0x22, 0xf4, 0xae, 0x44, 0x8a, 0x10, 0x85, 0x7b, 0x3e, 0xce, 0xfd, 0x3a];
+
+/// Garde-fou du parcours des abonnés.
+const ABONNES_MAX: usize = 100_000;
 /// Le jeu a 64 emplacements de joueurs : les drapeaux sont lus dans ces bornes.
 const JOUEURS: i32 = 64;
 /// Garde-fou du parcours des villes d'un joueur.
@@ -276,7 +377,7 @@ const VILLES_MAX: usize = 10_000;
 /// Lignes de journal au plus par partie.
 const MAX_LOGS: u32 = 60;
 
-/// Les quatre détours sont posés. Tant que c'est faux, ils passent tous à l'originale : une pose
+/// Les cinq détours sont posés. Tant que c'est faux, ils passent tous à l'originale : une pose
 /// interrompue dont le retrait échouerait ne change rien au jeu.
 static POSE: AtomicBool = AtomicBool::new(false);
 static BASE: AtomicUsize = AtomicUsize::new(0);
@@ -284,6 +385,7 @@ static TRAMP_TOUR: AtomicUsize = AtomicUsize::new(0);
 static TRAMP_PRODUCTION: AtomicUsize = AtomicUsize::new(0);
 static TRAMP_PROGRES: AtomicUsize = AtomicUsize::new(0);
 static TRAMP_POINTS: AtomicUsize = AtomicUsize::new(0);
+static TRAMP_EXIGENCE: AtomicUsize = AtomicUsize::new(0);
 static LOGS: AtomicU32 = AtomicU32::new(0);
 
 /// Premiers tours d'humains en cours, sous POL et l'option cochée. Un compteur : l'élimination
@@ -297,6 +399,9 @@ const NORMAL: u8 = 0;
 const DEPARTAGE: u8 = 1;
 /// Plafond atteint : tout est rejoué par l'originale, plus rien n'est différé.
 const VIDANGE: u8 = 2;
+
+/// Victoire culturelle : tours de majeurs en cours, IA comprises. Distinct de `REPORT`, réservé aux humains.
+static SUIVI: Suivi = Suivi::new();
 
 struct Etat {
     /// Triée par (joueur, ville).
@@ -320,6 +425,7 @@ type TourFn = unsafe extern "C-unwind" fn(usize, u32);
 type ProductionFn = unsafe extern "C-unwind" fn(usize);
 type ProgresFn = unsafe extern "C-unwind" fn(usize, *const i32, *const i32, u32);
 type PointsFn = unsafe extern "C-unwind" fn(usize, usize, i32);
+type ExigenceFn = unsafe extern "C-unwind" fn(usize) -> u32;
 
 unsafe fn rd<T: Copy>(addr: usize) -> T {
     std::ptr::read_unaligned(addr as *const T)
@@ -338,6 +444,7 @@ pub fn reset() {
     drop(e);
     REPORT.store(0, Ordering::Relaxed);
     PHASE_REPORT.store(NORMAL, Ordering::Relaxed);
+    SUIVI.reset();
     LOGS.store(0, Ordering::Relaxed);
     #[cfg(feature = "diag")]
     super::priorites_diag::reset();
@@ -934,14 +1041,186 @@ unsafe fn designer_tous() {
     rafraichir(touches);
 }
 
+// ------------------------------------------------------------------ victoire culturelle
+
+/// Les règles s'appliquent-elles ? POL et l'option de partie : ils ne changent rien au milieu d'un tour.
+fn applique() -> bool {
+    POSE.load(Ordering::Relaxed) && pol::actifs() && pol::priorites_tour()
+}
+
+unsafe fn majeur(joueur: usize) -> bool {
+    let f: unsafe extern "C-unwind" fn(usize) -> u32 = std::mem::transmute(gc(&JEU.est_majeur));
+    f(joueur) & 0xff != 0
+}
+
+/// Joueur désigné par une exigence ; 0 s'il n'existe plus. Mêmes appels que le test du jeu.
+unsafe fn joueur_vise(reference: usize) -> usize {
+    if reference == 0 {
+        return 0;
+    }
+    let cle = CLE_OBJET;
+    let objet: unsafe extern "C-unwind" fn(usize, *const [u8; 16], u32) -> usize = std::mem::transmute(rd::<usize>(rd::<usize>(reference) + 0x18));
+    let o = objet(reference, &cle, 1);
+    if o == 0 {
+        return 0;
+    }
+    let joueur: unsafe extern "C-unwind" fn(usize) -> usize = std::mem::transmute(rd::<usize>(rd::<usize>(o) + 8));
+    joueur(o)
+}
+
+/// Accès de priorites_culture.rs au jeu.
+struct Acces;
+
+impl culture::Jeu for Acces {
+    unsafe fn majeurs(&self) -> Vec<usize> {
+        let f: unsafe extern "C-unwind" fn() -> usize = std::mem::transmute(gc(&JEU.gestionnaire));
+        let g = f();
+        if g == 0 {
+            return Vec::new();
+        }
+        let (debut, fin): (usize, usize) = (rd(g + GJ_MAJEURS_VIVANTS), rd(g + GJ_MAJEURS_VIVANTS + 8));
+        if debut == 0 {
+            return Vec::new();
+        }
+        (debut..fin).step_by(8).map(|p| rd::<usize>(p)).filter(|&j| j != 0 && vivant(j) && (0..JOUEURS).contains(&id(j))).collect()
+    }
+
+    unsafe fn id(&self, joueur: usize) -> i32 {
+        id(joueur)
+    }
+
+    unsafe fn drapeaux(&self, joueur: usize) -> Drapeaux {
+        let lu = |table: usize| rd::<u8>(donnee(table) + id(joueur) as usize) != 0;
+        Drapeaux { premier: lu(JEU.premier_tour), actif: actif(joueur), a_faire: lu(JEU.tour_a_faire), a_activer: lu(JEU.a_activer) }
+    }
+
+    unsafe fn tour_fini(&self) -> bool {
+        rd::<u8>(donnee(JEU.tour_fini)) != 0
+    }
+
+    unsafe fn a_rencontre(&self, joueur: usize, autre: i32) -> bool {
+        let f: unsafe extern "C-unwind" fn(usize, u32) -> u32 = std::mem::transmute(gc(&JEU.a_rencontre));
+        f(rd(joueur + J_DIPLOMATIE), autre as u32) & 0xff != 0
+    }
+
+    unsafe fn recalculer(&self, joueur: usize, cible: i32) {
+        let f: unsafe extern "C-unwind" fn(usize, u32) = std::mem::transmute(gc(&JEU.paire));
+        f(rd(joueur + J_CULTURE), cible as u32)
+    }
+
+    unsafe fn culture(&self, joueur: usize) -> i32 {
+        rd(rd::<usize>(joueur + J_CULTURE) + C_ACCUMULEE)
+    }
+
+    unsafe fn diviseur(&self) -> i32 {
+        rd(rd::<usize>(donnee(JEU.parametres)) + P_CULTURE_PAR_TOURISTE)
+    }
+
+    unsafe fn pris(&self, joueur: usize) -> i32 {
+        let prise: unsafe extern "C-unwind" fn(usize, usize) -> i32 = std::mem::transmute(gc(&JEU.prise));
+        let mut somme = 0i32;
+        for a in self.majeurs() {
+            if a != joueur && self.a_rencontre(joueur, id(a)) {
+                somme = somme.wrapping_add(prise(rd(a + J_CULTURE), joueur));
+            }
+        }
+        somme
+    }
+
+    unsafe fn domestiques(&self, joueur: usize) -> i32 {
+        rd(rd::<usize>(joueur + J_CULTURE) + C_DOMESTIQUES)
+    }
+
+    unsafe fn ecrire_domestiques(&self, joueur: usize, valeur: i32) {
+        let f: unsafe extern "C-unwind" fn(usize, *const i32) -> usize = std::mem::transmute(gc(&JEU.ecrire_i32));
+        f(rd::<usize>(joueur + J_CULTURE) + C_DOMESTIQUES_VAR, &valeur);
+    }
+
+    unsafe fn visiteurs(&self, joueur: usize) -> i32 {
+        let f: unsafe extern "C-unwind" fn(usize) -> i32 = std::mem::transmute(gc(&JEU.visiteurs));
+        f(rd(joueur + J_CULTURE))
+    }
+
+    unsafe fn exigences(&self) -> Vec<usize> {
+        let mut v = Vec::new();
+        let partie: usize = rd(donnee(JEU.partie));
+        let signaux: usize = if partie == 0 { 0 } else { rd(partie + PARTIE_SIGNAUX) };
+        let sentinelle: usize = if signaux == 0 { 0 } else { rd(signaux + S_DEBUT_DE_TOUR) };
+        if sentinelle == 0 {
+            return v;
+        }
+        let (foncteur, exigence) = (donnee(JEU.vt_foncteur), donnee(JEU.vt_exigence));
+        let mut noeud: usize = rd(sentinelle);
+        for _ in 0..ABONNES_MAX {
+            if noeud == sentinelle || noeud == 0 {
+                break;
+            }
+            let f: usize = rd(noeud + JEU.noeud_foncteur);
+            if f != 0 && rd::<usize>(f) == foncteur {
+                let e: usize = rd(f + FO_EXIGENCE);
+                if e != 0 && rd::<usize>(e) == exigence {
+                    v.push(e);
+                }
+            }
+            noeud = rd(noeud);
+        }
+        v
+    }
+
+    unsafe fn couple(&self, exigence: usize) -> Option<(usize, usize)> {
+        let (a, d) = (joueur_vise(rd(exigence + X_ATTAQUANT)), joueur_vise(rd(exigence + X_DEFENSEUR)));
+        (a != 0 && d != 0 && a != d && majeur(d)).then_some((a, d))
+    }
+
+    unsafe fn reevaluer(&self, exigence: usize, _joueur: usize) {
+        let f: unsafe extern "C-unwind" fn(usize, u32) = std::mem::transmute(gc(&JEU.reevaluer));
+        f(exigence, 1)
+    }
+}
+
+unsafe extern "C-unwind" fn hook_exigence(exigence: usize) -> u32 {
+    if applique() && SUIVI.suspendu(&Acces) {
+        return 1;
+    }
+    let original: ExigenceFn = std::mem::transmute(TRAMP_EXIGENCE.load(Ordering::Acquire));
+    original(exigence)
+}
+
+fn bilan(b: Option<culture::Bilan>) {
+    let Some(b) = b else { return };
+    // Chaque tour a son test : seuls ceux où quelqu'un remplit la condition sont journalisés.
+    if b.victoire || b.gagnant().is_some() {
+        if let Some(ligne) = culture::resume(&b) {
+            journal(|| ligne);
+        }
+    }
+    #[cfg(feature = "diag")]
+    super::priorites_diag::culture(&b);
+}
+
 // ------------------------------------------------------------------ tour d'un joueur et passe
 
 unsafe extern "C-unwind" fn hook_tour(tour: usize, premier: u32) {
     let original: TourFn = std::mem::transmute(TRAMP_TOUR.load(Ordering::Acquire));
     let joueur: usize = if premier & 0xff == 0 || tour == 0 { 0 } else { rd(tour) };
-    // POL et l'option de partie, lus une fois par tour : ils ne changent rien au milieu. Sinon `REPORT`
-    // reste à 0, et les trois autres détours passent la main à l'originale.
-    if joueur == 0 || !(POSE.load(Ordering::Relaxed) && pol::actifs() && pol::priorites_tour()) || !humain(joueur) {
+    // Lu une fois par tour. Sinon `REPORT` reste à 0, et les autres détours passent la main à l'originale.
+    if joueur == 0 || !applique() {
+        return original(tour, premier);
+    }
+    if !majeur(joueur) {
+        return tour_du_joueur(original, tour, premier, joueur);
+    }
+    #[cfg(feature = "diag")]
+    super::priorites_diag::culture_avant_tour(culture::vainqueur_du_jeu(&Acces));
+    SUIVI.entrer();
+    tour_du_joueur(original, tour, premier, joueur);
+    // Après les merveilles et les personnages : ils peuvent changer la culture ou le tourisme.
+    bilan(SUIVI.sortir(&Acces));
+}
+
+/// Merveilles et personnages : le tour d'un humain est entouré par `REPORT`.
+unsafe fn tour_du_joueur(original: TourFn, tour: usize, premier: u32, joueur: usize) {
+    if !humain(joueur) {
         return original(tour, premier);
     }
     #[cfg(feature = "diag")]
@@ -971,6 +1250,9 @@ pub unsafe fn apres_passe() {
         journal(|| format!("{restes} productions still held at the end of the pass, settled now"));
         departager();
     }
+    if applique() {
+        bilan(SUIVI.fin_passe(&Acces));
+    }
 }
 
 // ------------------------------------------------------------------ pose
@@ -992,12 +1274,20 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
     for f in sites.iter().map(|d| &d.f).chain(JEU.autres()) {
         conforme(base, f)?;
     }
+    if rd::<usize>(base + JEU.vt_exigence + VT_EXIGENCE_TEST) != base + JEU.exigence.f.adresse {
+        return Err("l'exigence de la victoire culturelle n'utilise pas la fonction attendue, aucun détour".into());
+    }
+    // Sans cette table, aucune exigence ne serait trouvée : plus de victoire culturelle, sans un mot.
+    if rd::<usize>(base + JEU.vt_foncteur + VT_FONCTEUR_APPEL) != base + JEU.contexte[5].adresse {
+        return Err("l'abonnement de la victoire culturelle n'utilise pas la fonction attendue, aucun détour".into());
+    }
     BASE.store(base, Ordering::Relaxed);
-    let poses: [(&'static AtomicUsize, usize); 4] = [
+    let poses: [(&'static AtomicUsize, usize); 5] = [
         (&TRAMP_TOUR, hook_tour as *const () as usize),
         (&TRAMP_PRODUCTION, hook_production as *const () as usize),
         (&TRAMP_PROGRES, hook_progres as *const () as usize),
         (&TRAMP_POINTS, hook_points as *const () as usize),
+        (&TRAMP_EXIGENCE, hook_exigence as *const () as usize),
     ];
     let avant = sites.map(|d| std::slice::from_raw_parts((base + d.f.adresse) as *const u8, d.prologue).to_vec());
     let mut methode = "";
@@ -1009,7 +1299,7 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
         }
     }
     POSE.store(true, Ordering::Release);
-    Ok(format!("merveille disputée au plus gros excédent, personnage illustre au plus de points ({methode})"))
+    Ok(format!("merveille disputée au plus gros excédent, personnage illustre au plus de points, victoire culturelle testée après le tour de tous ({methode})"))
 }
 
 /// Pose interrompue : remet les octets du jeu, y compris au site en échec, dont l'écriture a pu avoir
@@ -1040,12 +1330,17 @@ mod tests {
     }
 
     fn empreintes(t: &[u8], j: &Jeu) {
-        for f in j.detours().iter().map(|d| &d.f).chain(j.autres()) {
+        for f in j.detours().iter().map(|d| &d.f).chain(j.autres()).chain([&j.prise]) {
             let e = fnv(&t[f.adresse..f.adresse + f.taille]);
             assert_eq!(e, f.empreinte, "{:#x} : empreinte {e:#x}", f.adresse);
         }
         for d in j.detours() {
             assert!(d.prologue < d.f.taille);
+        }
+        // Tables virtuelles : pointeurs bruts dans le fichier (rebase de dyld), décalage = adresse.
+        for (table, case, f) in [(j.vt_exigence, VT_EXIGENCE_TEST, &j.exigence.f), (j.vt_foncteur, VT_FONCTEUR_APPEL, &j.contexte[5])] {
+            let a = table + case;
+            assert_eq!(usize::from_le_bytes(t[a..a + 8].try_into().unwrap()), f.adresse, "table {table:#x}");
         }
     }
 
@@ -1094,12 +1389,15 @@ mod tests {
         empreintes(t, &X86);
         // push rbp ; mov rbp, rsp ; push r15, r14, r13, r12, rbx, puis sub rsp (imm8 ou imm32).
         let debut = [0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x53, 0x48];
-        for d in X86.detours() {
+        // L'exigence n'enregistre que r15, r14, r12, rbx.
+        for d in X86.detours().into_iter().filter(|d| d.f.adresse != X86.exigence.f.adresse) {
             let o = &t[d.f.adresse..d.f.adresse + d.prologue];
             assert!(d.prologue >= 14, "{:#x} : place pour le saut", d.f.adresse);
             assert_eq!(o[..14], debut, "{:#x}", d.f.adresse);
             assert_eq!(o[14..16], if d.prologue == 17 { [0x83, 0xec] } else { [0x81, 0xec] }, "{:#x}", d.f.adresse);
         }
+        let e = X86.exigence.f.adresse;
+        assert_eq!(t[e..e + 15], [0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x53, 0x48, 0x83, 0xec, 0x20]);
         for (site, cible) in [(0x9ef845, &X86.tour.f), (0x28f228, &X86.rendement), (0x2919e8, &X86.plan)] {
             assert_eq!(patch::cible_rel32_x86(site, &t[site..site + 5]), Some(cible.adresse), "appel en {site:#x}");
         }
@@ -1117,7 +1415,7 @@ mod tests {
     /// d'appelants (voir cibles_mac.rs).
     #[test]
     fn cibles_des_appels_directs() {
-        let paires: Vec<_> = ARM.autres()[..18].iter().zip(&X86.autres()[..18]).map(|(a, x)| ("priorités", a.adresse, x.adresse)).collect();
+        let paires: Vec<_> = ARM.autres()[..APPELEES].iter().zip(&X86.autres()[..APPELEES]).map(|(a, x)| ("priorités", a.adresse, x.adresse)).collect();
         super::super::cibles::verifier("GameCore_XP2.dll", &paires);
     }
 

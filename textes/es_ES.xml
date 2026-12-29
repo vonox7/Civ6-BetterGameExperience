@@ -534,7 +534,7 @@
 			<Text>Oculta a todos los jugadores los indicadores avanzados de BetterGameExperience: ciencia y cultura ya invertidas y coste total de la tecnología y el principio actuales (x/y), ciencia y cultura guardadas como excedente (+z), y la producción que guardan las ciudades. Desactivada por defecto.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="es_ES">
-			<Text>Cuando varios jugadores terminan la misma maravilla mundial en el mismo cambio de turno, se la lleva el que tiene más producción sobrante. Del mismo modo, un gran personaje se ofrece al jugador con más puntos. Sin esta opción, el juego sigue el orden de la sala; con ella, ese orden solo sirve para desempatar. Todos los jugadores necesitan BetterGameExperience, en la misma versión. Debe elegirse antes de iniciar la partida. Desactivada por defecto.</Text>
+			<Text>Cuando varios jugadores terminan la misma maravilla mundial en el mismo cambio de turno, se la lleva el que tiene más producción sobrante. Del mismo modo, un gran personaje se ofrece al jugador con más puntos. La victoria cultural se comprueba una sola vez, cuando todos los jugadores han recibido la cultura y el turismo del turno; si varios jugadores cumplen la condición, gana el que tiene mayor ventaja en turistas. Sin esta opción, el juego sigue el orden de la sala; con ella, ese orden solo sirve para desempatar. Todos los jugadores necesitan BetterGameExperience, en la misma versión. Debe elegirse antes de iniciar la partida. Desactivada por defecto.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="es_ES">
 			<Text>Todos los jugadores tienen BetterGameExperience {1}: correcciones POL activas.</Text>

@@ -104,8 +104,8 @@ Aucun fichier du jeu n'est remplacé, et Steam ne retire donc pas les proxys :
 - [batiments_exclusifs](analyses/batiments_exclusifs/README.md) : production perdue en passant d'un
   bâtiment à son exclusif (caserne et écurie), cause et correctif proposé, pas corrigé ;
 - [priorites_tour](analyses/priorites_tour/README.md) : merveilles mondiales et personnages illustres
-  disputés au passage de tour, au plus gros excédent et au plus de points au lieu de l'ordre du salon
-  (correctif POL, option de partie « Fair Wonders & Great People (BGE) » décochée par défaut, pas encore
+  disputés au passage de tour, au plus gros excédent et au plus de points au lieu de l'ordre du salon, et
+  victoire culturelle testée après la culture et le tourisme de tous (correctif POL, option de partie « Fair Wonders & Great People (BGE) » décochée par défaut, pas encore
   essayé en partie) ;
 - [unites_superposees](analyses/unites_superposees/README.md) : deux unités sur la même case après
   un déplacement (analyse statique, détour POL proposé, pas encore corrigé) ou un échange d'unités

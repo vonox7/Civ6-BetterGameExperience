@@ -47,6 +47,7 @@ mod ports;
 mod production_calcul;
 mod production_modifiers;
 mod priorites;
+mod priorites_culture;
 #[cfg(feature = "diag")]
 mod priorites_diag;
 mod priorites_regle;

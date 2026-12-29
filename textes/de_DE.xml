@@ -534,7 +534,7 @@
 			<Text>Blendet die erweiterten Anzeigen von BetterGameExperience für alle Spieler aus: bereits investierte Wissenschaft und Kultur sowie Gesamtkosten der aktuellen Technologie und Ausrichtung (x/y), überschüssig gespeicherte Wissenschaft und Kultur (+z) und die von Städten gespeicherte Produktion. Standardmäßig aus.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="de_DE">
-			<Text>Wenn mehrere Spieler dasselbe Weltwunder beim selben Rundenwechsel fertigstellen, erhält es derjenige mit der meisten überschüssigen Produktion. Ebenso wird eine Große Persönlichkeit dem Spieler mit den meisten Punkten angeboten. Ohne diese Option richtet sich das Spiel nach der Reihenfolge in der Lobby; mit ihr zählt diese Reihenfolge nur noch bei Gleichstand. Alle Spieler brauchen BetterGameExperience in derselben Version. Muss vor dem Start der Partie gewählt werden. Standardmäßig aus.</Text>
+			<Text>Wenn mehrere Spieler dasselbe Weltwunder beim selben Rundenwechsel fertigstellen, erhält es derjenige mit der meisten überschüssigen Produktion. Ebenso wird eine Große Persönlichkeit dem Spieler mit den meisten Punkten angeboten. Der Kultursieg wird nur einmal geprüft, nachdem alle Spieler Kultur und Tourismus der Runde erhalten haben; erfüllen mehrere Spieler die Bedingung, gewinnt der größte Vorsprung an Touristen. Ohne diese Option richtet sich das Spiel nach der Reihenfolge in der Lobby; mit ihr zählt diese Reihenfolge nur noch bei Gleichstand. Alle Spieler brauchen BetterGameExperience in derselben Version. Muss vor dem Start der Partie gewählt werden. Standardmäßig aus.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CHAT_TOUS" Language="de_DE">
 			<Text>Alle Spieler haben BetterGameExperience {1}: POL-Korrekturen aktiv.</Text>

@@ -30,6 +30,23 @@
 - Missing for Windows: listed per fix at the top of `proxy/src/sources.rs`.
 - Still valid from 12-26: **hold the BGE terrain reset**, it made rejoins in the same turn fail.
 
+## 2026-12-29, 13:15 Trade window and the AI's thread (`trade-window-lock`)
+
+Goaterino's point on #51 (`analyses/macos/REVERSE_RESTANT.md`): the turns of the AIs add cities to `AI::Targets` on GameCore's thread; one added between the note and the putting back is lost on this machine only.
+The lock of that thread: engine object `[0x1390228]` (x86_64 `0x13dc0c0`), virtual functions `+0x40` take, `+0x38` give back; 109 functions of the game (arm64) take it so. Recursive.
+
+Test: `84 save=cong3_t81 seats=3 seed=33 go=1 blind=1 do=found@81+ask@81+ask@82+ask@83`. `ask`: b asks for the cities to trade on every frame, in an open session, also during the turn change. Build with counters: `wip/trade_lock_measure.patch` on `trade-window-lock`, `cfg=trade_lock=off|on`.
+
+| | ratings of b | GameCore's thread busy at the start | it added a city meanwhile | wait |
+|---|---|---|---|---|
+| no lock (without `found`) | 2,048 | 226 | 1 | - |
+| no lock, `found` | 2,698 | 388 | 2 | - |
+| lock, `found` | 2,500 | 232 | 0 | 0.5 s in all, longest 0.2 s |
+
+- Never the list of the AI being asked (only one AI is known to b in this save), so no desync was seen, only the overlap.
+- **Two runs before that showed nothing:** without a trade session the game rates nothing, and `GameCoreEventPublishComplete` only fires while the thread is idle.
+- Product build `all-fixes-7`: `found@81+trade@81+trade@82+ask@83`: `AI::Targets` equal, random numbers equal.
+
 ## 2026-12-28, 18:25 Trade window (`accord_essai`): works, the cause was the list of items (branch `trade-window`)
 
 **Cause, corrects 74e1ffb and "SendWorkingDeal" below:** when the trade screen opens, it asks `DealManager.GetPossibleDealItems` for all that could be traded. For its marks the AI rates each city in the list, and it learns a city it does not know before it rates it (`AI::Targets.m_knowledgeBase`). That happens on this machine only, seconds before the first offer. Offers do the same, but by then nothing is left to learn. So opening the screen is enough to part the games.

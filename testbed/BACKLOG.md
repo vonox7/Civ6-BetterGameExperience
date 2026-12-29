@@ -2,7 +2,23 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-28, 20:30)
+## Now (2026-12-29, 13:30)
+
+**Merged:** BGE #53, #54, #56. **Open:** BGE #55 (first "Ready" holds), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` 72235e8; newest tested build `all-fixes-7` (main 466312b).
+Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, the only large conflict.
+
+**Drafts in the fork, waiting for the user's review:**
+- fork #6 `trade-window-lock`: gap in our #51, found by Goaterino by reading. The AI's thread can add a city while the trade window is undone. Seen in the game: 3 overlaps in 4,700 ratings, 0 in 2,500 with the lock; the desync itself not seen. `journal/sync.md`, 29 December.
+- fork #7 `ci-retry`: red runs of `ci` are mostly "no free Mac at GitHub" (18 of 30 failed runs; 3 had a failing test). Starts such a job again. Cannot be tried before it is on `main`.
+
+**Next for desyncs, in this order**
+1. **Remembered map after a load** (`routes_memorisees` c9ebb80, `couche_commune` e59eea2 on `testbed-sync-relays`). The only difference left in 1229-125859 after a restart: `Visibility::Instance.m_aExplicitLayers` of 7 viewers, 360 KB. With both fixes 0 (1227-192158).
+   **Must have its Windows part from the start:** a Mac that no longer rebuilds would differ from a PC when everybody loads. Windows addresses of about 5 functions are missing; the real 1.0.12.74 files are on the AWS machine, or Goaterino looks them up.
+2. The fixes of OzrielTheLost's pull request (see below), they bring the bits by which only machines that all have a fix use it.
+3. Windows sync fixes missing on the Mac: none that matters (table in `analyses/macos/README.md`; `relecture_sur_place` is for a diagnostic mode only). Ported but not tried in a match, by the table: `conversions`, `coalesce`, `relink`, `resynchro_volume`, `priorites` (new, it installs on Apple silicon).
+- In `all-fixes`, `wmd` (faster strike) does not install: #36 changes the same function (`0x848ba0`). On `main` it does.
+
+## Before (2026-12-28, 20:30)
 
 **All our pull requests on BGE are merged:** #49 at 19:19, #44, #45, #46, #47, #48, #50, #51 and #52 at 19:55. BGE's `main` is 15b8dd0. Open: BBG #690 (ours) and the same fix on Goaterino's fork, [Goaterino/BetterBalancedGame#4](https://github.com/Goaterino/BetterBalancedGame/pull/4). Of others, still open on BGE: #18, #31, #32, #34 to #37, #39, #40, #41.
 
@@ -35,7 +51,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 **Opened on the main repository on 29 December, with the user's yes (drafts fork #4 and #5 closed):**
 - BGE #55 `host-ready`: the first "Ready" holds. `tools/lobby_ready.py`: 2 players and 2 players + 1 AI, either one first, held in 4 of 4; without it the host's was lost in 2 of 2. Open: Windows.
-- BGE #56 `mac-text-converter` (was `mac-file-names`): option and module renamed to `faster_text_converter_game_load` (user). First load of `late_t136` 11.8/12.1 -> 9.7/9.4 s. Match of 2 players + 1 AI, one game with and one without: equal for 6 turns (1229-085742). Open: the game as x86_64.
+- BGE #56 (**merged 29 December**) `mac-text-converter` (was `mac-file-names`): option and module renamed to `faster_text_converter_game_load` (user). First load of `late_t136` 11.8/12.1 -> 9.7/9.4 s. Match of 2 players + 1 AI, one game with and one without: equal for 6 turns (1229-085742). Open: the game as x86_64.
 - Not merged into `all-fixes` yet: after they are in main. Idea left: countdown after "Ready" 3 s instead of 10 s, ask Goaterino.
 
 **Saves in the pull requests:** #45, #46, #47, #51, #52 and BBG #690 link one. #50 has none: `ai10_t76` and `cong3_t121` went through without the fix (1228-193258, -194059); `multi_t76`, which hangs, is a real match with another person.
