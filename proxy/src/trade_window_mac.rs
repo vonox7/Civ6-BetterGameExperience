@@ -13,6 +13,11 @@
 //! The trade screen asks `DealManager.GetPossibleDealItems` (`0x768f88` / `0x76b600`, a function of the
 //! interface's Lua only) when it opens. Each city in that list is rated too, so the AI has learned them
 //! all before the first offer is made: this is where a match really parted.
+//!
+//! The turns of the AIs add cities to the same list on the thread of GameCore. So from the note to the
+//! putting back we hold the lock under which that thread works, as many functions of the interface do
+//! (`0x797668` for one): by the engine's object, virtual functions `+0x40` (take) and `+0x38` (give
+//! back). The same thread can take it again.
 
 use super::trade_window::Snapshot;
 use super::journal::log;
@@ -34,6 +39,8 @@ struct Game {
     process: Function,
     learn: Function,
     free: Function,
+    /// The pointer to the engine's object.
+    engine: usize,
 }
 
 const ARM: Game = Game {
@@ -41,6 +48,7 @@ const ARM: Game = Game {
     process: Function { address: 0x428350, size: 0x1f4, fingerprint: 0x4ca2_1d7a_551f_212b, prologue: 16 },
     learn: Function { address: 0x3653e0, size: 0x134, fingerprint: 0xaf31_65d9_a064_e9e2, prologue: 16 },
     free: Function { address: 0x366d94, size: 0x74, fingerprint: 0x7a92_a3b4_aa6c_80fc, prologue: 0 },
+    engine: 0x1390228,
 };
 #[allow(dead_code)]
 const X86: Game = Game {
@@ -48,6 +56,7 @@ const X86: Game = Game {
     process: Function { address: 0x420490, size: 0x1b0, fingerprint: 0xf02c_f9cf_40ba_3898, prologue: 17 },
     learn: Function { address: 0x353bd0, size: 0x130, fingerprint: 0x68e0_a827_d508_34f3, prologue: 16 },
     free: Function { address: 0x355630, size: 0x90, fingerprint: 0x6a04_9720_25bb_8320, prologue: 0 },
+    engine: 0x13dc0c0,
 };
 const GAME: Game = if cfg!(target_arch = "x86_64") { X86 } else { ARM };
 
@@ -70,10 +79,39 @@ fn wanted(cfg: &str) -> bool {
     cfg.lines().filter_map(|l| l.trim().strip_prefix("trade_window=")).last().map(str::trim) != Some("off")
 }
 
+/// The lock of GameCore, held from its creation to its end.
+struct Lock;
+
+const TAKE: usize = 0x40;
+const GIVE_BACK: usize = 0x38;
+
+impl Lock {
+    fn call(function: usize) {
+        unsafe {
+            let engine: usize = std::ptr::read((BASE.load(Ordering::Relaxed) + GAME.engine) as *const usize);
+            let f: unsafe extern "C" fn(usize) = std::ptr::read((std::ptr::read(engine as *const usize) + function) as *const _);
+            f(engine)
+        }
+    }
+
+    fn take() -> Self {
+        Self::call(TAKE);
+        Lock
+    }
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        Self::call(GIVE_BACK);
+    }
+}
+
 /// From its creation to its end the lists of cities are noted, and then put back, also if the game
 /// leaves the function with an error.
 struct Rating {
     what: &'static str,
+    /// Given back after `drop` below. None only in the tests.
+    _lock: Option<Lock>,
 }
 
 impl Rating {
@@ -81,7 +119,7 @@ impl Rating {
     fn begin(what: &'static str) -> Option<Self> {
         (absent_reactivation::partie_reseau()
             && RATING.with_borrow_mut(|e| if e.is_none() { *e = Some(Vec::new()); true } else { false }))
-        .then(|| Rating { what }) // not then_some: a Rating built and dropped would end the outer one
+        .then(|| Rating { what, _lock: Some(Lock::take()) }) // not then_some: a Rating built and dropped would end the outer one
     }
 }
 
@@ -161,7 +199,7 @@ mod tests {
         RATING.set(Some(Vec::new()));
         assert!(Rating::begin("inner").is_none());
         assert!(begun(), "the outer one goes on");
-        drop(Rating { what: "outer" });
+        drop(Rating { what: "outer", _lock: None });
         assert!(!begun());
     }
 
@@ -208,6 +246,13 @@ mod tests {
         };
         assert_eq!(adrp_add(0x768b14), ARM.items.address);
         assert!(arm[adrp_add(0x768b1c)..].starts_with(b"GetPossibleDealItems\0"));
+        // The lock, in two functions of the interface: the engine's object, then take and give back.
+        assert_eq!(adrp_add(0x79768c), ARM.engine);
+        let ldr = |offset: usize| 0xf940_0108 | (offset as u32 / 8) << 10; // ldr x8, [x8, #offset]
+        assert_eq!([word(0x79769c), word(0x79773c)], [ldr(TAKE), ldr(GIVE_BACK)]);
+        assert_eq!(x86[0x72c54..0x72c57], [0x4c, 0x8d, 0x25], "lea r12, [rip + ...]");
+        assert_eq!(0x72c5b + u32::from_le_bytes(x86[0x72c57..0x72c5b].try_into().unwrap()) as usize, X86.engine);
+        assert_eq!([&x86[0x72c62..0x72c65], &x86[0x72c89..0x72c8c]], [[0xff, 0x50, TAKE as u8], [0xff, 0x50, GIVE_BACK as u8]]);
         assert_eq!(x86[X86.process.address..][..17], [0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x53, 0x48, 0x83, 0xec, 0x18]);
     }
 }
