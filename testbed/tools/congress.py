@@ -34,6 +34,7 @@
         found     all games: a new city of b where no AI has looked (an AI rates a city it does not know by learning it first)
         trade     b offers every AI it knows its cities, one after the other, in a session as the trade screen does, and drops it: only b's game rates it.
                   The log holds all the screen gets: answers, counter-offers, the keys of the texts
+        ask       b asks for the cities it could trade with every AI it knows, in a trade session on every frame of the turn change after that turn, while the AIs take theirs
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
         lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them
@@ -259,6 +260,25 @@ FOUND = """
     if not best then print('@no place') return end
     local c = Players[1]:GetCities():Create(best:GetX(), best:GetY())
     print('@founded at ' .. best:GetX() .. ',' .. best:GetY() .. ' seen by an AI: ' .. tostring(far < 100) .. ', cities of 1: ' .. Players[1]:GetCities():GetCount())
+"""
+ASK = TRADE_AIS + """
+    if TB_asked then print('@asked ' .. TB_asked .. ' times on ' .. TB_frames .. ' frames, ' .. TB_got .. ' cities listed') end
+    TB_asked = nil
+    ContextPtr:ClearUpdate()
+    if %s then
+        TB_asked, TB_frames, TB_got = 0, 0, 0
+        for _, id in ipairs(ais) do DiplomacyManager.RequestSession(me, id, 'MAKE_DEAL') end  -- Without one nothing is rated.
+        ContextPtr:SetUpdate(function()
+            TB_frames = TB_frames + 1
+            for _, id in ipairs(ais) do for _, way in ipairs({{me, id}, {id, me}}) do
+                local ok, items = pcall(DealManager.GetPossibleDealItems, way[1], way[2], DealItemTypes.CITIES)
+                TB_asked = TB_asked + 1 if ok and items then TB_got = TB_got + #items end
+            end end
+        end)
+        print('@asking about ' .. #ais .. ' AIs')
+    else
+        for _, id in ipairs(ais) do local s = DiplomacyManager.FindOpenSessionID(me, id) if s then DiplomacyManager.CloseSession(s) end end
+    end
 """
 TRADE_OPEN = TRADE_AIS + """
     for _, id in ipairs(ais) do DiplomacyManager.RequestSession(me, id, 'MAKE_DEAL') end
@@ -511,8 +531,10 @@ try:
         if soon and "poor" not in opt:  # For more than the free vote.
             both(lambda p: p.lua("GameCore_Tuner", "for i = 0, 5 do local p = Players[i] if p and p:IsMajor() and p:IsAlive() and p:IsHuman() then p:GetDiplomacy():ChangeFavor(150) end end"))
         if "keep" in opt and (soon or turn % 25 == 0) and turn > first: civ.save(f"{opt['keep']}_t{turn}")
+        if trick("ask", turn): say(f"turn {turn}: b", *marked(B.lua("InGame", ASK % "true")))
         t0 = time.monotonic()
         if not one_turn(turn): break
+        if trick("ask", turn): time.sleep(3); say(f"turn {turn}: b", *marked(B.lua("InGame", ASK % "false")))
         times.write(f"{turn},{time.monotonic() - t0:.2f}\n"); times.flush()
         turn = civ.need_turn()
         if soon or trick("leave", turn - 1): time.sleep(1); congresses(turn, "results")

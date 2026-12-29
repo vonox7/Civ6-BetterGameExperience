@@ -125,10 +125,6 @@ mod numeros_serie;
 #[allow(dead_code)]
 mod numeros_serie_regle;
 
-#[path = "accord_essai.rs"]
-mod accord_essai;
-#[path = "accord_essai_mac.rs"]
-mod accord_essai_mac;
 #[path = "interdiction_recolte_mac.rs"]
 mod interdiction_recolte;
 #[path = "messages_retenus_mac.rs"]
@@ -313,11 +309,6 @@ unsafe fn poser_correctifs() {
         }
     }
     poser_essais(base);
-    // No bit: it only keeps this machine equal to the others (accord_essai_mac.rs).
-    match accord_essai_mac::installer(base, &cfg) {
-        Ok(m) => log(&format!("open trade: {m}")),
-        Err(e) => log(&format!("open trade: {e}")),
-    }
     // Correctif POL hors du compte de ST_POL, comme sous Windows (conversions.rs) : non posé, la
     // machine garde le calcul d'origine et l'hôte répare comme avant.
     match conversions::installer(base) {
