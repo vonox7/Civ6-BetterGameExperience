@@ -139,3 +139,5 @@ For a fix: import slots of the exe, `_iconv_open` `0x101B35430`, `_iconv_close` 
 again, and the game then takes "Ready" away. The guard against that compares with the settings seen when the lobby opened. After that the game drops GAMEMODE_BARBARIAN_CLANS,
 GAMEMODE_TREE_RANDOMIZER and MAX_UNIQUE_PLAYERS from its list without `GameConfigChanged`, which looked like a change. Fixed in branch `host-ready` (settings remembered when a player gets ready).
 `civ.launch` presses again, which hid it.
+
+**29 December: both are pull requests**, BGE #55 (Ready) and #56 (text converter, `faster_text_converter_game_load`). With a second player the host's first press was lost as well (2 of 2), a joined player's held.

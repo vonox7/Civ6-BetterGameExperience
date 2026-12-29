@@ -19,32 +19,32 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 | finished, not a pull request | product code | gain | where it goes (proposal) |
 |---|---|---|---|
-| Match list on the Mac (`mac-match-list`, 9b980aa) | 4 lines | the list of online matches is drawn once per frame; only Windows had it | **open as BGE #53** |
+| Match list on the Mac (`mac-match-list`, 9b980aa) | 4 lines | the list of online matches is drawn once per frame; only Windows had it | **merged as BGE #53** |
 | Animation limit (`animation-limit`, 097e57f) | 188 lines | 0.2 s a turn in a normal view, 1.3 s with many units of others in view | **stays in the fork** and on in the testbed: fails the new gate |
 | Woods ban (c41ba9f), #36 beside the hash cache (24168b0) | | | go into the one pull request, they build on #34 and #36 |
 | Message after 20 s without an answer from a player | about 200 lines | LAN matches only | dropped |
 
 **Next, in this order**
 
-1. Answer Goaterino on #53 and #54. #45 and #50 tested by somebody on Windows, then the Windows part of #51.
+1. Answer Goaterino on #55 and #56. #45 and #50 tested by somebody on Windows, then the Windows part of #51.
 2. The one pull request of OzrielTheLost's seven. Speak with OzrielTheLost first, it is their work (user). Start: branch on `origin/main`, merge 34, 35, 36, 37, 32, 40, 31 (order and conflicts: journal/sync.md, `oz-all`), then shrink.
    Ideas: #37 without the sketch exchange (digest, else the game's own full table); addresses and relays of Windows and Mac in one table. Sizes in new lines: 34 8,160; 35 +536; 36 +2,717 on 34; 37 +4,293 on 36; 32 2,619; 40 3,106; 31 114.
 3. Step back before any new speed work: measure the time in the menus and up to the first turn, as Goaterino suggests, next to the turn rollover.
 
 **Found on the way, not started:** Confirm in the options can fail in `savePingPrefs`; volume and keys of the team pings may then not be saved, the other settings are.
 
-**Drafts in the fork, waiting for the user's review (2026-12-28, 22:25):**
-- fork #4 `host-ready`: the first "Ready" holds. In the game 2 of 2, without it lost in 10 of 10. Open: second player, Windows.
-- fork #5 `mac-file-names`: file names, first load of `late_t136` 11.8/12.1 -> 9.7/9.4 s. Open: a match with two players (do this before the main repo), x86_64.
-- Not merged into `all-fixes` yet. Idea left: countdown after "Ready" 3 s instead of 10 s, ask Goaterino.
+**Opened on the main repository on 29 December, with the user's yes (drafts fork #4 and #5 closed):**
+- BGE #55 `host-ready`: the first "Ready" holds. `tools/lobby_ready.py`: 2 players and 2 players + 1 AI, either one first, held in 4 of 4; without it the host's was lost in 2 of 2. Open: Windows.
+- BGE #56 `mac-text-converter` (was `mac-file-names`): option and module renamed to `faster_text_converter_game_load` (user). First load of `late_t136` 11.8/12.1 -> 9.7/9.4 s. Match of 2 players + 1 AI, one game with and one without: equal for 6 turns (1229-085742). Open: the game as x86_64.
+- Not merged into `all-fixes` yet: after they are in main. Idea left: countdown after "Ready" 3 s instead of 10 s, ask Goaterino.
 
 **Saves in the pull requests:** #45, #46, #47, #51, #52 and BBG #690 link one. #50 has none: `ai10_t76` and `cong3_t121` went through without the fix (1228-193258, -194059); `multi_t76`, which hangs, is a real match with another person.
 
 **Check of main (15b8dd0):** match 1228-200625, 3 players, turns 81 to 90, trade and restart: ok, random numbers equal on 8 of 8 turns, 32,325 hashes, 0 wrong. `AI::CityBuild` differed twice (that is what #40 fixes). Unit tests: `startup_proxy` passes; `proxy` crashes on our Mac
 in our own test `code_runs_in_the_header` (from #46): only the test, not the game. Fix: 6 lines in the test, draft #3 in the fork. GitHub's `updater-macos` failures on #44, #51, #52 mean nothing: no Mac runner was free. That job does not run the tests of `proxy`.
 
-**Match list: open as BGE #53** (28 Dec, with the user's word: "its just a mac-backport"; fork #2 closed).
-**Tests on the Mac: open as BGE #54** (28 Dec, the user's yes; fork #3 closed; `test-header-relays`): the crashing test, and by the user's wish GitHub runs the tests of both proxies on macOS as it does on Windows (`updater-macos` tested only the updater and one variant of `startup_proxy`). Tried on GitHub (runs 52376638965 without the fix, 52376641309 with it): both pass, the crash depends on the linker, so GitHub would not have caught it.
+**Match list: merged as BGE #53** (28 Dec, with the user's word: "its just a mac-backport"; fork #2 closed).
+**Tests on the Mac: merged as BGE #54** (28 Dec, the user's yes; fork #3 closed; `test-header-relays`): the crashing test, and by the user's wish GitHub runs the tests of both proxies on macOS as it does on Windows (`updater-macos` tested only the updater and one variant of `startup_proxy`). Tried on GitHub (runs 52376638965 without the fix, 52376641309 with it): both pass, the crash depends on the linker, so GitHub would not have caught it.
 
 **Windows, for each merged pull request** (looked up in the code, 28 Dec; sent to Goaterino on Discord at 20:12 by the user's wish, no answer yet)
 
