@@ -86,6 +86,12 @@ mod priorites_regle;
 mod duree_guerre;
 #[path = "duree_guerre_regle.rs"]
 mod duree_guerre_regle;
+#[path = "carte_memorisee_mac.rs"]
+mod carte_memorisee;
+#[path = "carte_memorisee_regle.rs"]
+mod carte_memorisee_regle;
+#[path = "declencheur_mac.rs"]
+mod declencheur;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -281,7 +287,7 @@ unsafe fn poser_correctifs() {
     };
     // Le bit ST_POL n'est levé que si tous les correctifs portés sont posés, ceux de ce tableau et
     // `priorites` plus bas : sinon la machine annoncerait des règles qu'elle n'applique pas.
-    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 16] = [
+    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 18] = [
         ("citoyens", citoyens::installer),
         ("fin de tour", fin_tour::installer),
         ("ports", ports::installer),
@@ -299,6 +305,8 @@ unsafe fn poser_correctifs() {
         ("unités promises", unites_promises::installer),
         ("progression des unités", progression_unites::installer),
         ("partie chargée", partie_chargee::installer),
+        ("remembered map", carte_memorisee::installer),
+        ("trigger of a raid", declencheur::installer),
         ("départ simultané", depart::installer),
     ];
     let mut tous = true;
