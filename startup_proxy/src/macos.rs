@@ -120,6 +120,8 @@ mod sync_notes;
 mod sync_notes_texte;
 #[path = "macos_resynchro_volume.rs"]
 mod resynchro_volume;
+#[path = "macos_baisse_bits.rs"]
+mod baisse_bits;
 #[path = "macos_cache_synchro.rs"]
 mod cache_synchro;
 #[path = "macos_reparation_synchro.rs"]

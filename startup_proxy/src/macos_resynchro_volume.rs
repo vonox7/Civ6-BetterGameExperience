@@ -37,8 +37,7 @@ pub fn nouvelle_partie() {
     *SUITES.lock().unwrap_or_else(|e| e.into_inner()) = Suites::nouvelles();
 }
 
-/// Le tour noté par `partie.lua` (-1 : inconnu), pour `reload_test`.
-#[cfg(feature = "diag")]
+/// Le tour noté par `partie.lua` (-1 : inconnu), pour `reload_test` et macos_baisse_bits.rs.
 pub(crate) fn turn() -> i32 {
     TOUR.load(Ordering::Relaxed)
 }

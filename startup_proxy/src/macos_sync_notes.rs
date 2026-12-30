@@ -154,6 +154,9 @@ unsafe extern "C" fn sur_controle(sync: usize, message: usize) -> u64 {
         }
         super::resynchro_volume::apres_controle(joueur, archives, octets);
     }
+    if r as u8 != 0 && !test {
+        super::baisse_bits::after_check(joueur);
+    }
     r
 }
 

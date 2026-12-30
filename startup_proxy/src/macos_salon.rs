@@ -161,7 +161,7 @@ const NATIVES_SALON: [(LuaCFn, &str); 10] = [
     (super::pol::niveau_departs, "Civ6Proxy_MacNiveauDeparts\0"),
     (version_installee, "Civ6Proxy_VersionInstallee\0"),
 ];
-const NATIVES_PARTIE: [(LuaCFn, &str); 21] = [
+const NATIVES_PARTIE: [(LuaCFn, &str); 22] = [
     (journal, "Civ6Proxy_Journal\0"),
     (pol_actifs, "Civ6Proxy_MacPolActifs\0"),
     (super::pol::departs_actifs, "Civ6Proxy_MacDepartsActifs\0"),
@@ -178,6 +178,7 @@ const NATIVES_PARTIE: [(LuaCFn, &str); 21] = [
     super::messages::NATIVES_PARTIE[0],
     super::messages::NATIVES_PARTIE[1],
     super::resynchro_volume::NATIVES_PARTIE[0],
+    super::baisse_bits::NATIVES_PARTIE[0],
     super::relink::NATIVES_PARTIE[0],
     super::relink::NATIVES_PARTIE[1],
     super::relink::NATIVES_PARTIE[2],
@@ -273,11 +274,12 @@ pub unsafe fn partie_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         src,
         patch_in_game_lua(src),
         &format!(
-            "{CALE_PARTIE}{}{}{}{}{}{}",
+            "{CALE_PARTIE}{}{}{}{}{}{}{}",
             super::pol::CALE_DEPARTS,
             super::pol::CALE_BITS,
             super::absent::CALE_PARTIE,
             super::reload::CALE_PARTIE,
+            super::baisse_bits::CALE_PARTIE,
             super::messages::CALE_PARTIE,
             super::relink::CALE_PARTIE
         ),
@@ -342,9 +344,6 @@ mod tests {
         // tant que `reload_all` et `rejoin` manquent.
         let sans = [
             "Civ6Proxy_MediasPings", "Civ6Proxy_ExeInconnu", "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded",
-            // Bits des correctifs POL baissés pour un nouveau venu (baisse_bits.rs) : pas porté. Hôte, le Mac
-            // le note seulement au journal.
-            "Civ6Proxy_BaisserBitsPol",
             // Niveau de synchro (synchro_commune.rs) : pas porté. Un Mac n'en annonce pas : la création sur
             // place et la loyauté comparée sont inactives chez lui, et pour ses clients quand il est l'hôte.
             "Civ6Proxy_FixerSynchro", "Civ6Proxy_NiveauSynchro",
@@ -359,6 +358,7 @@ mod tests {
                     || super::super::pol::CALE_DEPARTS.contains(&format!("{nom} = function"))
                     || super::super::pol::CALE_BITS.contains(&format!("{nom} = function"))
                     || super::super::reload::CALE_PARTIE.contains(&format!("{nom} = function"))
+                    || super::super::baisse_bits::CALE_PARTIE.contains(&format!("{nom} = function"))
                     || super::super::messages::CALE_PARTIE.contains(&format!("{nom} = function"))
                     || super::super::relink::CALE_PARTIE.contains(&format!("{nom} = function"));
                 assert!(posees.contains(&nom.as_str()) || par_cale || sans.contains(&nom.as_str()), "{nom} attendue mais ni posée ni rendue");

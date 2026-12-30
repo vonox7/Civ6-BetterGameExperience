@@ -378,6 +378,7 @@ unsafe extern "C" fn on_snapshot(msg: usize, s: usize) {
 pub(crate) fn new_game() {
     rj::new_game();
     super::sync_notes::new_game();
+    super::baisse_bits::new_game();
 }
 
 // ---- rechargement de tous (reload_all.rs)
@@ -448,6 +449,7 @@ unsafe fn start(turn: i32, player: i32) -> i32 {
         broadcast(s, message.as_mut_ptr(), 1, 0);
         asked.push(player.to_string());
     }
+    super::baisse_bits::reload_started();
     let n = ra::note_started(turn);
     let alone = if alone.is_empty() { String::new() } else { format!("; already loading alone: {}", alone.join(", ")) };
     log(&format!("reload: turn {turn}, reload {n} of everyone started for player(s) {}{alone}", asked.join(", ")));
@@ -470,6 +472,7 @@ pub(crate) unsafe fn lancer_pour(turn: i32, player: i32) -> i32 {
 
 pub(crate) const PEUT_LANCER: i32 = ra::CAN_START;
 pub(crate) const JOUEUR_PARTI: i32 = ra::PLAYER_LEFT;
+pub(crate) const VERSIONS_MELANGEES: i32 = ra::MIXED_VERSIONS;
 
 unsafe fn recheck() {
     if !RECHARGE.load(Ordering::Relaxed) {

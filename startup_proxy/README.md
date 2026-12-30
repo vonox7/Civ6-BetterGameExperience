@@ -587,7 +587,7 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   bits du verdict qu'il a aussi. S'il lui en manque (un Mac qui ne les pose pas tous), l'hôte, une
   fois ce joueur prêt, baisse son verdict des bits à ceux qu'il a, le diffuse, et recharge tout le
   monde au prochain contrôle de fin de tour qu'il traite ([baisse_bits](src/baisse_bits.rs)) : chaque
-  machine prend ces bits à ce chargement, les autres correctifs POL restent actifs. Sans rechargement possible (hôte sous macOS, `reload_all` coupé,
+  machine prend ces bits à ce chargement, les autres correctifs POL restent actifs. macOS : [macos_baisse_bits](src/macos_baisse_bits.rs). Sans rechargement possible (`reload_all` coupé,
   un joueur d'une autre version connecté), il le note seulement au journal.
 - **Le journal** : `salon : bloc chargé`, `salon : pas d'annonce : <raison>`,
   `salon : versions différentes : …` (une fois par raison),
