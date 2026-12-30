@@ -639,3 +639,22 @@ Both ended with `ok`. Client b restarted on turn 90, and left over the main menu
 - **The second match must be another one.** From the same save with the same moves the old check fits and shows 0 repairs.
 - Next match from `mp_calm_t51`: without 888 archives, 7,670,201 bytes, then a crash of b (SIGSEGV, GameCore+0x6a898, turn of the barbarians). With: check dropped, 3 turns without a repair, random numbers equal.
 - `StagingRoom.lua` loads once per return to the menu, not at a load inside a match: seen in all runs.
+
+
+## 30 December, evening: BGE #60 (OzrielTheLost, all missing sync parts for the Mac) on a Mac for the first time
+
+Head 8c6ea33 on main b8b5048, builds `pr60`, `pr60-none` (`MAC_SANS_ESSAI = 0`), `pr60-m` (host compares 2 s late). M4 Pro, arm64, 3 players and 3 AIs, `cong3_t81`, seed 33, BBG with #690. All modules install, 244 and 296 unit tests pass, no crash.
+
+| run | what | result |
+|---|---|---|
+| 1230-225047-congress | trade, b restarts | ok, random numbers equal. A check without a difference: 57 bytes instead of about 107,000. The repair of `Visibility::Instance` after the restart: 8,961 instead of 359,638 |
+| 1230-225356-congress | a unit only on the host (82), one only on b (83), damage (84), favor (85) | ok, **no reload**, unit and modifiers created and removed in place. `all-fixes-9` in the same match (1230-225640-congress): 2 reloads of everyone |
+| 1230-225948-congress | a city only on the host (82), one only on b (84) | no reload, city, district, AI and loyalty created and removed. **Fault, see below.** `all-fixes-9` (1230-230239-congress): 2 reloads, nothing differs after them |
+| 1230-230543-congress | b returns with fewer bit fixes | as our #65: one reload at 83, then equal |
+| 1230-231253-play | leftover check, next match from another save | as our #66: dropped, 3 turns equal |
+
+**Fault: a city created in place does not know that it lies on the coast** (1230-230919-congress). City of player 1 at 30,3, made on the host only. From the repair on, on both clients: `IsCoastalLand()` true, but `CanProduce(UNIT_GALLEY)` false; on the host true. So its owner cannot build ships there. The check shows it as `AI::CityBuild` differing at **every** check until the end (75 KB each time): `m_unitEvaluations` of the new city, only UNIT_GALLEY (-9999, host 3 to 11), and `m_districtEvaluations` of the city 131073, only entry 1192 (228, host 193; district 4 = harbor if the table is by plot). A full load repairs it. Whether Windows has it: not known. Not looked for: the function the load calls for this.
+
+Not a fault, as far as seen: the client has rows the host lacks at the first check (29, exactly the loyalties) and at turn 86 (1, both runs), with 0 repairs. Probably the host adds loyalties only once a client reports them.
+
+Not run: Intel, Mac and PC in one match, network cut during a sketch, the settings switched off, AI operations and trees on one side only.

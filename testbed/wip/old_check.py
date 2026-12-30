@@ -11,6 +11,7 @@ import civ
 from civ import A, B, BED
 SAVE, NEXT = "mp_calm_t76", "mp_calm_t51"  # Not the same: a check of the same turn would find no difference.
 DELAYS = [1, 0.6, 1.5]  # Seconds from the end of the turn until a leaves.
+QUEUED = r"(?:at the menu, |leaving the game with )(\d+)"  # Our build; #60's own line.
 END = "UI.RequestAction(ActionTypes.ACTION_ENDTURN)"
 build, extra = BED / "builds" / sys.argv[1], sys.argv[2:]
 civ.quiet(civ.ALL)
@@ -29,8 +30,8 @@ try:
         civ.both(lambda p: p.lua("InGame", bot, 30)); time.sleep(1.5)
         civ.both(lambda p: p.lua("InGame", END)); time.sleep(leave)
         A.lua("InGame", "Network.LeaveGame() Events.ExitToMainMenu()")
-        civ.need(civ.wait(lambda: "measure: at the menu" in new_lines(at), 60, 0.5), "a: menu"); civ.menu(A, build); time.sleep(1)
-        queued = re.search(r"at the menu, (\d+)", new_lines(at))[1]
+        civ.wait(lambda: re.search(QUEUED, new_lines(at)), 15, 0.5); civ.menu(A, build); time.sleep(1)
+        queued = (re.search(QUEUED, new_lines(at)) or [0, "0"])[1]
         print(f"leave {leave}: {queued} queued", flush=True)
         print("\n".join(l[:150] for l in new_lines(at).split("\n") if "measure" in l), flush=True)
         if queued != "0": break

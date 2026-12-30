@@ -4,22 +4,34 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-30, 10:00)
 
-**Merged:** BGE #53 to #56, and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #58 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` cfcf793; newest tested build `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
+**Merged:** BGE #53 to #56, #58 (30 December), and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #65, #66 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` b8b5048 (0.18.0 in preparation); newest tested build `all-fixes-9`: 6 turns, 3 players, a trade and a restart, no desync, random numbers equal (1230-224717). Before it `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
 Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, the only large conflict.
 
-**Waiting for the user's review, drafts in the fork** (after a yes: open on the main repository, close the draft; merge into `all-fixes` only then)
+**First priority (user, 30 December, 22:45): Goaterino's list of sync parts missing on the Mac.** The user promised Goaterino on Discord to put it first, and to test all fixes on Mac **and** Windows from now on, with Mac and PC in one match "in the next ~week" (AWS machine, memory `windows-machine-aws`).
 
-1. **Fork draft 8 `mac-lower-bits`** (port of `baisse_bits`, 79 lines): a player with fewer bit fixes joins a Mac host. Without: everyone reloads at the end of 84, 85 and 86. With: one reload at 83, then no difference to 88 (`wip/bits.sh`).
-2. **Fork draft 9 `mac-old-checks`** (port of `controles_perimes`, 81 lines instead of 486): the leftover check of the last match. Without: 888 false repairs, 7.7 MB, and the game of the joined player crashed (once in one run; not in the draft, it is public). With: dropped, 3 turns equal (`wip/old_check.py`).
+| Goaterino's list | state |
+|---|---|
+| `creation_sur_place`, `loyaute` | in #60 |
+| `relecture`, 3 of 14 on the Mac | the other 11 in #60 |
+| compact check, compressed repairs, `index_synchro` | in #60 |
+| `controles_perimes` | our #66, also in #60 (another way, 261 lines) |
+| `baisse_bits` (Mac host) | our #65, also in #60 |
 
-Details of both: `journal/sync.md`, 30 December. **Next after them:** row 3 below, `relecture`, in parts.
+**So port nothing of this again: OzrielTheLost's open BGE #60 "macOS: port the remaining sync fixes" (30 December, 10,612 lines) has all of it, but it never ran on a Mac.** Our part is the test. Worktree `.worktrees/pr60` (local branch `test-pr60`), build `pr60`, results in `journal/sync.md`, 30 December. **First evening: works in 5 of 6 scenarios, no crash; one fault found (a city created in place cannot build ships, its AI data differs at every check).** Comment for #60 drafted in `wip/pr60_comment.md`, not posted: needs the user's yes. Next: matches of Mac and PC with it. If #60 is merged, #65 and #66 are not needed.
+
+**Opened on the main repository on 30 December, with the user's yes** (fork drafts 8 and 9 closed, both merged into `all-fixes`)
+
+1. **BGE #65 `mac-lower-bits`** (port of `baisse_bits`, 79 lines): a player with fewer bit fixes joins a Mac host. Without: everyone reloads at the end of 84, 85 and 86. With: one reload at 83, then no difference to 88 (`wip/bits.sh`).
+2. **BGE #66 `mac-old-checks`** (port of `controles_perimes`, 81 lines instead of 486): the leftover check of the last match. Without: 888 false repairs, 7.7 MB, and the game of the joined player crashed (once in one run; left out of the pull request, it is public). With: dropped, 3 turns equal (`wip/old_check.py`).
+
+Details of both: `journal/sync.md`, 30 December. 
 
 **Windows-only parts that matter for desyncs** (all of `main` since 26 December read, 29 December 2026; modules of both platforms compared). Every other sync change of these days has its Mac part.
 
 | order | part | what goes wrong on a Mac | size on Windows |
 |---|---|---|---|
-| 1, draft 8 | `baisse_bits` (#34) | Mac host, a player with fewer bit fixes joins a running match (an Intel Mac: 0, Apple silicon: 5 since 29 December): the host only logs it, that player desyncs every turn. Windows lowers the bits and reloads everyone once. `macos_reload.rs` already has the three functions it needs | 131 lines |
-| 2, draft 9 | `controles_perimes` (#35) | Mac host leaves a match and hosts another without a restart: old checks compared with the new match, false repairs of MBs. Show it on the Mac first | 486 lines |
+| 1, BGE #65 | `baisse_bits` (#34) | Mac host, a player with fewer bit fixes joins a running match (an Intel Mac: 0, Apple silicon: 5 since 29 December): the host only logs it, that player desyncs every turn. Windows lowers the bits and reloads everyone once. `macos_reload.rs` already has the three functions it needs | 131 lines |
+| 2, BGE #66 | `controles_perimes` (#35) | Mac host leaves a match and hosts another without a restart: old checks compared with the new match, false repairs of MBs. Show it on the Mac first | 486 lines |
 | 3 | `relecture` (#32) | a Mac client that got a repair loses what only a load builds: ships cannot enter cities, AI plans and city sites gone, the same difference returns. 3 of the reads are ported (`relecture_mac.rs`), about 10 are not. Start: map plots, settle sites, AI operations | 2,658 lines |
 | later | `creation_sur_place`, `loyaute`, `synchro_commune` (#34) | full reload where Windows builds the missing object; loyalty never compared | about 4,900 lines |
 
@@ -33,7 +45,7 @@ Details of both: `journal/sync.md`, 30 December. **Next after them:** row 3 belo
 - Loading, Windows only: `assets`, `bdd`, `sqlite_sans_stats`, `textes_directs`, `config_gardee`, `mods_lecture`, `ramasse_miettes`, `pool`, `zones`, `vsync`. Most are about the Windows exe; look at `bdd` and `textes_directs` first.
 
 **Opened on the main repository, drafts in the fork closed:**
-- BGE #58 `trade-window-lock`: gap in our #51, found by Goaterino by reading. The AI's thread can add a city while the trade window is undone. Seen in the game: 3 overlaps in 4,700 ratings, 0 in 2,500 with the lock; the desync itself not seen. `journal/sync.md`, 29 December.
+- BGE #58 `trade-window-lock` (**merged 30 December**): gap in our #51, found by Goaterino by reading. The AI's thread can add a city while the trade window is undone. Seen in the game: 3 overlaps in 4,700 ratings, 0 in 2,500 with the lock; the desync itself not seen. `journal/sync.md`, 29 December.
 - BGE #59 `ci-retry` (starts a CI job again that never got a Mac runner): **closed by the user on 29 December**, "we can do it if we think its really needed". Do not open it again unasked.
 
 **Next for desyncs, in this order**

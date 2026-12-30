@@ -37,6 +37,8 @@
         ask       b asks for the cities it could trade with every AI it knows, in a trade session on every frame of the turn change after that turn, while the AIs take theirs
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
+        city_a    only game a founds the city of `found`. city_b: only b does
+        ask=<Lua expression> (an option of its own, not in do=): its value in every game on every turn
         lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them
         draws     from then on a gameplay listener in every game draws a random number at each change of production, new improvement and end of a player's turn
         terrain   b alone draws one of TerrainBuilder, as after a missed camp shuffle      favor     b alone believes that a has 50 favor more
@@ -509,9 +511,11 @@ try:
             say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", RAZE)))); time.sleep(1.5)
             say("  ", marked(A.lua("InGame", RAZE_IT))); time.sleep(1.5); modifiers(turn, "razed")
         for p in (A, B):
+            if trick("city_" + p.name, turn): say(f"turn {turn}: only {p.name}:", marked(p.lua("GameCore_Tuner", FOUND)))
             if trick("extra_" + p.name, turn): say(f"turn {turn}: only {p.name}:", marked(p.lua("GameCore_Tuner", EXTRA)))
         if trick("lists", turn): lists(turn)
         if trick("draws", turn): draws = True
+        if "ask" in opt: say(f"turn {turn}: asked:", *[f"{p.name}: {p.ask('InGame', opt['ask'])}" for p in ALL])
         if draws: say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", DRAWS))))
         if trick("ban", turn): say(f"turn {turn}: ban on clearing", both(lambda q: marked(q.lua("GameCore_Tuner", "Players[0]:AttachModifierByID('WC_RES_DEFORESTATION_BAN') print('@done')"))))
         if trick("found", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", FOUND))))
