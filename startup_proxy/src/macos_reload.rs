@@ -257,6 +257,11 @@ unsafe fn sync_manager() -> usize {
     rd(image(EXE.sync))
 }
 
+/// The check manager for macos_controles_perimes.rs, 0 before `installer`.
+pub(super) unsafe fn check_manager() -> usize {
+    if BARRIERE.load(Ordering::Relaxed) { sync_manager() } else { 0 }
+}
+
 /// La session à laquelle appartient le gestionnaire de synchro.
 unsafe fn session() -> Option<usize> {
     let sync = sync_manager();

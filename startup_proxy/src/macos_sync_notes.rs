@@ -140,6 +140,9 @@ unsafe extern "C" fn sur_controle(sync: usize, message: usize) -> u64 {
         return orig(sync, message);
     }
     let (joueur, test) = (rd::<i32>(message + MSG_JOUEUR), rd::<u8>(message + MSG_TEST) != 0);
+    if super::controles_perimes::is_old(joueur) {
+        return 1;
+    }
     let notes = NOTES_ACTIVES.load(Ordering::Relaxed) && !test;
     super::reparation_synchro::debut(joueur, test);
     if notes {

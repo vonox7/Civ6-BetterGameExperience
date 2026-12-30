@@ -124,6 +124,8 @@ mod resynchro_volume;
 mod baisse_bits;
 #[path = "macos_cache_synchro.rs"]
 mod cache_synchro;
+#[path = "macos_controles_perimes.rs"]
+mod controles_perimes;
 #[path = "macos_reparation_synchro.rs"]
 mod reparation_synchro;
 #[path = "../../proxy/src/pings_texte.rs"]
