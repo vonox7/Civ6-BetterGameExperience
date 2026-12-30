@@ -4,7 +4,7 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-28, evening. **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
+As of 2026-12-30, evening (goals 5 and 6 new, first priority). **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
@@ -30,6 +30,38 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
 | **4. One pull request for each distinct fix** (very closely related ones together) | yes | **14 merged, 3 open** | BGE #44 to #56 and #58 merged; BGE #65, #66 and BBG #690 (also as Goaterino/BetterBalancedGame#4) await review; #59 closed by the user. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
+
+### Goal 5: everything Goaterino asked for runs on the Mac (user, 30 December 2026)
+
+Reached for a row means all four: code there, passed on an Apple silicon Mac, passed in a match of Mac **and** PC, merged. All of it is in our
+open BGE #67 (branch `mac-sync-parts`): both commits of OzrielTheLost's #60, unchanged, plus our fix for coastal cities. #65 and #66 are not needed once it is merged. Runs: [journal/sync.md](journal/sync.md), 30 December.
+
+| goal | code | Mac to Mac | Mac and PC | merged |
+|---|---|---|---|---|
+| 5a. Objects on one side only are created or removed in place (`creation_sur_place`) | #67 | passed (unit, city, district; the coastal city without ships was a fault of #60, also on Windows, fixed) | no | no |
+| 5b. City loyalty in the check (`loyaute`) | #67 | passed: reported, created with the city, every one resent and equal again | no | no |
+| 5c. All 14 re-read fixes (`relecture`) | 3 in `main`, 11 in #67 | passed: every object of the match resent (4,095 at turn 84, 4,929 at turn 123), equal at the next check | no | no |
+| 5d. Compact check, compressed repairs, `index_synchro` | #67 | passed | no | no |
+| 5e. Checks of a match that was left (`controles_perimes`) | #67, also #66 | passed, both | no | no |
+| 5f. A player with fewer fixes joins a Mac host (`baisse_bits`) | #67, also #65 | passed, both (Intel Mac imitated) | no | no |
+
+### Goal 6: 0 desyncs from Mac to Mac with our pull requests merged (user, 30 December 2026)
+
+Measured with BGE `main` plus our open pull requests (now #67) and BBG with #690, nothing else: worktree `.worktrees/pr60`, build `sync1`. **Reached when all rows pass on two
+different saves or seeds each.** A match passes only if **no** archive differs at any check, the random numbers are equal on every turn, nobody reloads because of a
+difference, and no game gets stuck or crashes. A repaired difference counts as a failure, "harmless" ones too. Differences a test makes on purpose are not used here.
+
+| goal | scenario | state |
+|---|---|---|
+| 6a. | 3 players and AIs, trades and a conquest, 10 turns or more | passed on one of two saves: turns 81 to 91 (`y1`); the late save only 5 turns so far |
+| 6b. | a player leaves and joins again | **not yet**: 6 to 9 remembered maps differ once at the return; repaired; random numbers equal |
+| 6c. | a player restarts the game and joins again | **not yet**: as 6b, and one barbarian tree at every check afterwards if the unit that started its raid is dead (`y2`) |
+| 6d. | a saved match is loaded again | not measured with this build |
+| 6e. | late game, turn 120 and later | passed without a return (`resend2`, 121 to 126); with one: as 6b and 6c |
+| 6f. | a new match from turn 1, 30 turns | not measured with this build |
+| 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | not measured with this build |
+
+Two causes are left, both in the game itself: the remembered map after a load, and the raid that points at a dead unit ([journal/sync.md](journal/sync.md), 31 December).
 
 ## Running games
 

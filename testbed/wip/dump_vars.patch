@@ -1,0 +1,67 @@
+diff --git a/startup_proxy/src/loyaute_regle.rs b/startup_proxy/src/loyaute_regle.rs
+index 69fdcf9..3c523c3 100644
+--- a/startup_proxy/src/loyaute_regle.rs
++++ b/startup_proxy/src/loyaute_regle.rs
+@@ -296,6 +296,7 @@ pub(super) unsafe fn avant_construction(mgr: usize, creation: impl Fn() -> bool)
+     if mgr == 0 {
+         return;
+     }
++    dump_vars(mgr, "client");
+     // Les déclarer dit aussi à l'hôte que ce client refait les modificateurs qu'il lui envoie.
+     let connues = synchro_commune::avec_hote(mgr);
+     let pret = connues && creation();
+@@ -364,6 +365,7 @@ fn comparee(declaree: impl Fn(u64) -> bool, cle: u64) -> bool {
+ 
+ /// Avant que l'hôte traite le contrôle `msg` d'un client.
+ pub(super) unsafe fn avant_controle(mgr: usize, msg: usize) {
++    dump_vars(mgr, "host");
+     if mgr == 0 || msg == 0 {
+         return;
+     }
+@@ -659,3 +661,20 @@ mod tests {
+         }
+     }
+ }
++
++/// TEST BUILD ONLY: the bytes the game writes for each variable of the archives whose keys stand in ~/dumpkeys.
++unsafe fn dump_vars(mgr: usize, ou: &str) {
++    let Ok(t) = std::fs::read_to_string(format!("{}/dumpkeys", std::env::var("HOME").unwrap_or_default())) else { return };
++    for k in t.split_whitespace().filter_map(|x| u64::from_str_radix(x, 16).ok()) {
++        let Some(ar) = inscrite(mgr, k) else { log(&format!("VARS {ou} {k:x} missing")); continue };
++        let (d, e) = (rd::<usize>(ar + AR_VARS), rd::<usize>(ar + AR_VARS_END));
++        for i in 0..(e - d) / 8 {
++            let v = rd::<usize>(d + 8 * i);
++            let h: String = match super::super::relecture_sur_place::regle::ecriture(mgr, v) {
++                Some((b, n)) => std::slice::from_raw_parts(b as *const u8, n).iter().map(|x| format!("{x:02x}")).collect(),
++                None => "none".into(),
++            };
++            log(&format!("VARS {ou} {k:x} {i} {h}"));
++        }
++    }
++}
+diff --git a/startup_proxy/src/macos_relecture_sur_place.rs b/startup_proxy/src/macos_relecture_sur_place.rs
+index 3671846..a5f4b65 100644
+--- a/startup_proxy/src/macos_relecture_sur_place.rs
++++ b/startup_proxy/src/macos_relecture_sur_place.rs
+@@ -30,7 +30,7 @@ use super::sites::{cible_en, connue, f, image, rediriger, Fonction, EST_X86};
+ use std::sync::atomic::Ordering;
+ 
+ #[path = "relecture_sur_place_regle.rs"]
+-mod regle;
++pub mod regle;
+ // `creation_sur_place` : la relecture d'un modificateur, sans callback.
+ pub use regle::relire_sans_rappel;
+ use regle::{enabled, relecture_hook, Fn2, HEADER};
+diff --git a/startup_proxy/src/relecture_sur_place_regle.rs b/startup_proxy/src/relecture_sur_place_regle.rs
+index a4efe9b..db02ed8 100644
+--- a/startup_proxy/src/relecture_sur_place_regle.rs
++++ b/startup_proxy/src/relecture_sur_place_regle.rs
+@@ -59,7 +59,7 @@ pub fn enabled(cfg: &str) -> bool {
+ }
+ 
+ /// Écriture complète de `var` dans le flux de travail du gestionnaire : (tampon, taille).
+-unsafe fn ecriture(mgr: usize, var: usize) -> Option<(usize, usize)> {
++pub(crate) unsafe fn ecriture(mgr: usize, var: usize) -> Option<(usize, usize)> {
+     if mgr == 0 {
+         return None;
+     }

@@ -1,0 +1,86 @@
+diff --git a/startup_proxy/src/macos_reparation_synchro.rs b/startup_proxy/src/macos_reparation_synchro.rs
+index 3223022..6f8ad71 100644
+--- a/startup_proxy/src/macos_reparation_synchro.rs
++++ b/startup_proxy/src/macos_reparation_synchro.rs
+@@ -51,6 +51,7 @@ pub struct VarList {
+ pub type DeltaFn = unsafe extern "C" fn(usize, usize, usize, *const VarList, u64, usize);
+ pub type CreateFn = unsafe extern "C" fn(usize, usize, usize, u64, usize);
+ 
++pub static FORCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+ static LOGS: AtomicU32 = AtomicU32::new(0);
+ /// Modificateurs envoyés comme données de création pendant le contrôle en cours.
+ static MODIFICATEURS: AtomicU32 = AtomicU32::new(0);
+@@ -151,6 +152,11 @@ pub unsafe fn delta(delta: DeltaFn, creation: Option<CreateFn>, mgr: usize, snap
+     if cfg.mode == Mode::Off || vars.is_null() || n_vars == 0 || n_vars > 1 << 20 {
+         return delta(mgr, snap, stream, vars, key, archive);
+     }
++    if FORCE.load(Ordering::Relaxed) {
++        let all: Vec<u32> = (0..n_vars as u32).collect();
++        let full = VarList { data: all.as_ptr(), cap: n_vars as u32, _pad0: 0, len: n_vars as u32, _pad1: 0 };
++        return delta(mgr, snap, stream, &full, key, archive);
++    }
+     let list = &*vars;
+     let client = if list.data.is_null() || list.len > 1 << 20 {
+         0
+diff --git a/startup_proxy/src/macos_synchro_compacte.rs b/startup_proxy/src/macos_synchro_compacte.rs
+index ca49710..ebce790 100644
+--- a/startup_proxy/src/macos_synchro_compacte.rs
++++ b/startup_proxy/src/macos_synchro_compacte.rs
+@@ -932,6 +932,20 @@ pub unsafe fn gestionnaire(mgr: usize, msg: usize, suite: unsafe fn(usize, usize
+     r
+ }
+ 
++/// TEST BUILD ONLY: every archive resent although nothing differs, at the checks ~/resend names.
++fn force_all(joueur: i32, mut l: Vec<regle::Ligne>) -> Vec<regle::Ligne> {
++    static N: std::sync::Mutex<Vec<(i32, u32)>> = std::sync::Mutex::new(Vec::new());
++    let mut g = N.lock().unwrap();
++    if !g.iter().any(|x| x.0 == joueur) { g.push((joueur, 0)); }
++    let c = g.iter_mut().find(|x| x.0 == joueur).unwrap();
++    c.1 += 1;
++    let quand = std::fs::read_to_string(format!("{}/resend", std::env::var("HOME").unwrap_or_default())).unwrap_or_default();
++    let oui = quand.split(',').any(|x| x.trim() == c.1.to_string());
++    super::reparation_synchro::FORCE.store(oui, Ordering::Relaxed);
++    if oui { for x in l.iter_mut() { x.hachage ^= 1; } journal(&format!("RESEND everything to player {joueur}: {} rows", l.len())); }
++    l
++}
++
+ unsafe fn comparer(mgr: usize, msg: usize, suite: unsafe fn(usize, usize) -> u64) -> u64 {
+     let joueur = if msg == 0 { -1 } else { rd::<i32>(msg + C_JOUEUR) };
+     // `empreinte` : celle de la table passée à la comparaison, quand on la connaît.
+@@ -980,6 +994,7 @@ unsafe fn comparer(mgr: usize, msg: usize, suite: unsafe fn(usize, usize) -> u64
+             1
+         }
+         Suite::Passer(id, empreinte, lignes) => {
++            let lignes = force_all(joueur, lignes);
+             if remplir(a, msg + C_TABLE, &lignes) {
+                 journal(&format!("compact sync: player {joueur}: rebuilt table handed to the game's comparison ({} rows)", lignes.len()));
+                 appel(mgr, msg, Some(empreinte))
+@@ -1000,7 +1015,7 @@ unsafe fn comparer(mgr: usize, msg: usize, suite: unsafe fn(usize, usize) -> u64
+             };
+             let Some((meme, id, n, empreinte)) = etat(|e| e.comparer(local, &hote)) else { return 0 };
+             if meme {
+-                match etat(|e| e.table_egale(local, &hote)) {
++                match etat(|e| e.table_egale(local, &hote)).map(|l| force_all(joueur, l)) {
+                     Some(l) if remplir(a, msg + C_TABLE, &l) => {
+                         if souvent(&N_EGALES) {
+                             journal(&format!("compact sync: player {joueur}, check {id:016x}: same digest ({n} rows), table rebuilt"));
+@@ -1015,6 +1030,7 @@ unsafe fn comparer(mgr: usize, msg: usize, suite: unsafe fn(usize, usize) -> u64
+                 }
+             } else {
+                 journal(&format!("compact sync: player {joueur}, check {id:016x}: digest differs ({n} rows, host {}), sketch requested", hote.len()));
++                super::reparation_synchro::FORCE.store(false, Ordering::Relaxed);
+                 let demande = etat(|e| e.demander_esquisse(local, id, &hote));
+                 envoyer_trame(a, session, joueur, &demande);
+                 armer_veille();
+diff --git a/startup_proxy/src/synchro_compacte_echange.rs b/startup_proxy/src/synchro_compacte_echange.rs
+index ab00db8..1ad2aa2 100644
+--- a/startup_proxy/src/synchro_compacte_echange.rs
++++ b/startup_proxy/src/synchro_compacte_echange.rs
+@@ -222,6 +222,7 @@ impl Etat {
+                         let mut cles: Vec<u64> = client_seuls.iter().map(|p| p.0).collect();
+                         cles.sort_unstable();
+                         cles.dedup();
++                        if client_seuls.len() < 6 { super::log(&format!("PAIRS client {client_seuls:x?} host {hote_seuls:x?}")); }
+                         note = Some(format!(
+                             "{fin} sketch block(s) decoded: {} pair(s) on the client side only, {} on the host side only",
+                             client_seuls.len(),

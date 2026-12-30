@@ -17,6 +17,8 @@ Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, th
 | `controles_perimes` | our #66, also in #60 (another way, 261 lines) |
 | `baisse_bits` (Mac host) | our #65, also in #60 |
 
+**31 December: all of it is in our open BGE #67 (`mac-sync-parts`): both commits of #60 plus the fix for coastal cities. Tested on Apple silicon and with the unit tests on real Windows files. Ask the user whether to close #65 and #66 once it is merged. Still to run: Intel Mac, Mac and PC, network drop in a compact check.**
+
 **So port nothing of this again: OzrielTheLost's open BGE #60 "macOS: port the remaining sync fixes" (30 December, 10,612 lines) has all of it, but it never ran on a Mac.** Our part is the test. Worktree `.worktrees/pr60` (local branch `test-pr60`), build `pr60`, results in `journal/sync.md`, 30 December. **First evening: 4 of 5 scenarios clean, no crash; one fault found (a city created in place cannot build ships, its AI data differs at every check).** Comment for #60 drafted in `wip/pr60_comment.md`, not posted: needs the user's yes. Next: matches of Mac and PC with it. If #60 is merged, #65 and #66 are not needed.
 
 **Opened on the main repository on 30 December, with the user's yes** (fork drafts 8 and 9 closed, both merged into `all-fixes`)

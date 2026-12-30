@@ -658,3 +658,23 @@ Head 8c6ea33 on main b8b5048, builds `pr60`, `pr60-none` (`MAC_SANS_ESSAI = 0`),
 Not a fault, as far as seen: the client has rows the host lacks at the first check (29, exactly the loyalties) and at turn 86 (1, both runs), with 0 repairs. Probably the host adds loyalties only once a client reports them.
 
 Not run: Intel, Mac and PC in one match, network cut during a sketch, the settings switched off, AI operations and trees on one side only.
+
+## 2026-12-31, 00:20 The barbarian tree that never becomes equal: cause found (A3)
+
+Runs `y2`, `vars1` (cong3_t121, seed 42, reboot of b at 126). One `BehaviorTree` of player 63 differs at every check after a return.
+- **It is `m_trigger`, not `m_definitions`.** The game names the wrong variable. `wip/dump_vars.patch` writes the bytes of each variable of chosen objects (`$HOME/dumpkeys`, keys in hex): only variable 16 differs. So the notes of 26 December about links and table lengths are wrong.
+- The trigger (`GameModifierAnalysis`) holds raw pointers: `+0x78` city, `+0x80` player, `+0x88` plot, `+0x90` unit. Writing (Mac arm64 `0x6b7820`) reads owner and number from the unit; reading (`0x6b8594`) looks the unit up and sets none if it is gone.
+- By reading: once the barbarian unit that started the raid has died, a running game still points at it (freed memory), a loaded game has none. A repair cannot help, the client finds no unit. Two running games agree, so it shows only after a load.
+- Same on Windows by the names in the map (`operator<<`/`operator>>` of `GameModifierAnalysis`, `GameEffects.obj`).
+- Proposal: when a unit is removed, or before the trigger is written, set the pointer to none if the unit is no longer in the game. On all machines, both systems. Not written yet.
+
+## 2026-12-31, 00:45 BGE #67 opened: #60 plus coastal cities, what was run
+
+Build `sync1` (= `mac-sync-parts` 5952877) unless named otherwise; seeds 33 to 45; BBG #690.
+- `y1` (cong3_t81 to 101), `y2` (cong3_t121 to 136): random numbers equal on every turn, no reload of everyone. Differences only at a return, see goal 6.
+- `resend1`, `resend3` (`wip/resend_all.patch`, file `resend` in the HOME of game a with the checks, e.g. `3,5`): the host sends every object again. Equal at the next check, except the tree of the entry above. In the game's names the difference always reads `m_definitions`: the first variable, not the right one.
+- `force1` (extra_a, extra_b, hurt, reboot): each repaired in one check, no reload. `off1`: all new settings off, 5 turns, nothing differs.
+- Windows machine: 220 and 303 unit tests pass against 1.0.12.74, `check_hooks` OK. Machine stopped again.
+- **Small waste, not a fault:** the host compares its digest before `loyaute` copies the two derived fields, so a changed loyalty costs one more exchange (4.6 KB) and then agrees. By reading the same on Windows.
+- **Names of the Windows game:** the Mac game ships `DLC/Expansion2/Binaries/Win64/GameCore_XP2_FinalRelease.dll` **and its `.map`** with the names of all functions (also Expansion1). The map is of a slightly other build: addresses are off by up to some hundred bytes or more, the order inside an object file holds. The dll is older than 1.0.12.72.
+- Rosetta is not installed on this Mac, so the Intel half cannot run here.
