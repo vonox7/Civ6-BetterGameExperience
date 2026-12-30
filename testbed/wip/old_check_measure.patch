@@ -1,0 +1,44 @@
+diff --git a/startup_proxy/src/macos_controles_perimes.rs b/startup_proxy/src/macos_controles_perimes.rs
+index dcd89aa..da1690d 100644
+--- a/startup_proxy/src/macos_controles_perimes.rs
++++ b/startup_proxy/src/macos_controles_perimes.rs
+@@ -27,6 +27,7 @@ fn enabled(cfg: &str) -> bool {
+ /// The main menu opens (StagingRoom.lua loads): every check in the queue is from a match that is over.
+ pub unsafe fn at_menu() {
+     let sync = super::reload::check_manager();
++    if sync != 0 { log(&format!("measure: at the menu, {} checks queued", std::ptr::read((sync + COUNT) as *const u32))); }
+     let n = if sync == 0 || !enabled(&lire().unwrap_or_default()) { 0 } else { std::ptr::read((sync + COUNT) as *const u32) };
+     OLD.store(n, Ordering::Relaxed);
+     if n > 0 {
+diff --git a/startup_proxy/src/macos_reload.rs b/startup_proxy/src/macos_reload.rs
+index 119019b..b827c4b 100644
+--- a/startup_proxy/src/macos_reload.rs
++++ b/startup_proxy/src/macos_reload.rs
+@@ -361,6 +361,12 @@ unsafe extern "C" fn update(ctl: *mut u8) {
+             return;
+         }
+     }
++    if after_turn_end && host == Some(true) {
++        static SINCE: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
++        let mut since = SINCE.lock().unwrap();
++        if since.get_or_insert_with(std::time::Instant::now).elapsed().as_millis() < 2000 { return; }
++        *since = None;
++    }
+     *ctl.add(rj::CTL_CHECK_STARTED) = 1;
+     rj::AFTER_TURN_END.store(false, Ordering::Relaxed);
+     let sync = sync_manager();
+diff --git a/startup_proxy/src/macos_sync_notes.rs b/startup_proxy/src/macos_sync_notes.rs
+index e271ed7..f986c06 100644
+--- a/startup_proxy/src/macos_sync_notes.rs
++++ b/startup_proxy/src/macos_sync_notes.rs
+@@ -150,6 +150,10 @@ unsafe extern "C" fn sur_controle(sync: usize, message: usize) -> u64 {
+     }
+     let r = orig(sync, message);
+     super::reparation_synchro::fin(r as u8 != 0);
++    { static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++      let k = N.fetch_add(1, Ordering::Relaxed);
++      if r as u8 != 0 { N.store(0, Ordering::Relaxed); }
++      if r as u8 != 0 || k < 1 { log(&format!("measure: check of player {joueur} {}, queue {}, kept {k} times before", if r as u8 != 0 { "compared" } else { "kept" }, rd::<u32>(sync + 0x50))); } }
+     // Hors du verrou des notes : un rechargement de tout le monde peut partir d'ici.
+     if let Some((joueur, archives, octets)) = notes.then(|| avec_notes(|n| n.end(r as u8 != 0))).flatten() {
+         if DEBUG.load(Ordering::Relaxed) {

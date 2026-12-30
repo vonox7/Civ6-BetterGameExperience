@@ -625,3 +625,17 @@ Both ended with `ok`. Client b restarted on turn 90, and left over the main menu
 - **Proposal, not built:** after a load, call the game's `DoTurnActivate` once for each player whose turn is active. Open before that: units that moved between turn start and save (the running host has the reach from the turn's start, b would compute it from now), whether the planning draws random numbers, addresses for x86_64 and Windows. All machines need the same behaviour, so it would be a POL fix. The game's repair settles the difference within a turn, so low priority.
 - **Reproduced at another turn, 1228-190341** (same command, return on 88): the same tree fails on b at `Move Unit` in the turn of the load, `BehaviorTree 2-63-12976131` missing at the next check. `AI_Planning.csv`, turn 88: a and d 198 rows, b none; turn 89: 207 on all three. After the game's repair the tree's rows are equal again on 89. Random numbers equal on 8 of 8 turns. Quick reproducer: `do=conquer@84+trade@86+reboot@88`.
 - Windows names for a fix: `AI::Planning::Manager::DoTurnActivate(ControlPriority, bool)` and `DoTurnDeactivate(ControlPriority)`; the first argument has to equal the manager's `+0xb8`, else the call does nothing.
+
+
+## 30 December: two Windows fixes on the Mac host
+
+**Joining player with fewer bit fixes** (`mac-lower-bits`; `wip/bits.sh`; 3 players, `cong3_t81`, b back at 82 with `MAC_SANS_ESSAI = 0`)
+- `main-cfcf793`: 14 lines differ at 83, reloads of everyone at the end of 84, 85, 86 (79, 96, 74 archives, 0.9 MB each).
+- `bits-fix`: first check "no reload of everyone now (state 6)", the next one starts it at 83; bits 0 on all three, 84 to 87 without a difference. 83 differs in both.
+
+**Check left over from the last match** (`mac-old-checks`; `wip/old_check.py`, measuring build `wip/old_check_measure.patch`)
+- Order at a turn end, from `net_message_debug.log`: all ended, "Turn Phase: End of Game Turn", each machine `StartGameSyncCheck()`, client sends its check, host compares, `GameSyncComplete`, only then the turns of the AIs. So the check waits only while the host has not started its own: milliseconds here.
+- Freezing the host with SIGSTOP never hit it (b sends nothing before the host has confirmed the turn end; after that the host is as fast). What works: the host starts its comparison 2 s late (patch), and a leaves 1 s after the turn end with `Network.LeaveGame()`.
+- **The second match must be another one.** From the same save with the same moves the old check fits and shows 0 repairs.
+- Next match from `mp_calm_t51`: without 888 archives, 7,670,201 bytes, then a crash of b (SIGSEGV, GameCore+0x6a898, turn of the barbarians). With: check dropped, 3 turns without a repair, random numbers equal.
+- `StagingRoom.lua` loads once per return to the menu, not at a load inside a match: seen in all runs.
