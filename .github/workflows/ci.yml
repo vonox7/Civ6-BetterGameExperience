@@ -144,3 +144,7 @@ jobs:
           sh -n install.sh
           pip install cryptography
           sh release/test_install_sh.sh
+
+      # Signature depuis Linux (release/signer_linux.py), avec un faux osslsigncode.
+      - name: Signature depuis Linux
+        run: python3 release/test_signature.py

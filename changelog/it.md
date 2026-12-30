@@ -2,6 +2,84 @@
 
 [English](../CHANGELOG.md) · altre lingue: vedi il [registro in inglese](../CHANGELOG.md).
 
+## BetterGameExperience 0.18.0
+
+In multigiocatore, tutti i giocatori umani devono avere la 0.18.0 per le correzioni **[tutti i
+giocatori]**: una sala d'attesa che mescola 0.17.0 e 0.18.0 le disattiva.
+
+### Opzioni di partita, scelte dall'host
+- **Fair Wonders & Great People (BGE)** [tutti i giocatori], disattivata per impostazione
+  predefinita: quando più giocatori completano la stessa meraviglia mondiale allo stesso cambio di
+  turno, la ottiene quello con più produzione in eccedenza, e un Grande Personaggio viene proposto
+  al giocatore con più punti. Cambia anche la vittoria culturale: la difesa viene sempre prima
+  dell'attacco. Prima si conta la cultura di tutti, poi il turismo di tutti, e solo allora il gioco
+  cerca un vincitore; se più giocatori soddisfano la condizione, vince il maggior vantaggio in
+  turisti. L'ordine della sala serve solo in caso di parità. Non ancora provato in una vera partita.
+- **Minimum War Duration (BGE)** [tutti i giocatori]: quanto deve durare una guerra prima di poter
+  fare la pace, da 5 a 20 turni a velocità online. Per impostazione predefinita resta il valore del
+  gioco o delle sue mod. Non ancora provato in una vera partita.
+- **Accetta le delegazioni dei compagni (BGE)**, disattivata per impostazione predefinita: nelle
+  partite a squadre, la delegazione di un compagno umano viene accettata subito, senza aprire la
+  schermata del leader. Per ora nessun effetto per i giocatori Mac. Contributo di KiWidaSmil3r.
+
+### Correzioni multigiocatore [tutti i giocatori]
+- **IA delle città e desincronizzazioni**: l'IA valutava alcuni edifici (le Piramidi, o il canale di
+  Panama di una mod) su dati che nel frattempo cambiavano, in modo diverso su ogni computer. Ora legge
+  lo stato di inizio turno. Contributo di KiWidaSmil3r.
+- **Script delle mod e desincronizzazioni**: gli script che reagiscono agli eventi del gioco vengono
+  ora eseguiti nello stesso ordine e nello stesso momento su ogni computer. I turni durano
+  leggermente di più. Contributo di KiWidaSmil3r.
+- **Congresso mondiale dopo un caricamento**: le IA non dimenticano più come volevano votare quando un
+  giocatore ricarica o ritorna. Contributo di vonox7.
+
+### Multigiocatore
+- **Meno ricaricamenti completi** (Windows, con un host Windows): un'unità, una città, un distretto
+  o una rotta commerciale presente su un solo computer viene ora creata o rimossa durante il
+  controllo di sincronizzazione, senza ricaricare la partita. Anche la lealtà delle città viene
+  controllata e riparata. Le riparazioni durano solo se tutti i giocatori umani hanno la 0.18.0.
+  Contributo di KiWidaSmil3r.
+- **Riparazioni che durano** (Windows): dopo una riparazione le navi possono di nuovo entrare nelle
+  città, l'IA mantiene i suoi piani e le differenze che tornavano a ogni turno restano riparate.
+  Contributo di KiWidaSmil3r.
+- **Fine turno più rapida** (Windows): il controllo di sincronizzazione invia un breve riassunto
+  invece dell'intera tabella. Si nota soprattutto con molte mod. Contributo di KiWidaSmil3r.
+- **Ricaricamento di tutti**: l'host lo avvia solo dopo due riparazioni troppo grandi di seguito. Un
+  giocatore che aveva finito di caricare poteva poi essere ignorato, e il turno non finiva mai:
+  corretto. Contributo in parte di KiWidaSmil3r.
+- **Ospitare una seconda partita** (Windows): i controlli di sincronizzazione rimasti dalla partita
+  precedente non causano più false desincronizzazioni nella successiva. Contributo di KiWidaSmil3r.
+- **Primo turno dopo un caricamento**: si può annullare la fine del turno quando il timer è scaduto, e
+  il timer resta dopo un ricaricamento di tutti.
+- **Sala d'attesa**: il primo "Pronto" resta valido. Contributo di vonox7.
+- **Congresso mondiale**: i giocatori usciti risultano assenti nella schermata di attesa, invece di
+  sembrare la causa del ritardo del voto.
+
+### Interfaccia e velocità
+- **Scorciatoie dei segnalini della mappa**: Maiusc+A mette o modifica un segnalino, Maiusc+D elimina
+  il proprio, Maiusc+S li nasconde o li mostra tutti, e un doppio clic su un'icona conferma. Invio
+  nella finestra del segnalino non termina più il turno. Contributo di Rettend.
+- **Fiumi in 3D**: ora vengono disegnati i fiumi che non finiscono nell'acqua.
+- **Menu** (Windows): aprire una sala d'attesa o tornare al menu è più rapido, e l'elenco delle
+  partite non blocca più il menu quando ne arrivano molte insieme.
+- **Notifiche**: corretto un blocco o un arresto anomalo quando un elenco pieno viene ricostruito, per
+  esempio alla fine dell'autoplay. Contributo di vonox7.
+
+### macOS
+Contributi soprattutto di vonox7 e KiWidaSmil3r.
+- **Apple Silicon**: la riparazione della sincronizzazione dell'host e la cache del controllo non
+  erano mai attive; ora lo sono.
+- **Arresti anomali e desincronizzazioni**: corretti un arresto anomalo nelle attività in background
+  del gioco e una desincronizzazione dopo l'apertura della schermata di scambio con un'IA.
+- **Nuove correzioni [tutti i giocatori]**: attive per impostazione predefinita su Apple Silicon, non
+  ancora provate tra un Mac e un PC. Su un Mac Intel quelle dell'IA delle città e degli script delle
+  mod sono disattivate, e quindi lo sono per tutta la partita. In quella partita anche le riparazioni
+  senza ricaricamento potrebbero non durare.
+- **Caricamento più rapido**: pause più brevi, conversione dei nomi dei file più veloce, loghi
+  iniziali saltati per impostazione predefinita (il loro blocco è stato corretto da theflogat) ed
+  elenco delle partite ridisegnato una volta per fotogramma.
+- **Salvataggio automatico in background**, disattivato per impostazione predefinita:
+  `background_saves=on` in `rollover_proxy.cfg`.
+
 ## BetterGameExperience 0.17.0
 
 In multigiocatore, tutti i giocatori umani devono avere la 0.17.0 per le correzioni **[tutti i

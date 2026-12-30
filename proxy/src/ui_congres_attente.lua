@@ -9,6 +9,9 @@
 -- - il reste du temps au minuteur du joueur (l'exe refuserait sinon).
 -- La fenêtre de vote se rouvre d'elle-même (ui_congres_vote.lua). Un autre joueur qui revient au
 -- vote repasse « en attente » dans la liste.
+-- Joueurs absents (BGE-843EF6) : un joueur parti garde sa place humaine et l'hôte ne finit son tour
+-- qu'après celui des autres. Le jeu l'affichait donc « en attente » jusqu'au bout, comme s'il bloquait
+-- le vote. Un joueur non connecté ou éliminé est montré « Absent » et n'est plus attendu. Affichage seul.
 -- Ce bloc partage les locales du fichier (m_kPlayerStages, m_uiPlayersByID…), auquel il est ajouté.
 -- ===========================================================================
 do
@@ -63,6 +66,67 @@ do
 		BGD_Maj();
 	end
 
+	-- Étape d'un absent dans m_kPlayerStages : au-dessus de toute étape du congrès (donc plus attendu),
+	-- et différente du math.huge du jeu, pour reconnaître au retour ceux qu'on a marqués ici.
+	local BGD_ABSENT = 1000;
+	local m_BGD_Partis = {};	-- départs reçus : à cet instant, le joueur peut encore être vu connecté
+
+	-- `revenu` : joueur dont on vient de recevoir le retour.
+	local function BGD_EstAbsent(id, revenu)
+		if not Players[id]:IsAlive() then
+			return true;
+		end
+		return id ~= revenu and (m_BGD_Partis[id] == true or not Network.IsPlayerConnected(id));
+	end
+
+	local function BGD_Absents(revenu)
+		if not GameConfiguration.IsNetworkMultiplayer() or GameConfiguration.IsPlayByCloud() then
+			return;
+		end
+		local vivants = {};	-- instance -> true : la réouverture de l'écran redistribue les instances
+		for id, instance in pairs(m_uiPlayersByID) do
+			if Players[id]:IsAlive() then vivants[instance] = true; end
+		end
+		for id, instance in pairs(m_uiPlayersByID) do
+			local etape = m_kPlayerStages[id];
+			-- Une IA est « prête » (math.huge) dès l'ouverture : laissée au jeu.
+			if id ~= Game.GetLocalPlayer() and not (Players[id]:IsAI() and etape == math.huge) then
+				if BGD_EstAbsent(id, revenu) then
+					m_kPlayerStages[id] = BGD_ABSENT;
+					if Players[id]:IsAlive() or not vivants[instance] then
+						instance.BG:SetColor(COLOR_READY);
+						instance.Label:SetText(BGD_Txt("LOC_BGD_CONGRES_ABSENT"));
+					end
+				elseif etape == BGD_ABSENT then
+					-- Revenu : attendu si son tour est encore actif, sinon l'hôte l'a déjà fini.
+					local actif = Players[id]:IsTurnActive();
+					m_kPlayerStages[id] = actif and -1 or math.huge;
+					instance.BG:SetColor(actif and COLOR_WAITING or COLOR_READY);
+					instance.Label:SetText(actif and LOC_PROPOSAL_WAITING or LOC_PROPOSAL_SUBMITTED);
+				end
+			end
+		end
+	end
+
+	-- Le jeu l'appelle à la fin de OnShow et de OnRemotePlayerTurnEnd (qui remet « envoyé »). Elle
+	-- n'écrit que le texte d'état de l'écran : ne plus compter un absent ne ferme ni ne valide rien.
+	local BGD_UpdateCanContinue = UpdateCanContinue;
+	function UpdateCanContinue(revenu)
+		local ok, err = pcall(BGD_Absents, revenu);
+		if not ok then print("BGE congrès : absents : " .. tostring(err)); end
+		BGD_UpdateCanContinue();
+	end
+
+	local function BGD_Depart(id)
+		if id ~= nil then m_BGD_Partis[id] = true; end
+		UpdateCanContinue();
+	end
+
+	local function BGD_Retour(id)
+		if id ~= nil then m_BGD_Partis[id] = nil; end
+		UpdateCanContinue(id);
+	end
+
 	local function BGD_Ajouter(nom, f)
 		pcall(function() Events[nom].Add(f); end);
 	end
@@ -81,5 +145,10 @@ do
 			if Game.GetLocalPlayer() >= 0 then m_kPlayerStages[Game.GetLocalPlayer()] = math.huge; end
 			OnHide();
 		end);
+	end
+	if GameCapabilities.HasCapability("CAPABILITY_WORLD_CONGRESS") then
+		BGD_Ajouter("MultiplayerPrePlayerDisconnected", BGD_Depart);
+		BGD_Ajouter("MultiplayerPostPlayerDisconnected", BGD_Depart);
+		BGD_Ajouter("MultiplayerPlayerConnected", BGD_Retour);
 	end
 end

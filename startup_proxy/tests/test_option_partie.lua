@@ -135,8 +135,8 @@ do
 	Check("merveilles et personnages : réseau seulement, booléenne, décochée par défaut, figée au lancement",
 		rows[4].sql:find("'bool', 0, 'Game', %?1, 'GameOptions', 0, 0, 0, 0, %?4") ~= nil and rows[4].DefaultValue == 0
 		and rows[4].ChangeableAfterGameStart == 0);
-	Check("délégations des coéquipiers : libellé et aide en français, cochée par défaut, en dernier (48)",
-		rows[6].ParameterId == "BGD_DELEGATIONS_EQUIPE" and rows[6].SortIndex == 48 and rows[6].DefaultValue == 1
+	Check("délégations des coéquipiers : libellé et aide en français, décochée par défaut, en dernier (48)",
+		rows[6].ParameterId == "BGD_DELEGATIONS_EQUIPE" and rows[6].SortIndex == 48 and rows[6].DefaultValue == 0
 		and rows[6].ChangeableAfterGameStart == 1 and rows[6].Name == "Accepter les délégations des coéquipiers (BGE)"
 		and rows[6].Description:find("^Dans les parties en équipes, une délégation") ~= nil);
     Check("position 43 dans les options", rows[1].SortIndex == 43);
@@ -240,7 +240,7 @@ do
 		{ ParameterId = "BGD_INDICATEURS_OFF", DefaultValue = 1 }, { ParameterId = "BGD_TEAM_PINGS", DefaultValue = 1 },
 		{ ParameterId = "BGD_PRIORITES_TOUR", DefaultValue = 1 },
 		{ ParameterId = "BGD_DUREE_GUERRE", DefaultValue = 0 },
-		{ ParameterId = "BGD_DELEGATIONS_EQUIPE", DefaultValue = 1, ChangeableAfterGameStart = 1 } }, nil, ChoixComplets());
+		{ ParameterId = "BGD_DELEGATIONS_EQUIPE", DefaultValue = 0, ChangeableAfterGameStart = 1 } }, nil, ChoixComplets());
 	env.SetupParameters.Data_DiscoverParameters({});
 	Check("ancienne ligne : cochée par défaut, sans doublon", #rows == 6 and rows[1].DefaultValue == 1);
 	Check("ancienne ligne des indicateurs : décochée par défaut", rows[2].DefaultValue == 0);

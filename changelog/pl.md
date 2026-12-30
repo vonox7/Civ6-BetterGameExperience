@@ -2,6 +2,81 @@
 
 [English](../CHANGELOG.md) · inne języki: zobacz [listę zmian po angielsku](../CHANGELOG.md).
 
+## BetterGameExperience 0.18.0
+
+W grze wieloosobowej wszyscy ludzcy gracze muszą mieć 0.18.0, aby działały poprawki **[wszyscy
+gracze]**: poczekalnia, w której są 0.17.0 i 0.18.0, je wyłącza.
+
+### Opcje gry, wybierane przez hosta
+- **Fair Wonders & Great People (BGE)** [wszyscy gracze], domyślnie wyłączona: gdy kilku graczy
+  kończy ten sam cud świata przy tej samej zmianie tury, otrzymuje go ten, kto ma największą
+  nadwyżkę produkcji, a wielki człowiek jest proponowany graczowi z największą liczbą punktów.
+  Zmienia też zwycięstwo kulturowe: obrona zawsze jest przed atakiem. Najpierw liczona jest kultura
+  wszystkich, potem turystyka wszystkich, a dopiero wtedy gra szuka zwycięzcy; jeśli warunek spełnia
+  kilku graczy, wygrywa największa przewaga w turystach. Kolejność w poczekalni rozstrzyga tylko
+  remisy. Jeszcze niewypróbowane w prawdziwej grze.
+- **Minimum War Duration (BGE)** [wszyscy gracze]: jak długo musi trwać wojna, zanim można zawrzeć
+  pokój, od 5 do 20 tur przy szybkości online. Domyślnie zostaje wartość gry lub jej modów. Jeszcze
+  niewypróbowane w prawdziwej grze.
+- **Przyjmowanie delegacji sojuszników z drużyny (BGE)**, domyślnie wyłączone: w grach drużynowych
+  delegacja od ludzkiego sojusznika z drużyny jest od razu przyjmowana, bez otwierania ekranu
+  przywódcy. Na razie nie działa u graczy na Macu. Wkład: KiWidaSmil3r.
+
+### Poprawki gry wieloosobowej [wszyscy gracze]
+- **SI miast i desynchronizacje**: SI oceniała niektóre budynki (piramidy albo Kanał Panamski z moda)
+  na podstawie danych, które w tym czasie się zmieniały, inaczej na każdym komputerze. Teraz czyta
+  stan z początku tury. Wkład: KiWidaSmil3r.
+- **Skrypty modów i desynchronizacje**: skrypty reagujące na zdarzenia gry działają teraz w tej
+  samej kolejności i w tym samym momencie na każdym komputerze. Tury trwają nieco dłużej. Wkład:
+  KiWidaSmil3r.
+- **Kongres Światowy po wczytaniu**: SI nie zapomina już, jak chciała głosować, gdy gracz wczytuje grę
+  ponownie lub wraca. Wkład: vonox7.
+
+### Tryb wieloosobowy
+- **Mniej pełnych przeładowań** (Windows, z hostem na Windowsie): jednostka, miasto, dzielnica lub
+  szlak handlowy istniejące tylko na jednym komputerze są teraz tworzone lub usuwane podczas
+  sprawdzania synchronizacji, bez przeładowania gry. Lojalność miast też jest sprawdzana i
+  naprawiana. Naprawy są trwałe tylko wtedy, gdy wszyscy ludzcy gracze mają 0.18.0. Wkład:
+  KiWidaSmil3r.
+- **Trwałe naprawy** (Windows): po naprawie statki znów mogą wpływać do miast, SI zachowuje swoje
+  plany, a różnice wracające co turę pozostają naprawione. Wkład: KiWidaSmil3r.
+- **Szybszy koniec tury** (Windows): sprawdzanie synchronizacji wysyła krótki skrót zamiast całej
+  tabeli. Odczuwalne głównie przy wielu modach. Wkład: KiWidaSmil3r.
+- **Przeładowanie u wszystkich**: host uruchamia je dopiero po dwóch zbyt dużych naprawach z rzędu.
+  Gracz, który skończył wczytywanie, mógł potem być ignorowany i tura nigdy się nie kończyła:
+  naprawione. Częściowo wkład: KiWidaSmil3r.
+- **Hostowanie drugiej gry** (Windows): kontrole synchronizacji pozostałe z poprzedniej gry nie
+  powodują już fałszywych desynchronizacji w następnej. Wkład: KiWidaSmil3r.
+- **Pierwsza tura po wczytaniu**: można cofnąć zakończenie tury po upływie czasu, a zegar tury zostaje
+  zachowany po przeładowaniu u wszystkich.
+- **Poczekalnia**: pierwsze „Gotowe” pozostaje w mocy. Wkład: vonox7.
+- **Kongres Światowy**: gracze, którzy wyszli, są na ekranie oczekiwania oznaczeni jako nieobecni,
+  zamiast sprawiać wrażenie, że wstrzymują głosowanie.
+
+### Interfejs i szybkość
+- **Skróty klawiszowe znaczników mapy**: Shift+A stawia lub edytuje znacznik, Shift+D usuwa własny,
+  Shift+S ukrywa lub pokazuje wszystkie, a podwójne kliknięcie ikony zatwierdza. Enter w oknie
+  znacznika nie kończy już tury. Wkład: Rettend.
+- **Rzeki w 3D**: rzeki, które nie kończą się w wodzie, są teraz rysowane.
+- **Menu** (Windows): otwieranie poczekalni i powrót do menu są szybsze, a lista gier nie zamraża już
+  menu, gdy wiele gier pojawia się naraz.
+- **Powiadomienia**: naprawiono zawieszenie lub awarię przy odbudowie pełnej listy, na przykład na
+  końcu autoplay. Wkład: vonox7.
+
+### macOS
+Wkład głównie: vonox7 i KiWidaSmil3r.
+- **Apple Silicon**: naprawa synchronizacji przez hosta i pamięć podręczna kontroli nigdy nie były
+  aktywne; teraz są.
+- **Awarie i desynchronizacje**: naprawiono awarię w zadaniach gry działających w tle oraz
+  desynchronizację po otwarciu ekranu handlu z SI.
+- **Nowe poprawki [wszyscy gracze]**: domyślnie włączone na Apple Silicon, jeszcze niewypróbowane
+  między Makiem a PC. Na Macu z procesorem Intel poprawki SI miast i skryptów modów są wyłączone, a
+  wtedy także dla wszystkich w tej grze. W takiej grze naprawy bez przeładowania też mogą nie być
+  trwałe.
+- **Szybsze wczytywanie**: krótsze pauzy, szybsza konwersja nazw plików, domyślnie pomijane logo
+  startowe (ich zawieszanie naprawił theflogat) oraz lista gier rysowana raz na klatkę.
+- **Autozapis w tle**, domyślnie wyłączony: `background_saves=on` w `rollover_proxy.cfg`.
+
 ## BetterGameExperience 0.17.0
 
 W grze wieloosobowej wszyscy ludzcy gracze muszą mieć 0.17.0, aby działały poprawki

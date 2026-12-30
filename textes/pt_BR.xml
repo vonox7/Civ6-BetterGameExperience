@@ -543,7 +543,7 @@
 			<Text>Aceitar as delegações dos colegas de equipe (BGE)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="pt_BR">
-			<Text>Em partidas por equipes, uma delegação enviada por um colega de equipe humano é aceita na hora, sem abrir a tela do líder, para todos os jogadores que têm o BetterGameExperience. Delegações da IA ou de outras equipes, e qualquer outro pedido, abrem a tela como antes. Ativada por padrão.</Text>
+			<Text>Em partidas por equipes, uma delegação enviada por um colega de equipe humano é aceita na hora, sem abrir a tela do líder, para todos os jogadores que têm o BetterGameExperience. Delegações da IA ou de outras equipes, e qualquer outro pedido, abrem a tela como antes. Desativada por padrão.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pt_BR">
 			<Text>Quando vários jogadores terminam a mesma maravilha mundial na mesma virada de turno, ela vai para quem tem mais produção excedente. Da mesma forma, uma Grande Personalidade é oferecida ao jogador com mais pontos. A vitória cultural é verificada uma única vez, depois que todos os jogadores receberam a cultura e o turismo do turno; se vários jogadores cumprirem a condição, vence o que tiver a maior vantagem em turistas. Sem esta opção, o jogo segue a ordem da sala; com ela, essa ordem só serve para desempatar. Todos os jogadores precisam ter o BetterGameExperience, na mesma versão. Deve ser escolhida antes de iniciar a partida. Desativada por padrão.</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="pt_BR">
 			<Text>Fechar</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="pt_BR">
+			<Text>Ausente</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="pt_BR">
 			<Text>Voltar à votação</Text>

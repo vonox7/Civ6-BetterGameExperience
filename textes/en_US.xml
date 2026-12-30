@@ -543,7 +543,7 @@
 			<Text>Accept teammates' delegations (BGE)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="en_US">
-			<Text>In team games, a delegation sent by a human teammate is accepted at once, without opening the leader screen, for every player with BetterGameExperience. Delegations from AI players or other teams, and every other request, open the screen as before. On by default.</Text>
+			<Text>In team games, a delegation sent by a human teammate is accepted at once, without opening the leader screen, for every player with BetterGameExperience. Delegations from AI players or other teams, and every other request, open the screen as before. Off by default.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="en_US">
 			<Text>When several players finish the same world wonder at the same turn change, it goes to the one with the most excess production. Likewise, a Great Person is offered to the player with the most points. A culture victory is checked only once, after every player has received the culture and tourism of the turn; if several players qualify, the largest lead in tourists wins. Without this option, the game follows the lobby order; with it, that order is only used to break ties. Every player needs BetterGameExperience, at the same version. Must be chosen before the game is launched. Off by default.</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="en_US">
 			<Text>Close</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="en_US">
+			<Text>Absent</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="en_US">
 			<Text>Back to the vote</Text>

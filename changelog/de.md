@@ -2,6 +2,84 @@
 
 [English](../CHANGELOG.md) · weitere Sprachen: siehe das [englische Protokoll](../CHANGELOG.md).
 
+## BetterGameExperience 0.18.0
+
+Im Mehrspielermodus brauchen alle menschlichen Spieler 0.18.0 für die Korrekturen **[alle Spieler]**:
+Eine Lobby, die 0.17.0 und 0.18.0 mischt, schaltet sie ab.
+
+### Partieoptionen, vom Host gewählt
+- **Fair Wonders & Great People (BGE)** [alle Spieler], standardmäßig aus: Wenn mehrere Spieler
+  dasselbe Weltwunder beim selben Rundenwechsel fertigstellen, erhält es derjenige mit der meisten
+  überschüssigen Produktion, und eine Große Persönlichkeit wird dem Spieler mit den meisten Punkten
+  angeboten. Sie ändert auch den Kultursieg: Verteidigung kommt immer vor Angriff. Zuerst wird die
+  Kultur aller gezählt, dann der Tourismus aller, und erst danach sucht das Spiel einen Sieger;
+  erfüllen mehrere Spieler die Bedingung, gewinnt der größte Vorsprung an Touristen. Die Reihenfolge
+  in der Lobby zählt nur noch bei Gleichstand. Noch nicht in einer echten Partie getestet.
+- **Minimum War Duration (BGE)** [alle Spieler]: wie lange ein Krieg dauern muss, bevor Frieden
+  möglich ist, von 5 bis 20 Runden bei Online-Geschwindigkeit. Standardmäßig bleibt der Wert des
+  Spiels oder seiner Mods. Noch nicht in einer echten Partie getestet.
+- **Delegationen von Teammitgliedern annehmen (BGE)**, standardmäßig aus: In Teamspielen wird eine
+  Delegation eines menschlichen Teammitglieds sofort angenommen, ohne den Anführerbildschirm zu
+  öffnen. Für Mac-Spieler vorerst ohne Wirkung. Beitrag von KiWidaSmil3r.
+
+### Mehrspieler-Korrekturen [alle Spieler]
+- **Städte-KI und Desyncs**: Die KI bewertete einige Gebäude (die Pyramiden oder den Panamakanal einer
+  Mod) anhand von Daten, die sich währenddessen änderten, auf jedem Rechner anders. Jetzt liest sie
+  den Stand vom Rundenbeginn. Beitrag von KiWidaSmil3r.
+- **Mod-Skripte und Desyncs**: Skripte, die auf Spielereignisse reagieren, laufen jetzt auf jedem
+  Rechner in derselben Reihenfolge und zum selben Zeitpunkt. Runden dauern etwas länger. Beitrag von
+  KiWidaSmil3r.
+- **Weltkongress nach dem Laden**: Die KI-Spieler vergessen nicht mehr, wie sie abstimmen wollten,
+  wenn ein Spieler neu lädt oder zurückkehrt. Beitrag von vonox7.
+
+### Mehrspieler
+- **Weniger vollständige Neuladevorgänge** (Windows, mit einem Windows-Host): Eine Einheit, eine
+  Stadt, ein Bezirk oder eine Handelsroute, die nur auf einem Rechner existiert, wird jetzt während
+  der Synchronisierungsprüfung erstellt oder entfernt, ohne die Partie neu zu laden. Auch die
+  Loyalität der Städte wird geprüft und repariert. Die Reparaturen halten nur, wenn alle
+  menschlichen Spieler 0.18.0 haben. Beitrag von KiWidaSmil3r.
+- **Reparaturen, die halten** (Windows): Nach einer Reparatur können Schiffe wieder in Städte
+  einfahren, die KI behält ihre Pläne, und Abweichungen, die jede Runde wiederkamen, bleiben behoben.
+  Beitrag von KiWidaSmil3r.
+- **Schnelleres Rundenende** (Windows): Die Synchronisierungsprüfung sendet eine kurze Prüfsumme
+  statt der ganzen Tabelle. Vor allem mit vielen Mods spürbar. Beitrag von KiWidaSmil3r.
+- **Neuladen aller Spieler**: Der Host startet es erst nach zwei zu großen Reparaturen in Folge. Ein
+  Spieler, der fertig geladen hatte, konnte danach ignoriert werden, und die Runde endete nie:
+  behoben. Teilweise Beitrag von KiWidaSmil3r.
+- **Eine zweite Partie hosten** (Windows): Übrig gebliebene Synchronisierungsprüfungen der vorherigen
+  Partie verursachen in der nächsten keine falschen Desyncs mehr. Beitrag von KiWidaSmil3r.
+- **Erste Runde nach dem Laden**: Ein beendeter Zug lässt sich nach Ablauf des Timers zurücknehmen,
+  und der Rundentimer bleibt nach dem Neuladen aller Spieler erhalten.
+- **Lobby**: Das erste „Bereit“ bleibt bestehen. Beitrag von vonox7.
+- **Weltkongress**: Spieler, die gegangen sind, werden im Wartebildschirm als abwesend angezeigt,
+  statt scheinbar die Abstimmung aufzuhalten.
+
+### Oberfläche und Geschwindigkeit
+- **Tastenkürzel für Kartenmarkierungen**: Umschalt+A setzt oder bearbeitet eine Markierung,
+  Umschalt+D löscht die eigene, Umschalt+S blendet alle aus oder ein, und ein Doppelklick auf ein
+  Symbol bestätigt. Die Eingabetaste im Markierungsfenster beendet nicht mehr den Zug. Beitrag von
+  Rettend.
+- **Flüsse in 3D**: Flüsse, die nicht im Wasser enden, werden jetzt gezeichnet.
+- **Menüs** (Windows): Das Öffnen einer Lobby und die Rückkehr ins Menü sind schneller, und die
+  Partienliste friert das Menü nicht mehr ein, wenn viele Partien gleichzeitig eintreffen.
+- **Benachrichtigungen**: Ein Hänger oder Absturz beim Neuaufbau einer vollen Liste, etwa am Ende von
+  Autoplay, ist behoben. Beitrag von vonox7.
+
+### macOS
+Beiträge vor allem von vonox7 und KiWidaSmil3r.
+- **Apple Silicon**: Die Synchronisierungsreparatur des Hosts und der Cache der Prüfung waren nie
+  aktiv; jetzt sind sie es.
+- **Abstürze und Desyncs**: Behoben sind ein Absturz in den Hintergrundaufgaben des Spiels und ein
+  Desync nach dem Öffnen des Handelsbildschirms mit einer KI.
+- **Neue Korrekturen [alle Spieler]**: auf Apple Silicon standardmäßig an, noch nicht zwischen Mac und
+  PC getestet. Auf einem Intel-Mac sind die Korrekturen für Städte-KI und Mod-Skripte aus, und damit
+  für alle in dieser Partie. Auch die Reparaturen ohne Neuladen halten dort möglicherweise nicht.
+- **Schnelleres Laden**: kürzere Pausen, schnellere Umwandlung von Dateinamen, Startlogos
+  standardmäßig übersprungen (den Hänger dabei hat theflogat behoben), und die Partienliste wird
+  einmal pro Bild neu gezeichnet.
+- **Automatisches Speichern im Hintergrund**, standardmäßig aus: `background_saves=on` in
+  `rollover_proxy.cfg`.
+
 ## BetterGameExperience 0.17.0
 
 Im Mehrspielermodus brauchen alle menschlichen Spieler 0.17.0 für die Korrekturen **[alle

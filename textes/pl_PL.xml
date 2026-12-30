@@ -543,7 +543,7 @@
 			<Text>Przyjmowanie delegacji sojuszników z drużyny (BGE)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="pl_PL">
-			<Text>W grach drużynowych delegacja wysłana przez sojusznika z drużyny sterowanego przez człowieka jest od razu przyjmowana, bez otwierania ekranu przywódcy, u wszystkich graczy z BetterGameExperience. Delegacje od SI lub innych drużyn oraz wszystkie inne prośby otwierają ekran jak dotąd. Domyślnie włączone.</Text>
+			<Text>W grach drużynowych delegacja wysłana przez sojusznika z drużyny sterowanego przez człowieka jest od razu przyjmowana, bez otwierania ekranu przywódcy, u wszystkich graczy z BetterGameExperience. Delegacje od SI lub innych drużyn oraz wszystkie inne prośby otwierają ekran jak dotąd. Domyślnie wyłączone.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="pl_PL">
 			<Text>Gdy kilku graczy kończy ten sam cud świata przy tej samej zmianie tury, otrzymuje go ten, kto ma największą nadwyżkę produkcji. Podobnie wielki człowiek jest proponowany graczowi, który ma najwięcej punktów. Zwycięstwo kulturowe jest sprawdzane tylko raz, gdy wszyscy gracze otrzymają kulturę i turystykę z danej tury; jeśli warunek spełnia kilku graczy, wygrywa ten z największą przewagą liczby turystów. Bez tej opcji gra kieruje się kolejnością w lobby; z nią ta kolejność rozstrzyga tylko remisy. Wszyscy gracze muszą mieć BetterGameExperience w tej samej wersji. Trzeba ją wybrać przed rozpoczęciem gry. Domyślnie wyłączona.</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="pl_PL">
 			<Text>Zamknij</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="pl_PL">
+			<Text>Nieobecny</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="pl_PL">
 			<Text>Wróć do głosowania</Text>

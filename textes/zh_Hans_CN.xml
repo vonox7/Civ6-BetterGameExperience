@@ -543,7 +543,7 @@
 			<Text>接受队友的代表团（BGE）</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="zh_Hans_CN">
-			<Text>在团队游戏中，人类队友派遣的代表团会在所有安装了 BetterGameExperience 的玩家处立即被接受，不会打开领袖界面。来自 AI 或其他队伍的代表团以及其他所有请求，仍会照常打开界面。默认开启。</Text>
+			<Text>在团队游戏中，人类队友派遣的代表团会在所有安装了 BetterGameExperience 的玩家处立即被接受，不会打开领袖界面。来自 AI 或其他队伍的代表团以及其他所有请求，仍会照常打开界面。默认关闭。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="zh_Hans_CN">
 			<Text>当多名玩家在同一次回合切换时完成同一座世界奇观，奇观归剩余生产力最多的玩家所有。同样，伟人会提供给点数最多的玩家。文化胜利只判定一次，在所有玩家都获得本回合的文化值和旅游业绩之后进行；若有多名玩家满足条件，则游客领先最多的玩家获胜。不启用此选项时，游戏按大厅中的顺序决定；启用后，大厅顺序只用于平局。所有玩家都需要安装相同版本的 BetterGameExperience。必须在游戏开始前选择。默认关闭。</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="zh_Hans_CN">
 			<Text>关闭</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="zh_Hans_CN">
+			<Text>缺席</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="zh_Hans_CN">
 			<Text>返回投票</Text>

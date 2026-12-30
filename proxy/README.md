@@ -560,6 +560,8 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
   (`Civ6RolloverProxy_Revote()`, `CanUnreadyTurn`, minuteur) et remet en attente un joueur revenu
   au vote. `WorldCongressPopup.lua` se rouvre alors avec les votes envoyés, la faveur affichée
   comptant ce que GameCore rendra.
+  Un joueur non connecté ou éliminé y est montré « Absent » et n'est plus attendu (il repasse « en
+  attente » s'il revient avec son tour actif) ; affichage seul, pas encore essayé en partie.
 - **Retirés le 2026-11-08** : l'attente des résolutions sur un cache vide (`WorldCongressPopup.lua`),
   le blocage de la fin de tour automatique pendant le vote (`ActionPanel_Expansion2.lua`) et les 240 s
   de MPH pendant le vote (`TurnProcessing.lua` de MPH). Le minuteur et la fin de tour du jeu (et de
@@ -898,7 +900,7 @@ humain vivant dont le leader est `LEADER_SPECTATOR`.
 
 [src/ui_delegations.lua](src/ui_delegations.lua), ajouté à `DiplomacyActionView.lua` après
 `ui_diplomatie.lua`. Si l'hôte a coché l'option (`BGD_DELEGATIONS_EQUIPE`, ajoutée au salon par le proxy de
-démarrage, cochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir
+démarrage, décochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir
 l'écran du dirigeant, chez chaque joueur qui a BGE. Les correctifs POL ne sont pas nécessaires : la
 réponse part sur le réseau comme un clic. Option absente (hôte Mac ou d'une version précédente) : comme
 décochée.

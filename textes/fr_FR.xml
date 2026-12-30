@@ -543,7 +543,7 @@
 			<Text>Accepter les délégations des coéquipiers (BGE)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="fr_FR">
-			<Text>Dans les parties en équipes, une délégation envoyée par un coéquipier humain est acceptée aussitôt, sans ouvrir l'écran du dirigeant, chez tous les joueurs qui ont BetterGameExperience. Les délégations d'une IA ou d'une autre équipe, et toutes les autres demandes, ouvrent l'écran comme avant. Cochée par défaut.</Text>
+			<Text>Dans les parties en équipes, une délégation envoyée par un coéquipier humain est acceptée aussitôt, sans ouvrir l'écran du dirigeant, chez tous les joueurs qui ont BetterGameExperience. Les délégations d'une IA ou d'une autre équipe, et toutes les autres demandes, ouvrent l'écran comme avant. Décochée par défaut.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="fr_FR">
 			<Text>Quand plusieurs joueurs finissent la même merveille mondiale au même passage de tour, elle va à celui qui a le plus de production en excédent. De même, un personnage illustre est proposé au joueur qui a le plus de points. La victoire culturelle n'est testée qu'une fois, quand tous les joueurs ont reçu la culture et le tourisme du tour ; si plusieurs joueurs remplissent la condition, la plus grande avance en touristes l'emporte. Sans cette option, le jeu suit l'ordre du salon ; avec elle, cet ordre ne sert plus qu'en cas d'égalité. Il faut que tous les joueurs aient BetterGameExperience, à la même version. À choisir avant le lancement de la partie. Décochée par défaut.</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="fr_FR">
 			<Text>Fermer</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="fr_FR">
+			<Text>Absent</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="fr_FR">
 			<Text>Revenir au vote</Text>

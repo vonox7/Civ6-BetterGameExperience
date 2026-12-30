@@ -4,7 +4,7 @@
 -- - src/ui_congres_cibles.lua et src/ui_congres.lua : un spectateur (LEADER_SPECTATOR) et un votant,
 --   correctifs POL actifs ou non ; liste des luxes recalculée si POL ;
 -- - src/ui_congres_vote.lua : retour au vote et faveur ;
--- - src/ui_congres_attente.lua : bouton de retour au vote de l'écran d'attente ;
+-- - src/ui_congres_attente.lua : bouton de retour au vote de l'écran d'attente, joueurs absents ;
 -- - src/ui_congres_intro.lua : intro une seule fois par tour et par session.
 
 local dir = arg[0]:match("^(.*)[/\\]") or ".";
@@ -385,8 +385,27 @@ Check(okRecap, "récapitulatif incomplet : pas d'erreur (" .. tostring(errRecap)
 local ATTENTE_PATH = POPUP_PATH:gsub("WorldCongressPopup%.lua$", "WorldCongressBetweenTurns.lua");
 local attente = ReadFile(ATTENTE_PATH) .. "\r\n" .. ReadFile(dir .. "/../../textes/bgd_textes.lua")
 	.. ReadFile(dir .. "/../../textes/bgd_texte.lua") .. ReadFile(dir .. "/../src/ui_congres_attente.lua");
-local function NewAttente(revote)
+local function NewAttente(revote, prepare)
 	local env = NewEnv(1, 0);
+	env.reseau, env.nuage = true, false;
+	env.GameConfiguration.IsNetworkMultiplayer = function() return env.reseau; end
+	env.GameConfiguration.IsPlayByCloud = function() return env.nuage; end
+	env.connecte, env.mort, env.ia, env.actif = { [0] = true, true, true, true }, {}, {}, { [0] = false, true, true, true };
+	env.Network = { IsPlayerConnected = function(id) return env.connecte[id] == true; end };
+	-- Joueurs 0 (local) à 3.
+	env.Players[3] = { GetID = function() return 3; end };
+	env.PlayerConfigurations[3] = env.PlayerConfigurations[2];
+	for id = 0, 3 do
+		env.Players[id].GetDiplomacy = function() return { HasMet = function() return true; end }; end
+		env.Players[id].IsAlive = function() return not env.mort[id]; end
+		env.Players[id].IsAI = function() return env.ia[id] == true; end
+		env.Players[id].IsTurnActive = function() return env.actif[id]; end
+	end
+	env.PlayerManager.GetAliveMajors = function()
+		local t = {};
+		for id = 0, 3 do if not env.mort[id] then table.insert(t, env.Players[id]); end end
+		return t;
+	end
 	env.Civ6RolloverProxy_Revote = function() return revote; end
 	env.turnActive = false;
 	env.canUnready = true;
@@ -401,14 +420,37 @@ local function NewAttente(revote)
 	function env.bouton:SetToolTipString() end
 	env.Controls = setmetatable({ BGD_Revoter = env.bouton }, { __index = function() return Magic; end });
 	env.ContextPtr = setmetatable({ IsVisible = function() return true; end }, { __index = function() return Magic; end });
-	env.InstanceManager = { new = function() return Magic; end };
+	-- Lignes de la liste, redistribuées dans l'ordre à chaque ouverture comme par le jeu.
+	env.lignes, env.prises = {}, 0;
+	env.InstanceManager = { new = function()
+		return {
+			ResetInstances = function() env.prises = 0; end,
+			GetInstance = function()
+				env.prises = env.prises + 1;
+				local ligne = env.lignes[env.prises];
+				if ligne == nil then
+					ligne = setmetatable({}, mt);
+					rawset(ligne, "BG", { SetColor = function(_, c) rawset(ligne, "couleur", c); end });
+					rawset(ligne, "Label", { SetText = function(_, t) rawset(ligne, "texte", t); end });
+					env.lignes[env.prises] = ligne;
+				end
+				return ligne;
+			end,
+		};
+	end };
+	env.UI.GetColorValue = function(c) return c; end
+	rawset(env.Controls, "Status", { SetText = function(_, t) env.statut = t; end });
+	env.ferme = 0;
+	env.UIManager = setmetatable({ DequeuePopup = function() env.ferme = env.ferme + 1; end }, { __index = function() return Magic; end });
 	env.LeaderIcon = Magic;
 	env.Mouse = Magic;
 	env.PopupPriority = Magic;
 	env.Keys = Magic;
 	env.KeyEvents = Magic;
 	assert(load(Strip(attente), "@WorldCongressBetweenTurns.lua", "t", env))();
-	env.LuaEvents.WorldCongressPopup_ShowWorldCongressBetweenTurns.Fire(1);
+	if prepare then prepare(env); end
+	function env.Montrer(etape) env.LuaEvents.WorldCongressPopup_ShowWorldCongressBetweenTurns.Fire(etape); end
+	env.Montrer(1);
 	return env;
 end
 local att = NewAttente(1);
@@ -427,6 +469,81 @@ att.segment = Hash("TURNSEG_WORLDCONGRESS_RESOLUTION");
 att.Events.TurnTimerUpdated.Fire(10, 60);
 Check(att.bouton.hidden == true, "attente : caché hors du vote");
 Check(NewAttente(0).bouton.hidden == true, "attente : caché sans le détour ou sans POL");
+
+-- Joueurs absents (BGE-843EF6). Lignes 1 à 4 : joueurs 0 à 3, tant que tous sont en vie.
+local ETATS = {
+	["Absent/COLOR_GREEN"] = "absent",
+	["LOC_WORLD_CONGRESS_BETWEEN_TURNS_WAITING/COLOR_DARK_GREY"] = "attente",
+	["LOC_WORLD_CONGRESS_BETWEEN_TURNS_SUBMITTED/COLOR_GREEN"] = "envoye",
+	["LOC_WORLD_CONGRESS_BETWEEN_TURNS_WAITING"] = "attente",
+	["LOC_WORLD_CONGRESS_BETWEEN_TURNS_READY"] = "pret",
+};
+local function Verifie(env, attendu, quoi)
+	local t = {};
+	for i = 1, env.prises do
+		local cle = tostring(env.lignes[i].texte) .. "/" .. tostring(env.lignes[i].couleur);
+		table.insert(t, ETATS[cle] or cle);
+	end
+	local vu = table.concat(t, " ") .. " > " .. (ETATS[env.statut] or tostring(env.statut));
+	Check(vu == attendu and env.ferme == 0, "absents : " .. quoi .. " (" .. vu .. ")");
+end
+Verifie(NewAttente(1), "envoye attente attente attente > attente", "tous connectés, comme le jeu");
+att = NewAttente(1, function(e) e.connecte[1] = false; end);
+Verifie(att, "envoye absent attente attente > attente", "non connecté à l'ouverture, les autres encore attendus");
+att.Events.RemotePlayerTurnEnd.Fire(2);
+Verifie(att, "envoye absent envoye attente > attente", "un connecté a fini, l'autre reste attendu");
+att.Events.RemotePlayerTurnEnd.Fire(3);
+Verifie(att, "envoye absent envoye envoye > pret", "plus que l'absent : personne d'attendu, écran laissé ouvert");
+att.Events.RemotePlayerTurnEnd.Fire(1);
+Verifie(att, "envoye absent envoye envoye > pret", "tour de l'absent fini par l'hôte");
+att.Events.WorldCongressStage2.Fire(0);
+att.Montrer(2);
+Verifie(att, "envoye absent attente attente > attente", "étape 2 : les connectés sont attendus de nouveau");
+Verifie(NewAttente(1, function(e) e.ia[2] = true; e.connecte[2] = false; end),
+	"envoye attente envoye attente > attente", "IA non connectée, comme le jeu");
+-- Le dernier : le compte du jeu (ipairs) s'arrête au premier joueur mort, défaut laissé tel quel.
+att = NewAttente(1, function(e) e.mort[3] = true; end);
+Verifie(att, "envoye attente attente > attente", "éliminé avant l'ouverture : pas dans la liste");
+att = NewAttente(1);
+att.mort[2] = true;
+att.Events.RemotePlayerTurnEnd.Fire(1);
+Verifie(att, "envoye envoye absent attente > attente", "éliminé écran ouvert");
+att.Montrer(1);
+Verifie(att, "envoye envoye attente > attente", "éliminé, écran rouvert : la ligne d'un autre n'est pas touchée");
+-- Départ, le joueur étant encore vu connecté, puis retour.
+for _, nom in ipairs({ "MultiplayerPrePlayerDisconnected", "MultiplayerPostPlayerDisconnected" }) do
+	att = NewAttente(1);
+	att.Events[nom].Fire(2);
+	Verifie(att, "envoye attente absent attente > attente", "départ pendant l'attente, " .. nom);
+	att.Events.RemotePlayerTurnEnd.Fire(1);
+	Verifie(att, "envoye envoye absent attente > attente", "le parti reste absent ensuite");
+end
+att.connecte[2] = false;
+att.Events.RemotePlayerTurnEnd.Fire(3);
+Verifie(att, "envoye envoye absent envoye > pret", "plus que le parti");
+att.Events.MultiplayerPlayerConnected.Fire(2);
+Verifie(att, "envoye envoye attente envoye > attente", "retour, tour encore actif : attendu");
+att.connecte[2] = true;
+att.Events.RemotePlayerTurnEnd.Fire(2);
+Verifie(att, "envoye envoye envoye envoye > pret", "le revenu a fini");
+att = NewAttente(1, function(e) e.connecte[1] = false; end);
+att.actif[1] = false;
+att.connecte[1] = true;
+att.Events.MultiplayerPlayerConnected.Fire(1);
+Verifie(att, "envoye envoye attente attente > attente", "retour, tour déjà fini par l'hôte");
+att = NewAttente(1, function(e) e.connecte[1] = false; end);
+att.connecte[1] = true;
+att.Montrer(1);
+Verifie(att, "envoye attente attente attente > attente", "revenu écran fermé : attendu à la réouverture");
+att = NewAttente(1);
+att.Events.MultiplayerPlayerConnected.Fire(1);
+att.Events.RemotePlayerTurnUnready.Fire(1);
+Verifie(att, "envoye attente attente attente > attente", "joueur connecté : rien ne change");
+for _, cas in ipairs({ { "partie hors réseau", false, false }, { "partie par le cloud", true, true } }) do
+	att = NewAttente(1, function(e) e.reseau, e.nuage = cas[2], cas[3]; e.connecte = {}; end);
+	att.Events.MultiplayerPostPlayerDisconnected.Fire(1);
+	Verifie(att, "envoye attente attente attente > attente", cas[1] .. ", comme le jeu");
+end
 
 -- ---------------------------------------------------------------------------------------------
 -- Intro du congrès (ui_congres_intro.lua) : relancée par l'annulation de fin de tour d'un autre joueur.

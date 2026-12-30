@@ -69,7 +69,7 @@ local function NewEnv(opts)
 	local env = setmetatable({}, { __index = _G });
 	env.print = function(s) m.printed[#m.printed + 1] = s; end
 	m.tour = 4;
-	-- L'option de partie BGD_DELEGATIONS_EQUIPE, cochée par défaut.
+	-- L'option de partie BGD_DELEGATIONS_EQUIPE, cochée ici (décochée par défaut dans le salon).
 	m.option = true;
 	env.GameConfiguration = { GetValue = function(k) if k == "BGD_DELEGATIONS_EQUIPE" then return m.option; end end };
 	env.Game = { GetLocalPlayer = function() return 0; end, GetCurrentGameTurn = function() return m.tour; end };

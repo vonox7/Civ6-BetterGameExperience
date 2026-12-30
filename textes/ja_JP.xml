@@ -543,7 +543,7 @@
 			<Text>チームメイトの使節を受け入れる（BGE）</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="ja_JP">
-			<Text>チーム戦では、人間のチームメイトが派遣した使節は、BetterGameExperience を導入している全プレイヤーで、指導者画面を開かずにすぐ受け入れられます。AI や他のチームからの使節、その他の要請では、これまでどおり画面が開きます。既定ではオン。</Text>
+			<Text>チーム戦では、人間のチームメイトが派遣した使節は、BetterGameExperience を導入している全プレイヤーで、指導者画面を開かずにすぐ受け入れられます。AI や他のチームからの使節、その他の要請では、これまでどおり画面が開きます。既定ではオフ。</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="ja_JP">
 			<Text>複数のプレイヤーが同じターンの切り替わりで同じ世界遺産を完成させた場合、余剰生産力が最も多いプレイヤーのものになります。同様に、偉人は最も多くのポイントを持つプレイヤーに提示されます。文化による勝利の判定は、全プレイヤーがそのターンの文化力と観光力を得た後に一度だけ行われます。複数のプレイヤーが条件を満たした場合は、観光客数の差が最も大きいプレイヤーが勝利します。このオプションがないと、ゲームはロビーの順番に従います。オプションを有効にすると、ロビーの順番は同点の場合にのみ使われます。全プレイヤーが同じバージョンの BetterGameExperience を持っている必要があります。ゲームの開始前に選択してください。デフォルトではオフです。</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="ja_JP">
 			<Text>閉じる</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="ja_JP">
+			<Text>不在</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="ja_JP">
 			<Text>投票に戻る</Text>

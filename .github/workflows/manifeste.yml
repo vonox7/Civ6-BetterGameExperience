@@ -1,0 +1,54 @@
+# Refait et signe manifest.json d'une release en brouillon, une fois ses DLL signées depuis un PC sans la clé
+# du manifeste (release/signer_linux.py, qui lance ce workflow et attend sa fin). La clé ed25519 reste un
+# secret GitHub. Refuse une release publiée, et des DLL qui ne sont pas celles du workflow release.yml à leur
+# signature Authenticode près (release/authenticode.py). Ne publie rien.
+name: manifeste
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag du brouillon (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: manifeste
+
+jobs:
+  manifeste:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Brouillon
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::tag invalide"; exit 1; }
+          [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true ] || { echo "::error::$TAG n'est pas un brouillon"; exit 1; }
+          gh release download "$TAG" --dir dist --pattern '*.dll' --pattern manifest.json --pattern manifest.json.sig
+
+      - name: Contrôle
+        run: |
+          pip install cryptography
+          python release/authenticode.py controle dist/manifest.json
+
+      - name: Manifeste refait et signé
+        env:
+          BGD_SIGNING_KEY: ${{ secrets.BGD_SIGNING_KEY }}
+        run: |
+          python release/manifest.py rehash dist/manifest.json
+          python release/manifest.py sign dist/manifest.json
+          python release/manifest.py verify dist/manifest.json
+
+      - name: Retour dans le brouillon
+        run: gh release upload "$TAG" --clobber dist/manifest.json dist/manifest.json.sig

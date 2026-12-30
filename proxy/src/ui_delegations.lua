@@ -2,7 +2,7 @@
 -- Civ6RolloverProxy (src/ui_delegations.lua), ajouté par le proxy à la fin de DiplomacyActionView.lua
 -- (inclus par XP1, XP2, MPH et BSM), après ui_diplomatie.lua : si l'hôte a coché l'option de partie
 -- « Accept teammates' delegations (BGE) » (BGD_DELEGATIONS_EQUIPE, startup_proxy/src/option_partie.lua,
--- cochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir l'écran
+-- décochée par défaut), une délégation envoyée par un coéquipier humain est acceptée sans ouvrir l'écran
 -- du dirigeant.
 -- La demande d'un humain attend dans une notification DIPLOMACY_SESSION (« Délégation diplomatique en
 -- attente ») : ses valeurs SessionID, FromPlayer, ToPlayer, Initiator et StatementType disent qui

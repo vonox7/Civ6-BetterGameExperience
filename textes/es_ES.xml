@@ -543,7 +543,7 @@
 			<Text>Aceptar las delegaciones de los compañeros (BGE)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="es_ES">
-			<Text>En las partidas por equipos, una delegación enviada por un compañero humano se acepta al instante, sin abrir la pantalla del líder, para todos los jugadores que tienen BetterGameExperience. Las delegaciones de la IA o de otros equipos, y cualquier otra petición, abren la pantalla como antes. Activada por defecto.</Text>
+			<Text>En las partidas por equipos, una delegación enviada por un compañero humano se acepta al instante, sin abrir la pantalla del líder, para todos los jugadores que tienen BetterGameExperience. Las delegaciones de la IA o de otros equipos, y cualquier otra petición, abren la pantalla como antes. Desactivada por defecto.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="es_ES">
 			<Text>Cuando varios jugadores terminan la misma maravilla mundial en el mismo cambio de turno, se la lleva el que tiene más producción sobrante. Del mismo modo, un gran personaje se ofrece al jugador con más puntos. La victoria cultural se comprueba una sola vez, cuando todos los jugadores han recibido la cultura y el turismo del turno; si varios jugadores cumplen la condición, gana el que tiene mayor ventaja en turistas. Sin esta opción, el juego sigue el orden de la sala; con ella, ese orden solo sirve para desempatar. Todos los jugadores necesitan BetterGameExperience, en la misma versión. Debe elegirse antes de iniciar la partida. Desactivada por defecto.</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="es_ES">
 			<Text>Cerrar</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="es_ES">
+			<Text>Ausente</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="es_ES">
 			<Text>Volver a la votación</Text>

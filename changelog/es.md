@@ -2,6 +2,84 @@
 
 [English](../CHANGELOG.md) · otros idiomas: ver el [registro en inglés](../CHANGELOG.md).
 
+## BetterGameExperience 0.18.0
+
+En multijugador, todos los jugadores humanos deben tener la 0.18.0 para las correcciones **[todos los
+jugadores]**: una sala que mezcla 0.17.0 y 0.18.0 las desactiva.
+
+### Opciones de partida, elegidas por el anfitrión
+- **Fair Wonders & Great People (BGE)** [todos los jugadores], desactivada por defecto: cuando
+  varios jugadores terminan la misma maravilla mundial en el mismo cambio de turno, se la lleva el
+  que tiene más producción sobrante, y un gran personaje se ofrece al jugador con más puntos.
+  También cambia la victoria cultural: la defensa siempre va antes que el ataque. Primero se cuenta
+  la cultura de todos, luego el turismo de todos, y solo entonces el juego busca un ganador; si
+  varios jugadores cumplen la condición, gana la mayor ventaja en turistas. El orden de la sala solo
+  sirve para desempatar. Aún no probado en una partida real.
+- **Minimum War Duration (BGE)** [todos los jugadores]: cuánto debe durar una guerra antes de poder
+  firmar la paz, de 5 a 20 turnos en velocidad en línea. Por defecto se conserva el valor del juego o
+  de sus mods. Aún no probado en una partida real.
+- **Aceptar las delegaciones de los compañeros (BGE)**, desactivada por defecto: en las partidas por
+  equipos, la delegación de un compañero humano se acepta al instante, sin abrir la pantalla del
+  líder. Por ahora no tiene efecto para los jugadores de Mac. Contribución de KiWidaSmil3r.
+
+### Correcciones multijugador [todos los jugadores]
+- **IA de las ciudades y desincronizaciones**: la IA valoraba algunos edificios (las Pirámides o el
+  canal de Panamá de un mod) con datos que cambiaban mientras tanto, de forma distinta en cada equipo.
+  Ahora lee el estado del inicio del turno. Contribución de KiWidaSmil3r.
+- **Scripts de mods y desincronizaciones**: los scripts que reaccionan a los eventos del juego se
+  ejecutan ahora en el mismo orden y en el mismo momento en todos los equipos. Los turnos duran un
+  poco más. Contribución de KiWidaSmil3r.
+- **Congreso Mundial tras una carga**: las IA ya no olvidan qué querían votar cuando un jugador
+  recarga o vuelve. Contribución de vonox7.
+
+### Multijugador
+- **Menos recargas completas** (Windows, con un anfitrión en Windows): una unidad, ciudad, distrito
+  o ruta comercial que existe en un solo equipo se crea o se elimina durante el control de
+  sincronización, sin recargar la partida. La lealtad de las ciudades también se controla y se
+  repara. Las reparaciones solo se mantienen si todos los jugadores humanos tienen la 0.18.0.
+  Contribución de KiWidaSmil3r.
+- **Reparaciones que duran** (Windows): tras una reparación, los barcos pueden volver a entrar en las
+  ciudades, la IA conserva sus planes y las diferencias que volvían cada turno quedan reparadas.
+  Contribución de KiWidaSmil3r.
+- **Finales de turno más rápidos** (Windows): el control de sincronización envía un resumen corto en
+  lugar de toda la tabla. Se nota sobre todo con muchos mods. Contribución de KiWidaSmil3r.
+- **Recarga de todos**: el anfitrión solo la inicia tras dos reparaciones demasiado grandes seguidas.
+  Un jugador que había terminado de cargar podía quedar ignorado después, y el turno no terminaba
+  nunca: corregido. Contribución en parte de KiWidaSmil3r.
+- **Alojar una segunda partida** (Windows): los controles de sincronización que quedaban de la partida
+  anterior ya no causan falsas desincronizaciones en la siguiente. Contribución de KiWidaSmil3r.
+- **Primer turno tras una carga**: se puede deshacer el fin de turno cuando el temporizador se ha
+  agotado, y el temporizador se conserva tras una recarga de todos.
+- **Sala**: el primer «Listo» se mantiene. Contribución de vonox7.
+- **Congreso Mundial**: los jugadores que se fueron aparecen como ausentes en la pantalla de espera,
+  en lugar de parecer que retrasan la votación.
+
+### Interfaz y velocidad
+- **Atajos de los marcadores de mapa**: Mayús+A coloca o edita un marcador, Mayús+D borra el tuyo,
+  Mayús+S los oculta o los muestra todos, y un doble clic en un icono confirma. Intro en la ventana
+  del marcador ya no termina el turno. Contribución de Rettend.
+- **Ríos en 3D**: ahora se dibujan los ríos que no terminan en el agua.
+- **Menús** (Windows): abrir una sala o volver al menú es más rápido, y la lista de partidas ya no
+  congela el menú cuando llegan muchas a la vez.
+- **Notificaciones**: corregido un bloqueo o cierre inesperado al reconstruir una lista llena, por
+  ejemplo al final del autoplay. Contribución de vonox7.
+
+### macOS
+Contribuciones sobre todo de vonox7 y KiWidaSmil3r.
+- **Apple Silicon**: la reparación de sincronización del anfitrión y la caché del control nunca
+  estaban activas; ahora lo están.
+- **Cierres y desincronizaciones**: corregidos un cierre inesperado en las tareas en segundo plano del
+  juego y una desincronización tras abrir la pantalla de comercio con una IA.
+- **Nuevas correcciones [todos los jugadores]**: activadas por defecto en Apple Silicon, aún sin
+  probar entre un Mac y un PC. En un Mac Intel, las de la IA de las ciudades y los scripts de mods
+  están desactivadas, y entonces lo están para toda la partida. En esa partida, las reparaciones sin
+  recarga también pueden no mantenerse.
+- **Carga más rápida**: pausas más cortas, conversión de nombres de archivo más rápida, logotipos de
+  inicio omitidos por defecto (theflogat corrigió su bloqueo) y lista de partidas redibujada una vez
+  por fotograma.
+- **Autoguardado en segundo plano**, desactivado por defecto: `background_saves=on` en
+  `rollover_proxy.cfg`.
+
 ## BetterGameExperience 0.17.0
 
 En multijugador, todos los jugadores humanos deben tener la 0.17.0 para las correcciones

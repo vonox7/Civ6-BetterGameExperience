@@ -543,7 +543,7 @@
 			<Text>Delegationen von Teammitgliedern annehmen (BGE)</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_DELEGATIONS_AIDE" Language="de_DE">
-			<Text>In Teamspielen wird eine Delegation eines menschlichen Teammitglieds bei allen Spielern mit BetterGameExperience sofort angenommen, ohne den Anführerbildschirm zu öffnen. Delegationen von KI-Spielern oder anderen Teams und alle anderen Anfragen öffnen den Bildschirm wie bisher. Standardmäßig an.</Text>
+			<Text>In Teamspielen wird eine Delegation eines menschlichen Teammitglieds bei allen Spielern mit BetterGameExperience sofort angenommen, ohne den Anführerbildschirm zu öffnen. Delegationen von KI-Spielern oder anderen Teams und alle anderen Anfragen öffnen den Bildschirm wie bisher. Standardmäßig aus.</Text>
 		</Row>
 		<Row Tag="LOC_BGD_OPTION_PRIORITES_AIDE" Language="de_DE">
 			<Text>Wenn mehrere Spieler dasselbe Weltwunder beim selben Rundenwechsel fertigstellen, erhält es derjenige mit der meisten überschüssigen Produktion. Ebenso wird eine Große Persönlichkeit dem Spieler mit den meisten Punkten angeboten. Der Kultursieg wird nur einmal geprüft, nachdem alle Spieler Kultur und Tourismus der Runde erhalten haben; erfüllen mehrere Spieler die Bedingung, gewinnt der größte Vorsprung an Touristen. Ohne diese Option richtet sich das Spiel nach der Reihenfolge in der Lobby; mit ihr zählt diese Reihenfolge nur noch bei Gleichstand. Alle Spieler brauchen BetterGameExperience in derselben Version. Muss vor dem Start der Partie gewählt werden. Standardmäßig aus.</Text>
@@ -634,6 +634,9 @@
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_FERMER" Language="de_DE">
 			<Text>Schließen</Text>
+		</Row>
+		<Row Tag="LOC_BGD_CONGRES_ABSENT" Language="de_DE">
+			<Text>Abwesend</Text>
 		</Row>
 		<Row Tag="LOC_BGD_CONGRES_REVOTER" Language="de_DE">
 			<Text>Zurück zur Abstimmung</Text>

@@ -84,7 +84,8 @@ pub fn patch_congres(src: &[u8], spectateurs: bool) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// WorldCongressBetweenTurns.lua suivi de `ui_congres_attente.lua` : bouton de retour au vote.
+/// WorldCongressBetweenTurns.lua suivi de `ui_congres_attente.lua` : bouton de retour au vote,
+/// joueurs absents.
 pub fn patch_congres_attente(src: &[u8]) -> Result<Vec<u8>, String> {
     let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
     if has("Civ6RolloverProxy (src/ui_congres_attente.lua)") {
@@ -95,6 +96,8 @@ pub fn patch_congres_attente(src: &[u8]) -> Result<Vec<u8>, String> {
         "local m_uiPlayersByID",
         "local COLOR_WAITING",
         "local LOC_PROPOSAL_WAITING",
+        "local COLOR_READY",
+        "local LOC_PROPOSAL_SUBMITTED",
         "function UpdateCanContinue(",
         "function OnHide(",
     ] {

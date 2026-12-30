@@ -84,6 +84,7 @@ faut recompiler et réinstaller pour les retrouver.
    ```
    .\release\signer.ps1 v0.2.0
    ```
+   Depuis Linux : `python release/signer_linux.py v0.2.0` (« Depuis Linux »).
    Le titre perd « (à signer) ». Ne jamais publier un brouillon qui le porte encore.
 7. Relire le brouillon sur GitHub, puis le publier : l'updater ne voit que les releases publiées.
    Pour une version de test, cocher *Set as a pre-release* : seuls les joueurs qui ont coché
@@ -135,6 +136,36 @@ l'utilisateur qui a sa clé ; s'il y en a plusieurs, son empreinte se donne par 
 
 Le certificat se renouvelle chaque année chez Certum. Les binaires déjà publiés restent valides
 grâce à l'horodatage.
+
+### Depuis Linux
+
+[signer_linux.py](signer_linux.py) fait le même travail sans Windows, avec
+[osslsigncode](https://github.com/mtrojnar/osslsigncode) à la place de signtool. La clé du manifeste
+n'est pas nécessaire sur le PC : une fois les fichiers signés renvoyés dans le brouillon, le script lance le
+workflow [manifeste.yml](../.github/workflows/manifeste.yml), qui refait `manifest.json` et le signe avec le
+secret GitHub, puis il relit le brouillon et retire « (à signer) » du titre. Le workflow doit être sur la
+branche par défaut. Il refuse une release publiée, et des DLL qui ne sont pas celles que la CI a
+compilées, à leur signature près ([authenticode.py](authenticode.py)).
+
+Essayé le 2026-12-30 avec SimplySign sur une copie des fichiers de la 0.17.0 (`--dossier`) ; le workflow du
+manifeste n'a pas encore tourné sur GitHub.
+
+Il faut `gh` connecté, Python avec `cryptography`, et sur Arch :
+
+- `procertum-simplysign-desktop` (AUR, avec `LC_ALL=C paru -S …` : sa recette échoue si `LC_CTYPE` est en
+  UTF-8) : SimplySign Desktop, son module PKCS#11
+  (`/usr/lib/libSimplySignPKCS.so`) et le certificat de l'autorité intermédiaire. L'ouvrir et s'y connecter
+  avec le code à usage unique de l'application mobile avant de lancer le script ;
+- `osslsigncode` (AUR) et `libp11` (dépôt extra), dont le fournisseur OpenSSL `pkcs11prov.so` fait le lien
+  avec ce module.
+
+Le script lit lui-même le certificat dans le coffre ([coffre.py](coffre.py)) : osslsigncode 2.17 plante quand
+il l'y cherche. Si le coffre en contient plusieurs, `--certificat` prend le bon, en PEM. Sans toucher à GitHub, `--dossier` signe une copie locale des fichiers d'une release ou
+d'un artefact ; le manifeste de cette copie n'est pas refait :
+```
+python release/signer_linux.py --dossier <copie>
+```
+Test hors ligne : `python release/test_signature.py`.
 
 ## Clé de signature
 

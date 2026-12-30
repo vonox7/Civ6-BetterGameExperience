@@ -57,7 +57,7 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 	-- ONLINE_HALF, sinon valeur * 66 / 100, tronqué). 0 : ne rien changer, valeur du jeu ou d'un mod. Les
 	-- mêmes valeurs sont dans proxy/src/duree_guerre_regle.rs, qui refuse les autres.
 	-- Délégations des coéquipiers humains acceptées d'office (BGD_DELEGATIONS_EQUIPE,
-	-- proxy/src/ui_delegations.lua), cochée par défaut.
+	-- proxy/src/ui_delegations.lua), décochée par défaut : l'hôte l'active.
 	local OPTIONS = {
 		{
 			id = "BGD_DEPART_SIMULTANE", nom = "No First/Last moves (BGE)", ordre = 43, defaut = 1,
@@ -81,7 +81,7 @@ local BGD_OptionOk, BGD_OptionErr = pcall(function()
 			domaine = "BgdDureeGuerre", choix = { { 0 }, { 5, 5 }, { 10, 8 }, { 15, 10 }, { 19, 12 }, { 23, 15 }, { 30, 20 } },
 		},
 		{
-			id = "BGD_DELEGATIONS_EQUIPE", nom = "LOC_BGD_OPTION_DELEGATIONS_NOM", ordre = 48, defaut = 1,
+			id = "BGD_DELEGATIONS_EQUIPE", nom = "LOC_BGD_OPTION_DELEGATIONS_NOM", ordre = 48, defaut = 0,
 			aide = "LOC_BGD_OPTION_DELEGATIONS_AIDE", sansPol = true,
 		},
 	};

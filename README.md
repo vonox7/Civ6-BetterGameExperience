@@ -151,9 +151,9 @@ game, 12 with Better Balanced Game. At other speeds, the duration follows the ga
 choose it before launching, and every player needs BetterGameExperience, at the same version. Not tried in a
 match yet.
 
-**Accept teammates' delegations (BGE)** is ticked by default. In team games, a delegation sent by a
+**Accept teammates' delegations (BGE)** is off by default. In team games, a delegation sent by a
 human teammate is accepted at once, without opening the leader screen, for every player with
-BetterGameExperience. The host can untick it.
+BetterGameExperience. The host can turn it on in game setup.
 
 **Team pings (BGE)** is off by default for new network games. The host can turn it on in game setup.
 It uses the same lobby version check as No First/Last moves, including connected observers.
