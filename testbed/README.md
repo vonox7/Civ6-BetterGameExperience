@@ -53,7 +53,7 @@ Measured with BGE `main` plus our open pull requests (now #67) and BBG with #690
 different saves or seeds each.** A match passes only if **no** archive differs at any check, the random numbers are equal on every turn, nobody reloads because of a
 difference, and no game gets stuck or crashes. A repaired difference counts as a failure, "harmless" ones too. Differences a test makes on purpose are not used here.
 
-**State, 31 December: reached with build `prs1` = #67 + `woods-ban-pr` + `load-equal` (three matches, 132 checks, 0 repairs, random numbers equal on all turns). Not reached as the goal is worded: none of the three is merged, and the last two are not proposed yet (idea to the user first).**
+**State, 31 December: all rows except the real votes of 6g and the trade fault of 6a pass with build `prs1` = #67 + `woods-ban-pr` + `load-equal` (three matches, 132 checks, 0 repairs, random numbers equal on all turns). Not reached: these two are open, none of the three is merged, and the last two are not proposed yet (idea to the user first).**
 
 | goal | scenario | state |
 |---|---|---|
