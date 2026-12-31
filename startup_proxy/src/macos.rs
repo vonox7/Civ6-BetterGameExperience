@@ -168,8 +168,8 @@ mod logos;
 mod ecouteurs_lua_regle;
 #[path = "macos_ecouteurs_lua.rs"]
 mod ecouteurs_lua;
-#[path = "macos_lua_comparisons.rs"]
-mod lua_comparisons;
+#[path = "macos_lua_numbers.rs"]
+mod lua_numbers;
 #[path = "attente_ecouteurs_regle.rs"]
 mod attente_ecouteurs_regle;
 #[path = "macos_attente_ecouteurs.rs"]
@@ -437,7 +437,7 @@ unsafe fn poser_essais(slide: isize) {
 
         ("attente des écouteurs", version::POL_BIT_ATTENTE_ECOUTEURS, attente_ecouteurs::installer),
 
-        ("comparisons in scripts", version::POL_BIT_LUA_COMPARISONS, lua_comparisons::install),
+        ("numbers in scripts", version::POL_BIT_LUA_NUMBERS, lua_numbers::install),
     ];
     let portes = essais.iter().fold(0, |b, e| b | e.1) & version::POL_BITS;
     if portes == 0 {
