@@ -42,6 +42,16 @@ pub const POL_BITS: u32 =
     | POL_BIT_CLEARING_BAN
     | POL_BIT_LOADED_GAME
     | POL_BIT_LUA_NUMBERS;
+
+/// The bits a PC installs and announces with this version of the game. The functions of the newer
+/// fixes were only looked for in 1.0.12.74: another version keeps the older fixes and does without
+/// these. `BGE_GAMECORE_TEST=<its GameCore> cargo test installed_gamecore` in `proxy` says whether it
+/// has them.
+#[cfg(not(target_os = "macos"))]
+pub fn pol_bits_for(game: Option<&str>) -> u32 {
+    if game == Some("1.0.12.74") { POL_BITS } else { POL_BITS & !(POL_BIT_CLEARING_BAN | POL_BIT_LOADED_GAME) }
+}
+
 #[cfg(target_os = "macos")]
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES
     | POL_BIT_CLEARING_BAN
