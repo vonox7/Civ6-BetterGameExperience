@@ -27,6 +27,9 @@ pub const POL_BIT_ECOUTEURS_LUA: u32 = 1 << 2; // startup_proxy/src/ecouteurs_lu
 /// startup_proxy/src/attente_ecouteurs.rs, et proxy/src/messages_retenus.rs qui suit son choix.
 pub const POL_BIT_ATTENTE_ECOUTEURS: u32 = 1 << 3;
 pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
+/// proxy/src/interdiction_recolte_mac.rs. Not ported to Windows: with a PC in the game it is off for everyone.
+#[allow(dead_code)]
+pub const POL_BIT_INTERDICTION_RECOLTE: u32 = 1 << 5;
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
 /// proxy, `macos_*.rs` du proxy de démarrage) ; il pose et annonce ceux de `MAC_SANS_ESSAI`
@@ -35,7 +38,8 @@ pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
 pub const POL_BITS: u32 =
     POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES;
 #[cfg(target_os = "macos")]
-pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES;
+pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES
+    | POL_BIT_INTERDICTION_RECOLTE;
 
 /// L'interrupteur des portages Mac : les bits des correctifs que le Mac pose et annonce sans réglage.
 /// En arm64, tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC
@@ -70,6 +74,14 @@ const MAC_ECOUTEURS_LUA: u32 = POL_BIT_ECOUTEURS_LUA;
 const MAC_ATTENTE_ECOUTEURS: u32 = POL_BIT_ATTENTE_ECOUTEURS;
 #[cfg(target_os = "macos")]
 const MAC_ANALYSE_VILLES: u32 = POL_BIT_ANALYSE_VILLES;
+
+/// `interdiction_recolte=off` (last occurrence) takes this fix alone out, read once like `macos_essai`.
+#[cfg(target_os = "macos")]
+#[allow(dead_code)]
+pub fn without_ban_fix(cfg: &str) -> u32 {
+    let off = cfg.lines().filter_map(|l| l.trim().strip_prefix("interdiction_recolte=")).last().map(str::trim) == Some("off");
+    if off { !POL_BIT_INTERDICTION_RECOLTE } else { !0 }
+}
 
 /// Préfixe de la marque `BgdVersion=<VERSION>` gravée dans le proxy de GameCore (export `BgdVersion`,
 /// proxy/src/lib_windows.rs). Les deux DLL compilent ce fichier : le proxy de démarrage compare leur
