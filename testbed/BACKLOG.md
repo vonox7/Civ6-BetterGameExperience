@@ -4,7 +4,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-30, 10:00)
 
-**Merged:** BGE #53 to #56, #58 (30 December), and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #65, #66 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` b8b5048 (0.18.0 in preparation); newest tested build `all-fixes-9`: 6 turns, 3 players, a trade and a restart, no desync, random numbers equal (1230-224717). Before it `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
+**Merged:** BGE #53 to #56, #58 (30 December), and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #67 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` b8b5048 (0.18.0 in preparation); newest tested build `all-fixes-9`: 6 turns, 3 players, a trade and a restart, no desync, random numbers equal (1230-224717). Before it `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
 Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, the only large conflict.
 
 **First priority (user, 30 December, 22:45): Goaterino's list of sync parts missing on the Mac.** The user promised Goaterino on Discord to put it first, and to test all fixes on Mac **and** Windows from now on, with Mac and PC in one match "in the next ~week" (AWS machine, memory `windows-machine-aws`).
@@ -14,16 +14,20 @@ Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, th
 | `creation_sur_place`, `loyaute` | in #60 |
 | `relecture`, 3 of 14 on the Mac | the other 11 in #60 |
 | compact check, compressed repairs, `index_synchro` | in #60 |
-| `controles_perimes` | our #66, also in #60 (another way, 261 lines) |
-| `baisse_bits` (Mac host) | our #65, also in #60 |
+| `controles_perimes` | in #60 (261 lines); our #66 closed |
+| `baisse_bits` (Mac host) | in #60; our #65 closed |
 
-**31 December: all of it is in our open BGE #67 (`mac-sync-parts`): both commits of #60 plus the fix for coastal cities. Tested on Apple silicon and with the unit tests on real Windows files. Ask the user whether to close #65 and #66 once it is merged. Still to run: Intel Mac, Mac and PC, network drop in a compact check.**
+**31 December: all of it is in our open BGE #67 (`mac-sync-parts`): both commits of #60 plus the fix for coastal cities. Tested on Apple silicon and with the unit tests on real Windows files. #65 and #66 are closed (31 December, the user's decision). Reviewed on 31 December: no important issues. Still to run: Intel Mac, Mac and PC, network drop in a compact check.**
 
-**Next desync work (31 December), each an idea for the user first:** (1) branch `load-equal`: nothing differs after a return any more; own POL bit, Mac only, ready for a draft after the user's yes. (2) dropped: the AI blocked after a trade came from our script. (3) branch `woods-ban-pr`: a congress ban on clearing woods differs once on every player; Mac only, ready for a draft after the user's yes. #67 + (1) + (3) = build `prs1`: 152 checks, 0 repairs. All in `journal/sync.md`, 31 December.
+**Next desync work (31 December): two drafts in the user's fork, waiting for the user's review.** After the yes they go to the main repository, best once #67 is merged, because they build on it.
+1. Draft 10, `woods-ban-pr` (on `mac-sync-parts`): a congress ban on clearing woods differed once on every player. Own bit; off with `interdiction_recolte=off`.
+2. Draft 11, `loaded-game-pr` (on `woods-ban-pr`): nothing differs after a return any more. Own bit, no switch of its own. One clean commit; replaces `load-equal`, whose history was messy.
 
-**So port nothing of this again: OzrielTheLost's open BGE #60 "macOS: port the remaining sync fixes" (30 December, 10,612 lines) has all of it, but it never ran on a Mac.** Our part is the test. Worktree `.worktrees/pr60` (local branch `test-pr60`), build `pr60`, results in `journal/sync.md`, 30 December. **First evening: 4 of 5 scenarios clean, no crash; one fault found (a city created in place cannot build ships, its AI data differs at every check).** Comment for #60 drafted in `wip/pr60_comment.md`, not posted: needs the user's yes. Next: matches of Mac and PC with it. If #60 is merged, #65 and #66 are not needed.
+Both are Mac only; the Windows parts need the 1.0.12.74 files on the AWS machine. #67 + both = build `prs1`: 152 checks, 0 repairs. `macos_essai=off` does **not** turn such fixes off on Apple silicon, the setting only counts on Intel. All in `journal/sync.md`, 31 December.
 
-**Opened on the main repository on 30 December, with the user's yes** (fork drafts 8 and 9 closed, both merged into `all-fixes`)
+**So port nothing of this again: OzrielTheLost's open BGE #60 "macOS: port the remaining sync fixes" (30 December, 10,612 lines) has all of it, but it never ran on a Mac.** Our part is the test. Worktree `.worktrees/pr60` (local branch `test-pr60`), build `pr60`, results in `journal/sync.md`, 30 December. **First evening: 4 of 5 scenarios clean, no crash; one fault found (a city created in place cannot build ships, its AI data differs at every check).** Comment for #60 drafted in `wip/pr60_comment.md`, not posted: needs the user's yes. Next: matches of Mac and PC with it.
+
+**Opened on the main repository on 30 December, closed on 31 December because #67 contains both**
 
 1. **BGE #65 `mac-lower-bits`** (port of `baisse_bits`, 79 lines): a player with fewer bit fixes joins a Mac host. Without: everyone reloads at the end of 84, 85 and 86. With: one reload at 83, then no difference to 88 (`wip/bits.sh`).
 2. **BGE #66 `mac-old-checks`** (port of `controles_perimes`, 81 lines instead of 486): the leftover check of the last match. Without: 888 false repairs, 7.7 MB, and the game of the joined player crashed (once in one run; left out of the pull request, it is public). With: dropped, 3 turns equal (`wip/old_check.py`).
@@ -34,8 +38,8 @@ Details of both: `journal/sync.md`, 30 December.
 
 | order | part | what goes wrong on a Mac | size on Windows |
 |---|---|---|---|
-| 1, BGE #65 | `baisse_bits` (#34) | Mac host, a player with fewer bit fixes joins a running match (an Intel Mac: 0, Apple silicon: 5 since 29 December): the host only logs it, that player desyncs every turn. Windows lowers the bits and reloads everyone once. `macos_reload.rs` already has the three functions it needs | 131 lines |
-| 2, BGE #66 | `controles_perimes` (#35) | Mac host leaves a match and hosts another without a restart: old checks compared with the new match, false repairs of MBs. Show it on the Mac first | 486 lines |
+| 1, in #67 | `baisse_bits` (#34) | Mac host, a player with fewer bit fixes joins a running match (an Intel Mac: 0, Apple silicon: 5 since 29 December): the host only logs it, that player desyncs every turn. Windows lowers the bits and reloads everyone once. `macos_reload.rs` already has the three functions it needs | 131 lines |
+| 2, in #67 | `controles_perimes` (#35) | Mac host leaves a match and hosts another without a restart: old checks compared with the new match, false repairs of MBs. Show it on the Mac first | 486 lines |
 | 3 | `relecture` (#32) | a Mac client that got a repair loses what only a load builds: ships cannot enter cities, AI plans and city sites gone, the same difference returns. 3 of the reads are ported (`relecture_mac.rs`), about 10 are not. Start: map plots, settle sites, AI operations | 2,658 lines |
 | later | `creation_sur_place`, `loyaute`, `synchro_commune` (#34) | full reload where Windows builds the missing object; loyalty never compared | about 4,900 lines |
 

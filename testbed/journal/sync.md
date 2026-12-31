@@ -736,3 +736,10 @@ So Mac to Mac needs #67, `woods-ban` and `load-equal`. `zero1` is made by mergin
 - So no fix and no pull request for it. `wip/pending_notification.patch` stays as a tool only. Use `trade_one` for matches from now on.
 - By reading only: a turn timer that runs out while the trade screen is open; the screen then rejects and closes the talk itself.
 - Real votes: every match from `cong3_t81` and `cong3_t121` starts with one, all three players vote differently. So they were in `z1`, `z2`, `w3`, `q7`, all without a repair.
+
+## 2026-12-31 #67 reviewed, #65 and #66 closed, two drafts in the fork
+
+- #67 keeps both commits of OzrielTheLost unchanged (same hashes and author), ours is one commit on top. No force push was needed.
+- #65 and #66 closed on the main repository, each with a comment that #67 contains the part.
+- Whole change of #67 read twice: no important issues. Not covered by reading or matches: Intel Mac in the game, Mac and PC in one match, a match where one player lacks a new bit.
+- Drafts in the user's fork: 10 (`woods-ban-pr`, base `mac-sync-parts`) and 11 (`loaded-game-pr`, base `woods-ban-pr`; same content as `load-equal`, 96821d7, in one commit).
