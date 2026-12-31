@@ -1,6 +1,6 @@
 //! What the visibility manager remembers of the map, macOS: `Visibility::Instance
-//! .m_aExplicitLayers`, one instance per player and one shared by all (1000). POL, one switch per
-//! fix (sources.rs, which also lists what is missing for Windows).
+//! .m_aExplicitLayers`, one instance per player and one shared by all (1000). A fix with a bit
+//! (`POL_BIT_LOADED_GAME`, version.rs): only when every player has it. Not on Windows yet.
 //!
 //! **Routes the players remember** (`routes_memorisees`). The post-load pass (partie_chargee_mac.rs)
 //! goes over the tiles and writes the route of the map into the memory of every player who sees the
@@ -130,7 +130,7 @@ const ROUTES: u32 = 1;
 const SHARED: u32 = 2;
 
 fn actif(bit: u32) -> bool {
-    EN_SERVICE.load(Ordering::Relaxed) & bit != 0 && pol::actifs()
+    EN_SERVICE.load(Ordering::Relaxed) & bit != 0 && pol::bit(super::version::POL_BIT_LOADED_GAME)
 }
 
 /// Start of the post-load pass.

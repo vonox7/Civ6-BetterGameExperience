@@ -30,6 +30,10 @@ pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
 /// proxy/src/interdiction_recolte_mac.rs. Not ported to Windows: with a PC in the game it is off for everyone.
 #[allow(dead_code)]
 pub const POL_BIT_INTERDICTION_RECOLTE: u32 = 1 << 5;
+/// proxy/src/carte_memorisee_mac.rs and declencheur_mac.rs: a loaded game holds what the running one holds.
+/// Not ported to Windows: with a PC in the game it is off for everyone.
+#[allow(dead_code)]
+pub const POL_BIT_LOADED_GAME: u32 = 1 << 6;
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
 /// proxy, `macos_*.rs` du proxy de démarrage) ; il pose et annonce ceux de `MAC_SANS_ESSAI`
@@ -39,7 +43,8 @@ pub const POL_BITS: u32 =
     POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES;
 #[cfg(target_os = "macos")]
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES
-    | POL_BIT_INTERDICTION_RECOLTE;
+    | POL_BIT_INTERDICTION_RECOLTE
+    | POL_BIT_LOADED_GAME;
 
 /// L'interrupteur des portages Mac : les bits des correctifs que le Mac pose et annonce sans réglage.
 /// En arm64, tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC

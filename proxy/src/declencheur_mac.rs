@@ -4,9 +4,11 @@
 //!
 //! GameCore_XP2 of Civ6 Aspyr 1.4.6 (arm64 / x86_64): writer `0x6b7820` / `0x6bf250` (stream, trigger),
 //! unit by key `0x6c3874` / `0x6cb190`, as the reader of the trigger looks it up (`0x6b8e68` / `0x6c0892`).
-//! Same layout on both. Not on Windows yet.
+//! Same layout on both. Not on Windows yet, so
+//! a fix with a bit (`POL_BIT_LOADED_GAME`): only when every player has it.
 
 use super::journal::log;
+use super::version::POL_BIT_LOADED_GAME;
 use super::{patch, pol};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
@@ -41,7 +43,7 @@ struct Key(i16, i16, i32);
 unsafe extern "C" fn on_write(stream: usize, trigger: usize) -> usize {
     let at = (trigger + TRIGGER_UNIT) as *mut usize;
     let unit = at.read_unaligned();
-    if unit != 0 && pol::actifs() {
+    if unit != 0 && pol::bit(POL_BIT_LOADED_GAME) {
         let key = Key(((unit + UNIT_OWNER) as *const i32).read_unaligned() as i16, 1, ((unit + UNIT_ID) as *const i32).read_unaligned());
         let find: unsafe extern "C" fn(&Key) -> usize = std::mem::transmute(BASE.load(Ordering::Relaxed) + GAME.unit_by_key);
         if find(&key) != unit {

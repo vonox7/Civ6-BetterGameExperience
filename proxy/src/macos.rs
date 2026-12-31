@@ -289,7 +289,7 @@ unsafe fn poser_correctifs() {
     };
     // Le bit ST_POL n'est levé que si tous les correctifs portés sont posés, ceux de ce tableau et
     // `priorites` plus bas : sinon la machine annoncerait des règles qu'elle n'applique pas.
-    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 18] = [
+    let correctifs: [(&str, unsafe fn(usize) -> Result<String, String>); 16] = [
         ("citoyens", citoyens::installer),
         ("fin de tour", fin_tour::installer),
         ("ports", ports::installer),
@@ -307,8 +307,6 @@ unsafe fn poser_correctifs() {
         ("unités promises", unites_promises::installer),
         ("progression des unités", progression_unites::installer),
         ("partie chargée", partie_chargee::installer),
-        ("remembered map", carte_memorisee::installer),
-        ("trigger of a raid", declencheur::installer),
         ("départ simultané", depart::installer),
     ];
     let mut tous = true;
@@ -485,7 +483,7 @@ unsafe fn poser_essais(base: usize) {
         log(&format!("correctifs à bit : posés : {poses} sur {} (macos_essai=off : ceux de MAC_SANS_ESSAI, ou interdiction_recolte=off)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 5] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 7] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -495,6 +493,10 @@ unsafe fn poser_essais(base: usize) {
         ("analyse des villes", version::POL_BIT_ANALYSE_VILLES, analyse_villes::installer),
 
         ("ban on clearing", version::POL_BIT_INTERDICTION_RECOLTE, interdiction_recolte::installer),
+
+        ("remembered map", version::POL_BIT_LOADED_GAME, carte_memorisee::installer),
+
+        ("trigger of a raid", version::POL_BIT_LOADED_GAME, declencheur::installer),
     ];
     for (nom, bit, installer) in essais {
         if poses & bit == 0 {
