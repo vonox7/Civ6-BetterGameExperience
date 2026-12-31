@@ -393,6 +393,12 @@ causes, cinq correctifs d'interface (sans effet sur la synchro, pas de réglage 
 Tests : `tests/test_salon_rafraichissement.lua`, `tests/test_option_partie.lua` (bans),
 `corriger_criteres` dans les tests de salon.rs.
 
+## Raccourcis de Better Spectator Mod
+
+F1, F2 et F4 ouvrent puis referment aussitôt le classement mondial, les cités-États ou les
+routes commerciales. Le mod relance l’initialisation de PartialScreenHooks.lua. Avant ce second
+appel, [src/hotkeys.rs](src/hotkeys.rs) retire le premier gestionnaire de raccourcis.
+
 ## Presets de Multiplayer Helper
 
 Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.

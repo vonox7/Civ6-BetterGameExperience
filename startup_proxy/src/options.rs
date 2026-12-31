@@ -316,6 +316,10 @@ unsafe extern "C" fn hook_loadbuffer(l: *mut c_void, buf: *const u8, size: usize
             Some(text) => (text, "remap : the host loads its own game before the clients (Multiplayer Helper's remap)"),
             None => return real(l, buf, size, name),
         },
+        crate::hotkeys::SCRIPT => match crate::hotkeys::patch(src) {
+            Some(text) => (text, "hotkeys : world rankings, city-states and trade routes keys handled once (Better Spectator Mod)"),
+            None => return real(l, buf, size, name),
+        },
         _ => return real(l, buf, size, name),
     };
     let r = real(l, text.as_ptr(), text.len(), name);

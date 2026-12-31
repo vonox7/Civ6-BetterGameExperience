@@ -89,6 +89,8 @@ mod mods_texte;
 mod ui_texte;
 #[path = "macos_bsm.rs"]
 mod bsm;
+#[path = "hotkeys.rs"]
+mod hotkeys;
 #[path = "../../proxy/src/bsm_texte.rs"]
 mod bsm_texte;
 #[path = "../../proxy/src/mph_texte.rs"]
