@@ -86,6 +86,12 @@ mod priorites_regle;
 mod duree_guerre;
 #[path = "duree_guerre_regle.rs"]
 mod duree_guerre_regle;
+#[path = "carte_memorisee_mac.rs"]
+mod carte_memorisee;
+#[path = "carte_memorisee_regle.rs"]
+mod carte_memorisee_regle;
+#[path = "declencheur_mac.rs"]
+mod declencheur;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -477,7 +483,7 @@ unsafe fn poser_essais(base: usize) {
         log(&format!("correctifs à bit : posés : {poses} sur {} (macos_essai=off : ceux de MAC_SANS_ESSAI, ou interdiction_recolte=off)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 5] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 7] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -487,6 +493,10 @@ unsafe fn poser_essais(base: usize) {
         ("analyse des villes", version::POL_BIT_ANALYSE_VILLES, analyse_villes::installer),
 
         ("ban on clearing", version::POL_BIT_INTERDICTION_RECOLTE, interdiction_recolte::installer),
+
+        ("remembered map", version::POL_BIT_LOADED_GAME, carte_memorisee::installer),
+
+        ("trigger of a raid", version::POL_BIT_LOADED_GAME, declencheur::installer),
     ];
     for (nom, bit, installer) in essais {
         if poses & bit == 0 {
