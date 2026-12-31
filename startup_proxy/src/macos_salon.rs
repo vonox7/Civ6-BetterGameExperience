@@ -238,7 +238,6 @@ fn avec_cale(src: &[u8], script: Vec<u8>, cale: &str) -> Vec<u8> {
 
 /// StagingRoom.lua avec le bloc du salon, si les natives sont posées.
 pub unsafe fn staging_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
-    super::controles_perimes::at_menu();
     if !publier(l, &NATIVES_SALON) {
         log("salon : natives non posées, pas d'annonce");
         return src.to_vec();

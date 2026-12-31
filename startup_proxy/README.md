@@ -1560,7 +1560,7 @@ piste 1.
 ## Contrôles de synchro d'une partie quittée
 
 [controles_perimes](src/controles_perimes.rs) (`controles_perimes=on|off`, `on` par défaut, dans
-`rollover_proxy.cfg` seulement), **hôte seulement**. macOS : dernier point.
+`rollover_proxy.cfg` seulement), **hôte seulement**, Windows seulement.
 
 - **Le bug.** L'hôte range les contrôles de fin de tour reçus des clients dans une file du
   gestionnaire des contrôles, qui vit du lancement à la fermeture du jeu. Un contrôle d'un tour que
@@ -1602,11 +1602,6 @@ piste 1.
   from a game left earlier answered as handled, not compared (K left)` ; si un contrôle non relevé
   arrive alors que la liste n'est pas vide, `stale sync checks: player P's check was not noted when
   the game was left; the N noted check(s) that never came up are dropped`.
-- **macOS** ([macos_controles_perimes.rs](src/macos_controles_perimes.rs), same setting). The number of queued
-  checks is noted when the main menu opens (`StagingRoom.lua` loads), when no match runs. The host's handler then
-  answers "handled" for that many checks, which come first in the queue. No code address of its own: it uses the
-  hook of `sync_notes` (so it needs `sync_notes` or `reparation_synchro`) and the check manager of
-  `rejoin_barrier`. Log: `stale sync checks: N still queued from the match that was left…`, then one line per check.
 
 ## Crash fix on macOS: forgotten jobs
 
