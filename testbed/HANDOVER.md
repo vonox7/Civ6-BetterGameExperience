@@ -58,11 +58,11 @@ The user decided these on 2026-12-26.
 - Never write to the player's saves, options, mods, game files or installed BGE (`BetterGameExperience/dylib`).
 - All games at Online speed, windowed, side by side. No game left over that burns CPU.
 - Test on own games, with only the mods installed here.
-- **Every fix is written for macOS and Windows** (user, 2026-12-27), even though Windows cannot be tested here: the rule in shared code, Windows sites by pattern as in the rest of BGE, unit tests and a cross build
-  (`cargo check` for the Windows target) at least. Commit and journal say "Windows: not run". A fix that changes the simulation is active only when all players have it (POL).
+- **Every fix is written for macOS and Windows** (user, 2026-12-27), Windows is tested on the rented machine (journal/crossplay.md): the rule in shared code, Windows sites by pattern as in the rest of BGE, unit tests and a cross build
+  (`cargo check` for the Windows target) at least. Commit and journal say what ran on Windows, or "Windows: not run". A fix that changes the simulation is active only when all players have it (POL).
 - **Root causes, not repairs** (user, 2026-12-27): the goal is a match without any difference between players by design, also no "harmless" ones. Every run uses BBG with #690 (`builds/bbg-pr690`, the
   default), so any difference left is a new cause: keep both logs and the save before it, find it, fix it at its source. No more runs with `CIV_BBG=none`. Repair and reload features never count as a fix.
-- While GeForce NOW is open it holds the Steam login: never open, restart or sign in to Steam. Single player still works with `CIV_OFFLINE=1`, two players do not.
+- While a game runs in GeForce NOW it holds the Steam login (its helper process alone, seen at any time, does not): never open, restart or sign in to Steam. Single player still works with `CIV_OFFLINE=1`, two players do not.
 - macOS crash messages stay on; they block nothing.
 - Fixes may go into BGE, BBG, or the game through BGE. **Every distinct fix ends as one pull request of its own; only fixes that relate very closely (same cause, same kind of change) may share one**, in the repository where it
   belongs, once it is proven by runs and reviewed by an agent that did not write it. Product code only, nothing from `testbed/`.
@@ -82,7 +82,7 @@ The user decided these on 2026-12-26.
 - Moves and fights of others need not be shown; an option shows them again.
 - What counts is the time from ending the turn until the player can play again, in single player and multiplayer.
 - Speedups should help Windows players too, where possible: prefer fixes in code both systems share, and say in each pull request what
-  was tested on Windows (so far nothing; the user has no Windows machine, but may rent one in the cloud).
+  was tested on Windows (rented machine: private folder `windows` beside the runs, its README.md first; stop it after use).
 - Test what people play: in single player the game's default settings, in multiplayer what is popular there (BBG, simultaneous turns). Online speed
   stays the rule for our games.
 - Worktrees only in `.worktrees/<topic>` inside the repository.

@@ -36,16 +36,28 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 Reached for a row means all four: code there, passed on an Apple silicon Mac, passed in a match of Mac **and** PC, merged. All of it is in our
 open BGE #67 (branch `mac-sync-parts`): both commits of OzrielTheLost's #60, unchanged, plus our fix for coastal cities. #65 and #66 are closed since 31 December, #67 contains both. Runs: [journal/sync.md](journal/sync.md), 30 December.
 
-Goaterino's message of 30 December, part by part: `creation_sur_place` = 5a, `loyaute` = 5b, `relecture` = 5c, compact check, compressed repairs and `index_synchro` = 5d, `controles_perimes` = 5e, `baisse_bits` = 5f; the promised match of Mac and PC = column "Mac and PC".
+Goaterino's message of 30 December, part by part: `creation_sur_place` = 5a, `loyaute` = 5b, `relecture` = 5c, compact check, compressed repairs and `index_synchro` = 5d, `controles_perimes` = 5e, `baisse_bits` = 5f; the promised match of Mac and PC = column "Mac and PC", 31 December: [journal/crossplay.md](journal/crossplay.md).
 
 | goal | code | Mac to Mac | Mac and PC | merged |
 |---|---|---|---|---|
-| 5a. Objects on one side only are created or removed in place (`creation_sur_place`) | #67 | passed (unit, city, district; the coastal city without ships was a fault of #60, also on Windows, fixed) | no | no |
-| 5b. City loyalty in the check (`loyaute`) | #67 | passed: reported, created with the city, every one resent and equal again | no | no |
-| 5c. All 14 re-read fixes (`relecture`) | 3 in `main`, 11 in #67 | passed: every object of the match resent (4,095 at turn 84, 4,929 at turn 123), equal at the next check | no | no |
-| 5d. Compact check, compressed repairs, `index_synchro` | #67 | passed | no | no |
-| 5e. Checks of a match that was left (`controles_perimes`) | #67 | passed, both | no | no |
-| 5f. A player with fewer fixes joins a Mac host (`baisse_bits`) | #67 | passed, both (Intel Mac imitated) | no | no |
+| 5a. Objects on one side only are created or removed in place (`creation_sur_place`) | #67 | passed (unit, city, district; the coastal city without ships was a fault of #60, also on Windows, fixed) | not exercised: no match needed it | no |
+| 5b. City loyalty in the check (`loyaute`) | #67 | passed: reported, created with the city, every one resent and equal again | passed | no |
+| 5c. All 14 re-read fixes (`relecture`) | 3 in `main`, 11 in #67 | passed: every object of the match resent (4,095 at turn 84, 4,929 at turn 123), equal at the next check | only after a real difference (`x3`: repaired, equal afterwards) | no |
+| 5d. Compact check, compressed repairs, `index_synchro` | #67 | passed | passed | no |
+| 5e. Checks of a match that was left (`controles_perimes`) | #67 | passed, both | passed: rejoin and restart, both hosts | no |
+| 5f. A player with fewer fixes joins a Mac host (`baisse_bits`) | #67 | passed, both (Intel Mac imitated) | passed: PC with 5 fixes joins a Mac with 7, 5 on for both (`x1`) | no |
+
+### Goal 7: 0 desyncs between Mac and PC (user, 31 December 2026)
+
+Same rules as goal 6, with a PC (rented, 1.0.12.74) in the match. **State, 31 December: every row passes with the branch `all-prs`.** Needs, besides goal 6, the two drafts of the fork: [12](https://github.com/vonox7/Civ6-BetterGameExperience/pull/12) `windows-shared-fixes` (the three fixes of #68 and #69 for Windows) and [13](https://github.com/vonox7/Civ6-BetterGameExperience/pull/13) `mac-script-numbers` (different maps), waiting for the user's review. Details, and what works without Steam: [journal/crossplay.md](journal/crossplay.md).
+
+| goal | scenario | state |
+|---|---|---|
+| 7a. | Mac hosts, PC joins, 2 AIs, 59 turns of a new match | passed (`x1`) |
+| 7b. | PC hosts, Mac joins, 2 AIs, new match, rejoin, restart | first a different map (`x3`), passed with the fix (`x4`) |
+| 7c. | two Macs and a PC, Mac hosts, ban, trade, rejoin, restart | passed (`m2`) |
+| 7d. | two Macs and a PC, PC hosts, same | passed (`x5`) |
+| 7e. | same new map on Mac and PC | passed, 8 map types (1 seed each) |
 
 ### Goal 6: 0 desyncs from Mac to Mac with our pull requests merged (user, 30 December 2026)
 

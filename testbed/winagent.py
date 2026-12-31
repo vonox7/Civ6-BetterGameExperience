@@ -90,6 +90,7 @@ def answer(q):
         else: return said + ["the game did not start"]
         time.sleep(2)
         return said + patch_tuner(pid())
+    if op == "listen": return hear(q["on"])
     if op == "patch": return patch_tuner(pid())
     if op == "kill": return subprocess.run(["taskkill", "/f", "/pid", str(pid())], capture_output=True, text=True).stdout
     folder = PLACES[q["place"]]
@@ -128,8 +129,15 @@ class Threads(socketserver.ThreadingTCPServer):
     daemon_threads = allow_reuse_address = True
 
 
+heard = None  # Set while the Mac is connected: hears searches for LAN games of the game here, or leaves their port to a game that hosts.
+
+
+def hear(on): return heard(on) if heard else "no connection"
+
+
 def relay(mac, own, listen):
     """One connection from the Mac at a time. `listen`: the port on which searches for LAN games are heard."""
+    global heard
     server = socket.create_server(("127.0.0.1", 5556))
     while True:
         tcp, _ = server.accept(); tcp.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
@@ -149,9 +157,13 @@ def relay(mac, own, listen):
                 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind((mac, port)); sockets[port] = s
                 threading.Thread(target=up, args=(s, port), daemon=True).start(); print("the Mac's port", port, flush=True)
             return sockets[port]
-        try:
+        def heard(on, sockets=sockets, up=up):
+            if on == ("search" in sockets): return on
+            if not on: sockets.pop("search").close(); return on
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("0.0.0.0", listen)); sockets["search"] = s
             threading.Thread(target=up, args=(s, listen), daemon=True).start()
+            return on
+        try: heard(True)
         except OSError as e: print("searches are not heard:", e, flush=True)
         for port in range(62056, 62116, 10): of(port)  # The games on the Mac: a joining game speaks first.
         f = tcp.makefile("rb")

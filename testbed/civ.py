@@ -597,6 +597,7 @@ def rejoin(restart="none", away=0, dylibs=BASELINE, alone=None):
     """b leaves the match a is playing, over the main menu or by a restart of its game, and joins it again.
     Meanwhile a plays `away` turns alone, with an AI in b's place, or does what `alone` does."""
     name = A.ask("InGame", "GameConfiguration.GetValue('GAME_NAME')")
+    seat = B.ask("InGame", "Game.GetLocalPlayer()")  # Not always 1: in a save the host may have another.
     drawn, left, away_file = "", A.turn(), B.logs / AWAY
     was_away = away_file.read_text() if away_file.exists() else ""
     if restart == "b":
@@ -607,7 +608,7 @@ def rejoin(restart="none", away=0, dylibs=BASELINE, alone=None):
         B.lua("InGame", "Events.ExitToMainMenu()")
     start(dylibs, [B])
     if drawn: (B.logs / BEFORE).write_text(drawn)
-    need(wait(lambda: A.ask("InGame", "Network.IsPlayerConnected(1)") == "false", 60), "a: b has left")
+    need(wait(lambda: A.ask("InGame", f"Network.IsPlayerConnected({seat})") == "false", 60), f"{A.name}: {B.name} has left")
     if alone: alone()
     for _ in range(int(away)):
         turn = A.turn()

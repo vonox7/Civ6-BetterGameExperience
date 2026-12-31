@@ -23,9 +23,9 @@ Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, th
 1. BGE #68, `mac-clearing-ban`: a congress ban on clearing woods differed once on every player. Own bit; off with `clearing_ban=off`.
 2. BGE #69, `mac-rejoin-same-state`: nothing differs after a return any more. Own bit, no switch of its own.
 
-They are the drafts 10 and 11 of the fork (closed; branches `woods-ban-pr`, `loaded-game-pr`) with all names and log lines in English, the user's wish. Same logic; no multiplayer match since the renaming (GeForce NOW held the Steam login), unit tests and one single player start only. `all-fixes` still has the ban fix under its old names (`interdiction_recolte`): replace it when main is merged.
+They are the drafts 10 and 11 of the fork (closed; branches `woods-ban-pr`, `loaded-game-pr`) with all names and log lines in English, the user's wish. Same logic; no multiplayer match since the renaming then; made up on 31 December (`m1`, `m2`, `x1` to `x5`). `all-fixes` still has the ban fix under its old names (`interdiction_recolte`): replace it when main is merged.
 
-Both are Mac only; the Windows parts need the 1.0.12.74 files on the AWS machine. #67 + both = build `prs1`: 152 checks, 0 repairs. `macos_essai=off` does **not** turn such fixes off on Apple silicon, the setting only counts on Intel. All in `journal/sync.md`, 31 December.
+The Windows parts are written and ran in matches on 31 December: branch `windows-shared-fixes`, [journal/crossplay.md](journal/crossplay.md). #67 + both = build `prs1`: 152 checks, 0 repairs. `macos_essai=off` does **not** turn such fixes off on Apple silicon, the setting only counts on Intel. All in `journal/sync.md`, 31 December.
 
 **So port nothing of this again: OzrielTheLost's open BGE #60 "macOS: port the remaining sync fixes" (30 December, 10,612 lines) has all of it, but it never ran on a Mac.** Our part is the test. Worktree `.worktrees/pr60` (local branch `test-pr60`), build `pr60`, results in `journal/sync.md`, 30 December. **First evening: 4 of 5 scenarios clean, no crash; one fault found (a city created in place cannot build ships, its AI data differs at every check).** Comment for #60 drafted in `wip/pr60_comment.md`, not posted: needs the user's yes. Next: matches of Mac and PC with it.
 
@@ -46,7 +46,7 @@ Details of both: `journal/sync.md`, 30 December.
 | later | `creation_sur_place`, `loyaute`, `synchro_commune` (#34) | full reload where Windows builds the missing object; loyalty never compared | about 4,900 lines |
 
 - **Test for 1:** `interdiction_recolte=off` on the joining game gives it 31 bits against 63 in `all-fixes`; on `main` a build with fewer `MAC_SANS_ESSAI`.
-- **Open question for Mac with PC:** `exp`, `pow`, `expf`, `logf`, `powf` come from Apple's library on the Mac and from `ucrtbase` on Windows. They may round differently (Windows with and without FMA already did, `exp` in 0.14 % of inputs). Goaterino's notes say it does not desync in practice; nobody measured it. Cheap to measure: the same inputs on the AWS machine and here.
+- **Measured on 31 December for the scripts (up to 5 % of inputs differ in the last digit, journal/crossplay.md), no desync seen from it:** `exp`, `pow`, `expf`, `logf`, `powf` come from Apple's library on the Mac and from `ucrtbase` on Windows. They may round differently (Windows with and without FMA already did, `exp` in 0.14 % of inputs). Goaterino's notes say it does not desync in practice; nobody measured it. Cheap to measure: the same inputs on the AWS machine and here.
 - Not a desync: #41, the option for teammates' delegations is shown on the Mac but `patch_delegations` is only called in `proxy/src/ui.rs` (about 10 lines).
 - On both platforms, never tried in a match: Fair Wonders with the culture victory (466312b, 72235e8), Minimum War Duration (12e3480).
 
@@ -156,7 +156,7 @@ in our own test `code_runs_in_the_header` (from #46): only the test, not the gam
 **Known traps**
 - The host crash while loading (`GameCore_XP2.dll+0x83754`) was our harness, not BGE: a lobby countdown of 0 s started the match twice (5 of 5 crashed, 0 of 6 with one launch). `civ.py` now shortens only the first countdown.
 - GitHub takes no `.Civ6Save`, only zip; a new upload answers 404 for some seconds. Clean a save with `bug_tools/clean_save.py` (branch `bug-report-tools`) before it leaves this Mac.
-- **While GeForce NOW is open** it holds the Steam login: never open, restart or sign in to Steam then. Single player works with `CIV_OFFLINE=1`, two players do not.
+- **While a game runs in GeForce NOW** it holds the Steam login: never open, restart or sign in to Steam then. Single player works with `CIV_OFFLINE=1`, two players do not.
 
 **Community:** BBG's Discord "Better Balanced Game Mod" is also BGE's; the user is a member. Channels `bge-changelogs`, `bge-feedback`, `bug-reports`, `beta-build-feedback`. Merges in BBG: Pebbleton2. Never write there without the user's OK for the text.
 BBG 7.6.2 beta (28 Dec) still has the 4 lines that #690 replaces.

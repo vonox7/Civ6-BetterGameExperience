@@ -7,7 +7,7 @@ A match is played with the tools as usual, CIV_SEATS names who: CIV_SEATS=a,w (M
 The games play a LAN match: shim.m sends what goes to the address of the PC into the bridge, and shows what comes out as from there.
 Needs the machine started and the desktop signed in: see README.md beside win.sh.
 """
-import base64, json, os, re, socket, struct, subprocess, sys, threading, time, zlib
+import base64, json, os, re, signal, socket, struct, subprocess, sys, threading, time, zlib
 from pathlib import Path
 
 BED = Path.home() / "Library/Application Support/BetterGameExperience/testbed"
@@ -39,6 +39,7 @@ def get(place, name, at=0):
 
 
 def bridge():
+    signal.signal(signal.SIGTERM, lambda *_: subprocess.run(["pkill", "-P", str(ssh.pid)]) and ssh.terminate() or os._exit(0))  # Else the tunnel stays, and keeps the ports.
     mac = [l.split()[1] for l in subprocess.run(["ifconfig"], capture_output=True, text=True).stdout.splitlines() if l.strip().startswith("inet ") and "127.0.0.1" not in l][0]
     subprocess.run([WIN, "put", Path(__file__).parent / "winagent.py", "C:/tools/winagent.py"], check=True)
     ssh = subprocess.Popen([WIN, "bridge", mac], stdout=subprocess.PIPE, text=True)
@@ -111,6 +112,7 @@ def player(civ):
         def start(self, dylibs):
             if self.pid(): return
             self.setup()
+            call("listen", on=civ.A is not self)  # A host listens itself.
             cfg = civ.with_limit((self.bge / "rollover_proxy.cfg").read_text(), b"once they hold a turn")
             (self.bge / "cfg_started").write_text(cfg); put("bge", "rollover_proxy.cfg", cfg.replace("\n", "\r\n").encode())
             (self.bge / "dylib/source").write_text("windows"); self.sizes.clear()
@@ -134,7 +136,12 @@ def player(civ):
         def lua(self, state, code, timeout=10):
             if "Network.LoadGame" in code:
                 file = self.home / "Multi/testbed.Civ6Save"; put("multi", file.name, file.read_bytes())
-            return super().lua(state, code, timeout)
+            if "Network.SaveGame" not in code: return super().lua(state, code, timeout)
+            name = "testbed.Civ6Save"; there = lambda: call("list", place="multi", what=name).get(name)
+            old, out = there(), super().lua(state, code, timeout)
+            stable = lambda: (now := there()) and now != old and (time.sleep(0.5), there())[1] == now
+            if civ.wait(stable, 20): (self.home / "Multi" / name).write_bytes(get("multi", name))
+            return out
 
         def shot(self):
             path = self.home / "shot.png"
