@@ -1484,6 +1484,22 @@ mod tests {
     }
 
     #[test]
+    fn chat_player_list_rebuilt_only_when_open() {
+        let panel = CHAT_JOUEURS_NAMES.join("\n");
+        let new = patch_chat_joueurs(panel.as_bytes()).unwrap();
+        assert!(new.starts_with(panel.as_bytes()) && new.ends_with(CHAT_JOUEURS_BLOCK.as_bytes()));
+        assert!(patch_chat_joueurs(&new).is_err(), "not twice");
+        assert!(patch_chat_joueurs(b"function BuildPlayerList() end").is_err());
+        let fixed = |chunk: &str| FIXES.iter().any(|(file, _, _)| is_file(chunk, file));
+        assert!(fixed(r"C:\x\Base\Assets\UI\Popups\ChatPanel.lua"));
+        assert!(!fixed(r"C:\x\chatpanel_MPH.lua"), "it includes ChatPanel.lua, which gets the block");
+        let Some(src) = read(format!(r"{GAME}\Base\Assets\UI\Popups\ChatPanel.lua")) else { return };
+        // After the block of the simultaneous turn start, as `patch_lua` chains them.
+        let (depart, _) = crate::depart::patch(r"C:\x\ChatPanel.lua", &src).unwrap();
+        assert!(patch_chat_joueurs(&depart).unwrap().ends_with(CHAT_JOUEURS_BLOCK.as_bytes()));
+    }
+
+    #[test]
     fn mph_sans_immobilisation_des_absents_sous_pol() {
         let Some(src) = read(format!(r"{MPH}\data\MP_helper.lua")) else { return };
         let new = patch_mph_pm(&src).unwrap();
