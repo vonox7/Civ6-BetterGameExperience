@@ -161,6 +161,7 @@ pub(crate) unsafe extern "C-unwind" fn fixer_pol(l: *mut c_void) -> c_int {
     if !actif {
         super::debit::pol_off();
     }
+    super::lua_comparisons::update();
     0
 }
 
@@ -183,6 +184,7 @@ pub(crate) unsafe extern "C-unwind" fn fixer_pol_bits(l: *mut c_void) -> c_int {
         let raison = argument_n(l, 2);
         log(&format!("pol : bits des correctifs POL {bits} sur {POL_BITS} ({raison})"));
     }
+    super::lua_comparisons::update();
     0
 }
 
@@ -334,7 +336,7 @@ mod tests {
         for t in ["", "x", "-1", "inf", "1e20"] {
             assert_eq!(bits_du_texte(t, 31), 0, "{t}");
         }
-        assert_eq!(POL_BITS & !127, 0, "bits connus de version.rs");
+        assert_eq!(POL_BITS & !255, 0, "bits connus de version.rs");
     }
 
     #[test]
