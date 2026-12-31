@@ -32,6 +32,8 @@ pub const POL_BIT_CLEARING_BAN: u32 = 1 << 5; // proxy/src/clearing_ban.rs, clea
 pub const POL_BIT_LOADED_GAME: u32 = 1 << 6;
 /// startup_proxy/src/macos_lua_numbers.rs: the Mac answers as Windows, which needs nothing for it.
 pub const POL_BIT_LUA_NUMBERS: u32 = 1 << 7;
+/// proxy/src/razed_city.rs, razed_city_mac.rs: a loaded game still knows that a city was razed.
+pub const POL_BIT_RAZED_CITY: u32 = 1 << 8;
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
 /// proxy, `macos_*.rs` du proxy de démarrage) ; il pose et annonce ceux de `MAC_SANS_ESSAI`
@@ -41,7 +43,8 @@ pub const POL_BITS: u32 =
     POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES
     | POL_BIT_CLEARING_BAN
     | POL_BIT_LOADED_GAME
-    | POL_BIT_LUA_NUMBERS;
+    | POL_BIT_LUA_NUMBERS
+    | POL_BIT_RAZED_CITY;
 
 /// The bits a PC installs and announces with this version of the game. The functions of the newer
 /// fixes were only looked for in 1.0.12.74: another version keeps the older fixes and does without
@@ -49,14 +52,15 @@ pub const POL_BITS: u32 =
 /// has them.
 #[cfg(not(target_os = "macos"))]
 pub fn pol_bits_for(game: Option<&str>) -> u32 {
-    if game == Some("1.0.12.74") { POL_BITS } else { POL_BITS & !(POL_BIT_CLEARING_BAN | POL_BIT_LOADED_GAME) }
+    if game == Some("1.0.12.74") { POL_BITS } else { POL_BITS & !(POL_BIT_CLEARING_BAN | POL_BIT_LOADED_GAME | POL_BIT_RAZED_CITY) }
 }
 
 #[cfg(target_os = "macos")]
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES
     | POL_BIT_CLEARING_BAN
     | POL_BIT_LOADED_GAME
-    | POL_BIT_LUA_NUMBERS;
+    | POL_BIT_LUA_NUMBERS
+    | POL_BIT_RAZED_CITY;
 
 /// L'interrupteur des portages Mac : les bits des correctifs que le Mac pose et annonce sans réglage.
 /// En arm64, tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC

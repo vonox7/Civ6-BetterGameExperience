@@ -116,6 +116,9 @@ pub(crate) fn real_module() -> usize {
             crate::remembered_map::on_gamecore_loaded(h);
             crate::raid_trigger::on_gamecore_loaded(h);
         }
+        if bits & crate::version::POL_BIT_RAZED_CITY != 0 {
+            crate::razed_city::on_gamecore_loaded(h);
+        }
         h
     })
 }
