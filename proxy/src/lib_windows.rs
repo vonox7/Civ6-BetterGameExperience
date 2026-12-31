@@ -56,6 +56,8 @@ mod priorites_regle;
 mod progression_unites;
 mod progression_unites_regle;
 mod relecture;
+mod relecture_carte_regle;
+mod relecture_ia_regle;
 mod rendements;
 mod rendements_empire;
 mod spectateurs;

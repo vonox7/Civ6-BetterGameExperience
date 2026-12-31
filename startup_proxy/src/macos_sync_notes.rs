@@ -23,7 +23,12 @@
 //! `+0x20`). Empreinte FNV-1a des quatre fonctions vérifiée avant de rien poser.
 //!
 //! Le volume d'une vérification (archives réparées, octets) part à macos_resynchro_volume.rs, qui
-//! peut faire recharger tout le monde ; `sync_notes=debug` le note aussi au journal.
+//! peut faire recharger tout le monde ; `sync_notes=debug` le note aussi au journal. La fin d'une
+//! vérification traitée est donnée à macos_baisse_bits.rs, notes coupées ou non.
+//!
+//! Le détour de l'entrée sert aussi à macos_controles_perimes.rs, puis à macos_synchro_compacte.rs, tous
+//! deux appelés avant les notes : elles ne voient ni contrôle d'une partie quittée, ni autre chose qu'une
+//! table entière. Il est posé seul si les notes et la réparation sont coupées, ou sans relais possible.
 
 use super::journal::log;
 use super::options::lire;
@@ -85,7 +90,10 @@ static GESTIONNAIRE: AtomicUsize = AtomicUsize::new(0);
 static REPARATION: AtomicUsize = AtomicUsize::new(0);
 static INSERTION: AtomicUsize = AtomicUsize::new(0);
 static CREATION: AtomicUsize = AtomicUsize::new(0);
+/// `sur_controle` est en place à l'entrée du gestionnaire de l'hôte.
 static POSE: AtomicBool = AtomicBool::new(false);
+/// Ses trois appels sont redirigés.
+static APPELS: AtomicBool = AtomicBool::new(false);
 static DEBUG: AtomicBool = AtomicBool::new(false);
 /// `sync_notes` demandé (sinon les crochets ne servent qu'à `reparation_synchro`).
 static NOTES_ACTIVES: AtomicBool = AtomicBool::new(false);
@@ -104,10 +112,15 @@ fn avec_notes<R>(f: impl FnOnce(&mut Notes) -> R) -> R {
     f(g.get_or_insert_with(Notes::default))
 }
 
-/// Les crochets sont-ils posés ?
-#[allow(dead_code)]
+/// Le gestionnaire de l'hôte passe-t-il par `sur_controle` ? Vrai aussi quand ses trois appels ne sont
+/// pas redirigés (notes et réparation coupées, ou relais impossible).
 pub fn installed() -> bool {
     POSE.load(Ordering::Relaxed)
+}
+
+/// Les trois appels du gestionnaire passent-ils par ce module ? Sans eux, ni notes ni réparation.
+pub fn appels_poses() -> bool {
+    APPELS.load(Ordering::Relaxed)
 }
 
 /// Nouvelle partie (l'interface de la partie se charge).
@@ -135,24 +148,61 @@ unsafe fn nom_du_type(archive: usize) -> Option<String> {
 }
 
 unsafe extern "C" fn sur_controle(sync: usize, message: usize) -> u64 {
+    // Un contrôle d'une partie quittée : rendu « traité » sans passer par rien d'autre.
+    if super::controles_perimes::perime(message) {
+        return 1;
+    }
+    // Le contrôle compact reconstruit d'abord la table (macos_synchro_compacte.rs) ; sans lui, la suite.
+    super::synchro_compacte::gestionnaire(sync, message, controle_note)
+}
+
+unsafe fn controle_note(sync: usize, message: usize) -> u64 {
     let orig: unsafe extern "C" fn(usize, usize) -> u64 = std::mem::transmute(GESTIONNAIRE.load(Ordering::Relaxed));
     if message == 0 {
         return orig(sync, message);
     }
+    // Avant les notes, la réparation et le gestionnaire d'origine : les archives que ce client déclare.
+    super::loyaute::avant_controle(sync, message);
     let (joueur, test) = (rd::<i32>(message + MSG_JOUEUR), rd::<u8>(message + MSG_TEST) != 0);
     let notes = NOTES_ACTIVES.load(Ordering::Relaxed) && !test;
-    super::reparation_synchro::debut(joueur, test);
-    if notes {
-        avec_notes(|n| n.begin(joueur));
+    let appels = appels_poses();
+    if appels {
+        super::reparation_synchro::debut(joueur, test);
     }
-    let r = orig(sync, message);
-    super::reparation_synchro::fin(r as u8 != 0);
+    if notes {
+        let sur_place = super::loyaute::client_au_niveau();
+        avec_notes(|n| {
+            n.begin(joueur);
+            if sur_place {
+                n.builds_in_place();
+            }
+        });
+    }
+    let r = {
+        let _index = super::index_synchro::portee_gestionnaire();
+        orig(sync, message)
+    };
+    super::loyaute::apres_controle();
+    if appels {
+        super::reparation_synchro::fin(r as u8 != 0);
+    }
     // Hors du verrou des notes : un rechargement de tout le monde peut partir d'ici.
     if let Some((joueur, archives, octets)) = notes.then(|| avec_notes(|n| n.end(r as u8 != 0))).flatten() {
         if DEBUG.load(Ordering::Relaxed) {
             log(&format!("sync notes: check of player {joueur}: {archives} archives repaired, {octets} bytes"));
         }
-        super::resynchro_volume::apres_controle(joueur, archives, octets);
+        // Un repli du contrôle compact peut faire comparer deux fois le même état : compté une fois.
+        if super::synchro_compacte::table_deja_comparee() {
+            if archives > 0 {
+                log(&format!("resync volume: player {joueur}: same table as the last one compared, not counted again ({archives} archive(s), {} KB)", octets / 1024));
+            }
+        } else {
+            super::resynchro_volume::apres_controle(joueur, archives, octets);
+        }
+    }
+    // Sans les notes aussi (`sync_notes=off`) : `partie.lua` compte sur ce rechargement.
+    if r as u8 != 0 && !test {
+        super::baisse_bits::apres_controle(joueur);
     }
     r
 }
@@ -224,36 +274,60 @@ pub unsafe fn verifier(slide: isize) -> Result<(), String> {
     Ok(())
 }
 
-/// `verifie` : ce que `verifier` a rendu sur le code d'origine.
-pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize, verifie: Result<(), String>) -> Result<(), String> {
-    let cfg = lire().unwrap_or_default();
-    let reparation = super::reparation_synchro::active();
-    if actif_off(&cfg) || (!enabled(&cfg) && !reparation) {
-        log("sync notes: not installed (actif=off, or sync_notes=off and reparation_synchro=off)");
-        return Ok(());
-    }
-    NOTES_ACTIVES.store(enabled(&cfg), Ordering::Relaxed);
-    DEBUG.store(cfg.lines().filter_map(|l| l.trim().strip_prefix("sync_notes=")).last().map(str::trim) == Some("debug"), Ordering::Relaxed);
-    verifie?;
+/// Redirige les trois appels du gestionnaire. Les relais d'abord : rien n'est écrit tant que l'un d'eux
+/// manque. Une écriture refusée : les appels déjà réécrits retrouvent leur cible d'origine.
+unsafe fn rediriger(slide: isize) -> Result<(), String> {
     let image = |a: usize| (a as isize + slide) as usize;
-    let e = &EXE;
-    // Les relais d'abord : rien n'est écrit tant que l'un d'eux manque.
     let portee = if EST_X86 { 1 << 30 } else { 120 << 20 };
     let crochets = [sur_reparation as *const () as usize, sur_insertion as *const () as usize, sur_creation as *const () as usize];
     let mut codes = Vec::new();
-    for ((site, _), crochet) in e.appels.iter().zip(crochets) {
+    for ((site, g), crochet) in EXE.appels.iter().zip(crochets) {
         let page = patch::executable_near(&patch::jump(crochet), image(*site), portee)?;
-        codes.push(appel(image(*site), page).ok_or("relay out of range, not installed")?);
+        let code = |vers: usize| appel(image(*site), vers).ok_or("relay out of range");
+        codes.push((image(*site), code(page)?, code(image(g.adresse))?));
     }
-    for (stat, (_, g)) in [&REPARATION, &INSERTION, &CREATION].into_iter().zip(&e.appels) {
+    for (stat, (_, g)) in [&REPARATION, &INSERTION, &CREATION].into_iter().zip(&EXE.appels) {
         stat.store(image(g.adresse), Ordering::Relaxed);
     }
-    let methode = patch::hook_with_trampoline_publie(image(e.gestionnaire.adresse), e.prologue, sur_controle as *const () as usize, &GESTIONNAIRE)?;
-    for ((site, _), code) in e.appels.iter().zip(codes) {
-        patch::write_code(image(*site), &code)?;
+    for (k, (site, code, _)) in codes.iter().enumerate() {
+        if let Err(raison) = patch::write_code(*site, code) {
+            for (site, _, origine) in &codes[..k] {
+                if let Err(e) = patch::write_code(*site, origine) {
+                    log(&format!("sync notes: {site:#x} not restored ({e})"));
+                }
+            }
+            return Err(raison);
+        }
     }
+    APPELS.store(true, Ordering::Relaxed);
+    Ok(())
+}
+
+/// `verifie` : ce que `verifier` a rendu sur le code d'origine.
+pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize, verifie: Result<(), String>) -> Result<(), String> {
+    let cfg = lire().unwrap_or_default();
+    if actif_off(&cfg) {
+        log("sync notes: not installed (actif=off)");
+        return Ok(());
+    }
+    verifie?;
+    // L'entrée d'abord, quoi qu'il arrive aux trois appels : elle ne demande pas de relais, et
+    // `controles_perimes` et `index_synchro` n'ont besoin que d'elle.
+    let gestionnaire = (EXE.gestionnaire.adresse as isize + slide) as usize;
+    let methode = patch::hook_with_trampoline_publie(gestionnaire, EXE.prologue, sur_controle as *const () as usize, &GESTIONNAIRE)?;
     POSE.store(true, Ordering::Relaxed);
-    log(&format!("sync notes: installed (macOS {}, {methode}){}", std::env::consts::ARCH, if NOTES_ACTIVES.load(Ordering::Relaxed) { "" } else { ", notes off" }));
+    let (notes, reparation) = (enabled(&cfg), super::reparation_synchro::active());
+    if !notes && !reparation {
+        log("sync notes: not installed (sync_notes=off and reparation_synchro=off), only the entry of the host's check handler is hooked");
+        return Ok(());
+    }
+    if let Err(raison) = rediriger(slide) {
+        log(&format!("sync notes: {raison}; notes and sync repair off, only the entry of the host's check handler is hooked"));
+        return Ok(());
+    }
+    DEBUG.store(cfg.lines().filter_map(|l| l.trim().strip_prefix("sync_notes=")).last().map(str::trim) == Some("debug"), Ordering::Relaxed);
+    NOTES_ACTIVES.store(notes, Ordering::Relaxed);
+    log(&format!("sync notes: installed (macOS {}, {methode}){}", std::env::consts::ARCH, if notes { "" } else { ", notes off" }));
     if reparation {
         log("sync repair: installed (macOS, through the sync notes hooks), mode FullDelta");
     }

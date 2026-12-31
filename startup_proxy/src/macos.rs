@@ -120,10 +120,36 @@ mod sync_notes;
 mod sync_notes_texte;
 #[path = "macos_resynchro_volume.rs"]
 mod resynchro_volume;
+#[path = "macos_baisse_bits.rs"]
+mod baisse_bits;
 #[path = "macos_cache_synchro.rs"]
 mod cache_synchro;
+#[path = "macos_synchro_compacte.rs"]
+mod synchro_compacte;
 #[path = "macos_reparation_synchro.rs"]
 mod reparation_synchro;
+#[path = "macos_controles_perimes.rs"]
+mod controles_perimes;
+#[path = "macos_index_synchro.rs"]
+mod index_synchro;
+/// Ce que les modules communs avec Windows prennent de exe.rs.
+mod exe {
+    pub unsafe fn rd<T: Copy>(at: usize) -> T {
+        std::ptr::read_unaligned(at as *const T)
+    }
+}
+#[path = "archives.rs"]
+mod archives;
+#[path = "macos_sites.rs"]
+mod sites;
+#[path = "macos_relecture_sur_place.rs"]
+mod relecture_sur_place;
+#[path = "macos_loyaute.rs"]
+mod loyaute;
+#[path = "synchro_commune.rs"]
+mod synchro_commune;
+#[path = "macos_creation_sur_place.rs"]
+mod creation_sur_place;
 #[path = "../../proxy/src/pings_texte.rs"]
 #[allow(dead_code)]
 mod pings_texte;
@@ -326,14 +352,43 @@ unsafe fn installer() {
     }
     // Le gestionnaire de l'hôte est vérifié avant que le cache ne réécrive son appel au hachage.
     let notes_verifiees = sync_notes::verifier(slide);
+    let compacte_verifiee = synchro_compacte::verifier(slide);
+    let index_verifie = index_synchro::verifier(slide);
+    // De même la construction du contrôle et le gestionnaire de l'instantané, chez le client.
+    let loyaute_verifiee = loyaute::verifier(slide);
+    let relecture_verifiee = relecture_sur_place::verifier(slide);
+    // `relecture_sur_place` réécrit un appel dans le gestionnaire que `creation_sur_place` détourne.
+    let creation_verifiee = creation_sur_place::verifier(slide);
     if let Err(e) = cache_synchro::installer(mh, slide) {
         log(&format!("sync hash cache: {e}"));
     }
     if let Err(e) = sync_notes::installer(mh, slide, notes_verifiees) {
         log(&format!("sync notes: {e}"));
     }
+    // Tous deux passent par l'entrée du gestionnaire de l'hôte, détournée par `sync_notes`.
+    if let Err(e) = index_synchro::installer(slide, index_verifie) {
+        log(&format!("sync table index: {e}"));
+    }
+    if let Err(e) = controles_perimes::installer(slide) {
+        log(&format!("stale sync checks: {e}"));
+    }
+    if let Err(e) = relecture_sur_place::installer(slide, relecture_verifiee) {
+        log(&format!("in-place re-read: {e}"));
+    }
+    // Avant `creation_sur_place`, qui la branche (`loyaute::brancher`) ; `conclure` après elle.
+    if let Err(e) = loyaute::installer(slide, loyaute_verifiee) {
+        log(&format!("loyalty check: {e}"));
+    }
+    if let Err(e) = creation_sur_place::installer(slide, creation_verifiee) {
+        log(&format!("in-place creation: {e}"));
+    }
+    loyaute::conclure();
     if let Err(e) = reload::installer(mh, slide) {
         log(&format!("reload : {e}"));
+    }
+    // Après le détour du gestionnaire de l'hôte (sync_notes) et le traitement du contrôle (reload).
+    if let Err(e) = synchro_compacte::installer(mh, slide, compacte_verifiee) {
+        log(&format!("compact sync: {e}"));
     }
     if let Err(e) = debit::installer(mh, slide) {
         log(&format!("debit steam : {e}"));

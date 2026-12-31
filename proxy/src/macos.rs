@@ -114,8 +114,16 @@ mod hachage_sites;
 mod avancement;
 #[path = "executions_mac.rs"]
 mod executions;
+#[path = "relecture_carte_mac.rs"]
+mod relecture_carte;
+#[path = "relecture_carte_regle.rs"]
+mod relecture_carte_regle;
 #[path = "relecture_mac.rs"]
 mod relecture;
+#[path = "relecture_ia_mac.rs"]
+mod relecture_ia;
+#[path = "relecture_ia_regle.rs"]
+mod relecture_ia_regle;
 #[path = "spectateurs_calcul.rs"]
 mod spectateurs_calcul;
 #[path = "trade_window.rs"]
@@ -316,11 +324,23 @@ unsafe fn poser_correctifs() {
         }
     }
     poser_essais(base);
+    // La suite, pour la carte et les joueurs, avec sa propre vérification : pas POL. Après
+    // `poser_essais` : en x86_64, `analyse_villes` vérifie en entier une fonction dont elle détourne l'entrée.
+    match relecture_carte::installer(base, &cfg) {
+        Ok(m) => log(&format!("relecture de la carte : {m}")),
+        Err(e) => log(&format!("relecture de la carte : {e}")),
+    }
     // Correctif POL hors du compte de ST_POL, comme sous Windows (conversions.rs) : non posé, la
     // machine garde le calcul d'origine et l'hôte répare comme avant.
     match conversions::installer(base) {
         Ok(m) => log(&format!("conversions : {m}")),
         Err(e) => log(&format!("conversions : {e}")),
+    }
+    // Suite de `relecture` pour l'IA, avec sa propre vérification ; après `conversions`, qui vérifie en
+    // entier une fonction où elle écrit.
+    match relecture_ia::installer(base, &cfg) {
+        Ok(m) => log(&format!("relecture de l'IA : {m}")),
+        Err(e) => log(&format!("relecture de l'IA : {e}")),
     }
     // No bit: it only keeps this machine equal to the others (trade_window_mac.rs).
     match trade_window_mac::installer(base, &cfg) {

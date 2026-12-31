@@ -29,7 +29,8 @@ use std::sync::Mutex;
 
 #[path = "cache_synchro_regle.rs"]
 mod regle;
-use regle::{mode, Cache, Generation, Mode, Stats};
+pub use regle::Generation;
+use regle::{mode, Cache, Mode, Stats};
 
 const EST_X86: bool = cfg!(target_arch = "x86_64");
 
@@ -80,6 +81,15 @@ static ROUNDS: AtomicU64 = AtomicU64::new(0);
 static ARCHIVES: AtomicU64 = AtomicU64::new(0);
 static MESSAGES: AtomicU64 = AtomicU64::new(0);
 static TRACKED: AtomicBool = AtomicBool::new(false);
+/// Relais de la table du gestionnaire en place : les générations sont suivies.
+static POSE: AtomicBool = AtomicBool::new(false);
+
+/// Inscriptions et désinscriptions d'archives comptées, ou `None` tant que les relais de la table du
+/// gestionnaire ne sont pas en place : `index_synchro` reconstruit l'index des archives de l'hôte
+/// quand ce nombre change.
+pub fn inscriptions() -> Option<u64> {
+    POSE.load(Ordering::SeqCst).then(|| ARCHIVES.load(Ordering::SeqCst))
+}
 
 /// Lu par le proxy de GameCore (executions_mac.rs) : le compteur des messages exécutés.
 #[no_mangle]
@@ -96,6 +106,12 @@ pub extern "C" fn BgdSuiviMessages(on: u32) {
 
 fn generation() -> Generation {
     (ROUNDS.load(Ordering::SeqCst), ARCHIVES.load(Ordering::SeqCst), MESSAGES.load(Ordering::SeqCst))
+}
+
+/// La génération en cours, quand elle est suivie (détours en place, messages de GameCore comptés) :
+/// deux lectures égales encadrent un état des archives inchangé (macos_synchro_compacte.rs).
+pub fn generation_suivie() -> Option<Generation> {
+    (POSE.load(Ordering::SeqCst) && TRACKED.load(Ordering::SeqCst)).then(generation)
 }
 
 // ---- cache
@@ -279,6 +295,7 @@ pub unsafe fn installer(_mh: *const macho::MachHeader64, slide: isize) -> Result
             return Err("manager table not writable, not installed".into());
         }
     }
+    POSE.store(true, Ordering::SeqCst);
     let methode = patch::write_code(image(e.appel), &code)?;
     log(&format!(
         "sync hash cache: installed, mode {m:?} (macOS {}, hash call {:#x} -> {:#x}, manager table {:#x}, {methode})",

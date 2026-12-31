@@ -312,6 +312,8 @@ tous les joueurs devraient faire de même.
   vérifié à chaque recherche (seaux, nombre de seaux et d'éléments, inscriptions d'archives) et
   reconstruit dès que la table a changé autrement que par l'insertion qui suit une recherche manquée.
 - `index_synchro=verify` fait aussi le parcours du jeu et note chaque écart.
+- macOS : même seau et même chaîne dans les deux tranches de l'exe, même correctif
+  (`startup_proxy/src/macos_index_synchro.rs`).
 
 **Résultats**, même partie (hôte et un client sur la même machine, 12 tours) :
 

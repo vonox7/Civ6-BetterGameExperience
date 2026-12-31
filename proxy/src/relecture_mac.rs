@@ -96,7 +96,7 @@ fn fnv(octets: &[u8]) -> u64 {
     octets.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
 }
 
-fn dire(msg: String) {
+pub fn dire(msg: String) {
     let n = LIGNES.fetch_add(1, Ordering::Relaxed);
     if n < MAX_LIGNES {
         log(&msg);

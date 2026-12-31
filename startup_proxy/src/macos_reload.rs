@@ -374,10 +374,13 @@ unsafe extern "C" fn on_snapshot(msg: usize, s: usize) {
     orig(msg, s)
 }
 
-/// L'interface de la partie se charge (InGame.lua) : `rejoin::new_game`.
+/// L'interface de la partie se charge (InGame.lua) : chaque module de la synchro oublie la partie d'avant.
 pub(crate) fn new_game() {
     rj::new_game();
     super::sync_notes::new_game();
+    super::baisse_bits::nouvelle_partie();
+    super::creation_sur_place::nouvelle_partie();
+    super::loyaute::nouvelle_partie();
 }
 
 // ---- rechargement de tous (reload_all.rs)
@@ -449,6 +452,7 @@ unsafe fn start(turn: i32, player: i32) -> i32 {
         asked.push(player.to_string());
     }
     let n = ra::note_started(turn);
+    super::baisse_bits::rechargement_lance();
     let alone = if alone.is_empty() { String::new() } else { format!("; already loading alone: {}", alone.join(", ")) };
     log(&format!("reload: turn {turn}, reload {n} of everyone started for player(s) {}{alone}", asked.join(", ")));
     ra::CAN_START
@@ -470,6 +474,7 @@ pub(crate) unsafe fn lancer_pour(turn: i32, player: i32) -> i32 {
 
 pub(crate) const PEUT_LANCER: i32 = ra::CAN_START;
 pub(crate) const JOUEUR_PARTI: i32 = ra::PLAYER_LEFT;
+pub(crate) const VERSIONS_MELEES: i32 = ra::MIXED_VERSIONS;
 
 unsafe fn recheck() {
     if !RECHARGE.load(Ordering::Relaxed) {

@@ -578,8 +578,8 @@ mod tests {
         lib += include_str!("presets_texte.rs");
         lib += include_str!("maths_communes.rs");
         lib += include_str!("resynchro_volume.rs");
-        lib += include_str!("creation_sur_place.rs");
-        lib += include_str!("loyaute.rs");
+        lib += include_str!("creation_sur_place_regle.rs");
+        lib += include_str!("loyaute_regle.rs");
         lib += include_str!("ecouteurs_lua.rs");
         lib += include_str!("attente_ecouteurs.rs");
         lib += include_str!("synchro_compacte_regle.rs");

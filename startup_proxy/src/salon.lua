@@ -466,7 +466,7 @@ local function BGD_Publier()
 		change = true;
 	end
 	-- Our compact sync protocol, the same way, read by partie.lua. Apart from the version: a machine
-	-- without it (another exe, a build without it, a Mac) keeps the POL fixes with the others.
+	-- without it (another exe, a build without it) keeps the POL fixes with the others.
 	local protocole = Civ6Proxy_SynchroCompacteProtocole ~= nil and Civ6Proxy_SynchroCompacteProtocole() or 0;
 	local compacte = (protocole ~= nil and protocole > 0) and (string.format("%d", protocole) .. "#" .. BGD.perso) or "";
 	if (cfg:GetValue(BGD_CLE_COMPACTE) or "") ~= compacte then

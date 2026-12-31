@@ -1,35 +1,11 @@
 //! Les contrats (`Control::Contract`) de `creation_sur_place.rs` et les poignées des IA qui les
-//! tiennent : la liste d'un joueur, un contrat en trop mis de côté puis le contrat de l'hôte créé, et
-//! ce qui suit le gestionnaire d'origine (contrat en trop encore tenu, poignées relues sans contrat).
+//! tiennent, communs à Windows et à macOS : la liste d'un joueur, un contrat en trop mis de côté puis le
+//! contrat de l'hôte créé, et ce qui suit le gestionnaire d'origine (contrat en trop encore tenu, poignées
+//! relues sans contrat).
 
+use super::archives::{AR_MGR, AR_REGISTERED, MGR_REGISTER, MGR_UNREGISTER};
 use super::*;
-use crate::archives::{AR_MGR, AR_REGISTERED, MGR_REGISTER, MGR_UNREGISTER};
 use std::collections::HashSet;
-
-// Gestionnaire de contrôle d'un joueur : ses contrats et leur nombre.
-const CONTROL_CONTRACTS: usize = 0x170;
-const CONTROL_CONTRACT_COUNT: usize = 0x180;
-// Contrat : son archive, son numéro, son joueur, le nombre de ses références ; compteur commun.
-const CONTRACT_ARCHIVE: usize = 0x08;
-const CONTRACT_ID: usize = 0x110;
-const CONTRACT_OWNER: usize = 0x140;
-const CONTRACT_REFS: usize = 0x160;
-// Liste de poignées de contrats : nombre (dans la valeur de sa variable). Poignée : contrat (ni écrit ni
-// lu, relié au chargement), joueur, numéro.
-const HANDLES_COUNT: usize = 0x10;
-const HANDLE_SIZE: usize = 0x10;
-const HANDLE_PLAYER: usize = 0x08;
-const HANDLE_ID: usize = 0x0c;
-// Contrats d'un arbre (`m_managedContracts`), d'un `AI::CityBuild` (`m_managedWorkingContract`, seul, et
-// `m_managedContracts`) : les décalages de `TREE_CONTRACTS` et `CITYBUILD_CONTRACTS`.
-pub(super) const TREE_CONTRACT_LIST: usize = 0x378;
-pub(super) const CITYBUILD_WORKING_CONTRACT: usize = 0x140;
-pub(super) const CITYBUILD_CONTRACT_LIST: usize = 0x160;
-const GAME_FACTORIES: usize = 0x250;
-const CONTRACT_COUNTER: usize = 0x168;
-// Partie : ses IA religieuses {début, fin} (voir `PLAYER_AI_LOADED`).
-const GAME_RELIGION: usize = 0x250;
-const RELIGION_AIS: usize = 0x3e0;
 
 // ------------------------------------------------------------------ contrats d'un joueur
 
@@ -173,7 +149,7 @@ unsafe fn detruire_contrat(controle: usize, c: usize) {
         oter_contrat(controle, c);
     }
     wr::<i32>(c + CONTRACT_OWNER, -1);
-    vfn::<FnU32>(c, 0)(c, 1);
+    vfn::<FnU32>(c, CONTRACT_DELETE)(c, 1);
 }
 
 impl Chantier<'_> {
@@ -440,7 +416,7 @@ mod tests {
     thread_local! {
         static DETRUITS: std::cell::RefCell<Vec<(usize, u32)>> = const { std::cell::RefCell::new(Vec::new()) };
     }
-    unsafe extern "system-unwind" fn faux_destructeur(c: usize, libere: u32) -> usize {
+    unsafe extern "C-unwind" fn faux_destructeur(c: usize, libere: u32) -> usize {
         assert_eq!(rd::<i32>(c + CONTRACT_OWNER), -1);
         DETRUITS.with_borrow_mut(|d| d.push((c, libere)));
         c
@@ -449,7 +425,8 @@ mod tests {
     /// Le contrat détruit quitte la liste, pas celui de l'hôte, qui a le même numéro.
     #[test]
     fn contract_with_a_shared_number() {
-        let vt = [faux_destructeur as *const () as usize];
+        let mut vt = [0; 2];
+        vt[CONTRACT_DELETE / 8] = faux_destructeur as *const () as usize;
         let mut objets = [[0u64; 0x40]; 2];
         let at: Vec<usize> = objets.iter_mut().map(|o| o.as_mut_ptr() as usize).collect();
         let mut liste = [at[0], at[1]];

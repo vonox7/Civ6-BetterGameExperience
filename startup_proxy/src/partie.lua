@@ -44,9 +44,9 @@
 -- pas tous), l'hôte, une fois ce joueur prêt, baisse le verdict des bits à ceux qu'il a, le diffuse,
 -- et fait recharger tout le monde au prochain contrôle de fin de tour (Civ6Proxy_BaisserBitsPol,
 -- baisse_bits.rs) : chaque machine reprend ces bits à ce chargement, comme le nouveau venu. Les
--- autres correctifs POL restent actifs. Sans rechargement de tout le monde possible (un Mac hôte,
--- reload_all coupé, un humain d'une autre version connecté), il le note seulement au journal : la
--- partie de ce joueur va se désynchroniser.
+-- autres correctifs POL restent actifs. Sans rechargement de tout le monde possible (reload_all
+-- coupé, un humain d'une autre version connecté), il le note seulement au journal : la partie de ce
+-- joueur va se désynchroniser.
 --   Civ6Proxy_ReloadAllReady() -> 1 if this machine, as host, can reload everyone
 --   Civ6Proxy_BaisserBitsPol() -> 1 if the host reloads everyone at the next turn-end check to lower
 --                                 the POL bits, 0 if it cannot

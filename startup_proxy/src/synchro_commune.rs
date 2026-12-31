@@ -14,8 +14,12 @@
 //! nouvel hôte (migration) n'est donc pas celui reconnu tant que la sienne n'a pas été relue.
 //!
 //! Le client décide, l'hôte suit : deux machines qui l'apprennent l'une après l'autre ne divergent pas.
+//!
+//! Commun à Windows et à macOS, au même niveau : un Mac et un PC comparent et réparent la même chose. Ce qui
+//! change sous macOS : l'entrée « joueur hôte » de la partie réseau, et les natives, qui n'y rendent qu'une
+//! chaîne (macos_options.rs), que [`CALE`] traduit.
 
-use crate::log;
+use super::log;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 /// Niveau annoncé : l'augmenter quand ce que ces modules comparent ou réparent change.
@@ -25,9 +29,14 @@ pub const NIVEAU_SYNCHRO: u32 = 1;
 static HOTE: AtomicI32 = AtomicI32::new(-1);
 static POSE: AtomicBool = AtomicBool::new(false);
 /// Entrée « joueur hôte » de la table virtuelle de la partie réseau.
-const NET_HOST: usize = 0x150;
+const NET_HOST: usize = super::archives::selon(0x150, 0x158);
 
-type FnHote = unsafe extern "system-unwind" fn(usize) -> i32;
+type FnHote = unsafe extern "C-unwind" fn(usize) -> i32;
+
+#[cfg(windows)]
+use super::creation_sur_place::partie_de;
+#[cfg(target_os = "macos")]
+pub use super::loyaute::partie_de;
 
 /// Les deux modules sont posés : cette machine annonce son niveau.
 pub fn poser() {
@@ -39,9 +48,8 @@ pub unsafe fn partie(mgr: usize) -> Option<(u32, i32)> {
     if !POSE.load(Ordering::Relaxed) {
         return None;
     }
-    let (id, net) = crate::creation_sur_place::partie_de(mgr)?;
-    let hote = crate::exe::rd::<usize>(crate::exe::rd::<usize>(net) + NET_HOST);
-    Some((id, std::mem::transmute::<usize, FnHote>(hote)(net)))
+    let (id, net) = partie_de(mgr)?;
+    Some((id, super::archives::vfn::<FnHote>(net, NET_HOST)(net)))
 }
 
 fn actif(hote: i32, reconnu: i32) -> bool {
@@ -51,25 +59,19 @@ fn actif(hote: i32, reconnu: i32) -> bool {
 /// L'hôte de la partie de `mgr` a notre niveau, et n'a pas refusé la loyauté de nos villes : sans sa
 /// comparaison, un client qui crée un objet au lieu de recharger garderait celle de l'écart.
 pub unsafe fn avec_hote(mgr: usize) -> bool {
-    partie(mgr).is_some_and(|p| actif(p.1, HOTE.load(Ordering::Relaxed)) && !crate::loyaute::refusees_par(p))
+    partie(mgr).is_some_and(|p| actif(p.1, HOTE.load(Ordering::Relaxed)) && !super::loyaute::refusees_par(p))
 }
 
-/// `Civ6Proxy_NiveauSynchro()` → `NIVEAU_SYNCHRO`, ou nil si les modules ne sont pas posés : la machine
-/// n'annonce alors rien.
-pub(crate) unsafe extern "C-unwind" fn lua_niveau(l: *mut std::ffi::c_void) -> i32 {
-    let Some(h) = crate::options::hks() else { return 0 };
-    if !POSE.load(Ordering::Relaxed) {
-        return 0;
-    }
-    (h.push_integer)(l, NIVEAU_SYNCHRO as i32);
-    1
+/// Le niveau que cette machine annonce ; None si les modules ne sont pas posés : elle n'annonce alors rien.
+pub(super) fn niveau() -> Option<u32> {
+    POSE.load(Ordering::Relaxed).then_some(NIVEAU_SYNCHRO)
 }
 
-/// `Civ6Proxy_FixerSynchro(joueur)` : l'hôte qui a notre niveau, -1 sinon.
-pub(crate) unsafe extern "C-unwind" fn lua_fixer(l: *mut std::ffi::c_void) -> i32 {
-    let hote = crate::salon::arg_str(l, 1).and_then(|v| v.trim().parse::<f64>().ok()).map_or(-1, |v| v as i32);
+/// L'hôte qui a notre niveau, d'après l'argument de la native ; un nombre négatif ou illisible : aucun.
+pub(super) fn fixer(joueur: Option<f64>) {
+    let hote = joueur.map_or(-1, |v| v as i32);
     if hote < 0 {
-        crate::loyaute::oublier_refus();
+        super::loyaute::oublier_refus();
     }
     if HOTE.swap(hote, Ordering::Relaxed) != hote {
         log(&match hote {
@@ -77,8 +79,50 @@ pub(crate) unsafe extern "C-unwind" fn lua_fixer(l: *mut std::ffi::c_void) -> i3
             _ => "sync level: off".to_string(),
         });
     }
+}
+
+/// `Civ6Proxy_NiveauSynchro()` → `NIVEAU_SYNCHRO`, ou nil sans niveau.
+#[cfg(windows)]
+pub(crate) unsafe extern "C-unwind" fn lua_niveau(l: *mut std::ffi::c_void) -> i32 {
+    let Some(h) = crate::options::hks() else { return 0 };
+    let Some(n) = niveau() else { return 0 };
+    (h.push_integer)(l, n as i32);
+    1
+}
+
+/// `Civ6Proxy_FixerSynchro(joueur)` : l'hôte qui a notre niveau, -1 sinon.
+#[cfg(windows)]
+pub(crate) unsafe extern "C-unwind" fn lua_fixer(l: *mut std::ffi::c_void) -> i32 {
+    fixer(crate::salon::arg_str(l, 1).and_then(|v| v.trim().parse().ok()));
     0
 }
+
+/// `Civ6Proxy_MacNiveauSynchro()` → le niveau, vide sans niveau.
+#[cfg(target_os = "macos")]
+unsafe extern "C-unwind" fn mac_niveau(l: *mut std::ffi::c_void) -> i32 {
+    super::options::rendre(l, &niveau().map_or(String::new(), |n| n.to_string()))
+}
+
+/// `Civ6Proxy_FixerSynchro(joueur)`, comme sous Windows.
+#[cfg(target_os = "macos")]
+unsafe extern "C-unwind" fn mac_fixer(l: *mut std::ffi::c_void) -> i32 {
+    fixer(super::options::argument_n(l, 1).trim().parse().ok());
+    0
+}
+
+/// Natives de StagingRoom.lua et d'InGame.lua (macos_salon.rs).
+#[cfg(target_os = "macos")]
+pub(super) const NATIVES: [(super::options::LuaCFn, &str); 2] =
+    [(mac_niveau, "Civ6Proxy_MacNiveauSynchro\0"), (mac_fixer, "Civ6Proxy_FixerSynchro\0")];
+
+/// `Civ6Proxy_NiveauSynchro` d'après la native : un nombre, ou nil.
+#[cfg(target_os = "macos")]
+pub(super) const CALE: &str = r#"
+-- macOS : natives à une seule chaîne (startup_proxy/src/synchro_commune.rs).
+if Civ6Proxy_MacNiveauSynchro ~= nil then
+	Civ6Proxy_NiveauSynchro = function() return tonumber(Civ6Proxy_MacNiveauSynchro()); end
+end
+"#;
 
 #[cfg(test)]
 mod tests {

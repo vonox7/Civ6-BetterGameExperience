@@ -62,14 +62,17 @@
 //! L'appel de la boucle est redirigé après tous les autres modules qui le redirigent (`sync_notes`,
 //! `reparation_synchro`, `loyaute`…) : ce détour est le premier appelé, et un contrôle périmé
 //! n'atteint aucun d'eux. Réglage : `controles_perimes=off` dans `rollover_proxy.cfg` ne pose rien.
-//! Windows seulement.
+//! Règles communes à macOS (macos_controles_perimes.rs) dans controles_perimes_regle.rs.
 
 use crate::exe::rd;
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{log, patch, win};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+
+#[path = "controles_perimes_regle.rs"]
+mod regle;
+use regle::{enabled, Releve, FILE_MAX};
 
 #[link(name = "kernel32")]
 extern "system" {
@@ -99,8 +102,6 @@ const ENTREE: usize = 0x68;
 const EN_TETE: [(usize, usize); 3] = [(0x08, 2), (0x0c, 0x29), (0x38, 1)];
 const ARCHIVES: usize = 0x54;
 const JOUEUR: usize = 0x24;
-/// Au-delà, la file est illisible : rien n'est relevé.
-const FILE_MAX: u32 = 4096;
 
 type Empreinte = [u8; 48];
 
@@ -117,46 +118,10 @@ fn empreinte(lire: impl Fn(usize, usize) -> Vec<u8>) -> Empreinte {
     e
 }
 
-/// Les contrôles relevés au départ d'une partie, qui n'ont pas encore été rencontrés.
-#[derive(Default)]
-struct Perimes {
-    attendus: Vec<Empreinte>,
-}
-
-impl Perimes {
-    /// Départ d'une partie : la file entière est périmée, contrôles relevés plus tôt compris.
-    fn depart(&mut self, file: Vec<Empreinte>) {
-        self.attendus = file;
-    }
-
-    /// Un contrôle arrive au gestionnaire : périmé (et consommé) ou non. Rend le nombre restant.
-    /// Un contrôle qui n'est pas relevé vide la liste : les contrôles relevés, en tête de file, sont
-    /// tous passés avant lui. Avec un relevé exact elle est déjà vide ; ce qui y reste a été lu en
-    /// trop pendant un décalage de la file (voir « Le fil du départ ») et n'attend plus rien.
-    fn rencontre(&mut self, e: &Empreinte) -> Option<usize> {
-        let Some(i) = self.attendus.iter().position(|a| a == e) else {
-            self.attendus.clear();
-            return None;
-        };
-        self.attendus.remove(i);
-        Some(self.attendus.len())
-    }
-}
-
-static PERIMES: Mutex<Perimes> = Mutex::new(Perimes { attendus: Vec::new() });
-/// Nombre de contrôles relevés et pas encore rencontrés : le cas courant (zéro) ne prend pas le verrou.
-static EN_ATTENTE: AtomicUsize = AtomicUsize::new(0);
+static RELEVE: Releve<Empreinte> = Releve::new();
 static GLOBAL: AtomicUsize = AtomicUsize::new(0);
 static CONTROLE: AtomicUsize = AtomicUsize::new(0);
 static DEPART: AtomicUsize = AtomicUsize::new(0);
-
-fn perimes() -> std::sync::MutexGuard<'static, Perimes> {
-    PERIMES.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-fn enabled(cfg: &str) -> bool {
-    cfg.lines().filter_map(|l| l.trim().strip_prefix("controles_perimes=")).last().map(str::trim) != Some("off")
-}
 
 /// Copie de `n` octets en `adresse`, sans faute de page sur une mémoire rendue entre-temps ; `None` si
 /// elle n'est pas lisible en entier (voir « Le fil du départ »).
@@ -193,18 +158,8 @@ type Controle = unsafe extern "system" fn(usize, usize) -> u64;
 
 /// Remplace le début de la fonction de départ : relève la file, puis le jeu quitte la partie.
 unsafe extern "system" fn depart(reseau: usize, a: usize, b: usize, c: usize) -> usize {
-    let file = file_actuelle();
-    let n = file.len();
-    {
-        // Le compteur suit la liste sous le verrou : le départ peut croiser la boucle sur un autre fil.
-        let mut p = perimes();
-        p.depart(file);
-        EN_ATTENTE.store(n, Ordering::Relaxed);
-    }
-    if n > 0 {
-        log(&format!(
-            "stale sync checks: leaving the game with {n} client check(s) still queued; if they come up in a later game, they are answered as handled without a comparison"
-        ));
+    if let Some(ligne) = RELEVE.depart(file_actuelle()) {
+        log(&ligne);
     }
     let original: Depart = std::mem::transmute(DEPART.load(Ordering::Relaxed));
     original(reseau, a, b, c)
@@ -212,27 +167,14 @@ unsafe extern "system" fn depart(reseau: usize, a: usize, b: usize, c: usize) ->
 
 /// Remplace l'appel du gestionnaire de l'hôte dans la boucle de la file.
 unsafe extern "system" fn controle(gestionnaire: usize, message: usize) -> u64 {
-    if EN_ATTENTE.load(Ordering::Relaxed) > 0 {
+    if RELEVE.en_attente() {
         let e = empreinte(|at, n| std::slice::from_raw_parts((message + at) as *const u8, n).to_vec());
-        let (avant, reste) = {
-            let mut p = perimes();
-            let avant = p.attendus.len();
-            let reste = p.rencontre(&e);
-            EN_ATTENTE.store(p.attendus.len(), Ordering::Relaxed);
-            (avant, reste)
-        };
-        let joueur = rd::<i32>(message + JOUEUR);
-        match reste {
-            Some(reste) => {
-                log(&format!(
-                    "stale sync checks: player {joueur}'s check from a game left earlier answered as handled, not compared ({reste} left)"
-                ));
-                return 1;
-            }
-            None if avant > 0 => log(&format!(
-                "stale sync checks: player {joueur}'s check was not noted when the game was left; the {avant} noted check(s) that never came up are dropped"
-            )),
-            None => {}
+        let (perime, ligne) = RELEVE.arrivee(&e, rd::<i32>(message + JOUEUR));
+        if let Some(ligne) = ligne {
+            log(&ligne);
+        }
+        if perime {
+            return 1;
         }
     }
     let original: Controle = std::mem::transmute(CONTROLE.load(Ordering::Relaxed));
@@ -370,14 +312,6 @@ mod tests {
         assert_eq!(unsafe { copier(0x10, 8) }, None, "page nulle : pas de faute, rien de copié");
     }
 
-    #[test]
-    fn setting() {
-        assert!(enabled(""));
-        assert!(enabled("controles_perimes=on"));
-        assert!(!enabled("controles_perimes=off\r\n"));
-        assert!(enabled("controles_perimes=off\ncontroles_perimes=on"), "la dernière ligne l'emporte");
-    }
-
     /// Une entrée de file : en-tête, joueur en +0x24, nombre d'archives en +0x54.
     fn entree(joueur: u8, tour: u8, archives: u8) -> Empreinte {
         let mut b = [0u8; ENTREE];
@@ -405,41 +339,6 @@ mod tests {
         assert_ne!(entree(2, 50, 30), a, "autre joueur");
         assert_ne!(entree(1, 51, 30), a, "autre tour");
         assert_ne!(entree(1, 50, 31), a, "autre nombre d'archives");
-    }
-
-    #[test]
-    fn each_queued_check_is_skipped_once() {
-        let mut p = Perimes::default();
-        let (a, b) = (entree(1, 50, 30), entree(2, 50, 30));
-        assert_eq!(p.rencontre(&a), None, "rien de relevé");
-        p.depart(vec![a, b, a]);
-        assert_eq!(p.rencontre(&a), Some(2));
-        assert_eq!(p.rencontre(&b), Some(1));
-        assert_eq!(p.rencontre(&a), Some(0), "deux contrôles identiques en file : deux passages");
-        assert_eq!(p.rencontre(&a), None, "un contrôle neuf identique, ensuite : comparé");
-    }
-
-    #[test]
-    fn a_new_departure_replaces_the_list() {
-        let mut p = Perimes::default();
-        let (a, b) = (entree(1, 50, 30), entree(3, 12, 8));
-        p.depart(vec![a]);
-        p.depart(vec![b]);
-        assert_eq!(p.attendus, vec![b]);
-    }
-
-    /// Relevé pendant un décalage de la file : `b` lu deux fois. L'empreinte en trop ne survit pas
-    /// au premier contrôle de la partie suivante.
-    #[test]
-    fn a_fingerprint_noted_twice_is_dropped_at_the_first_new_check() {
-        let mut p = Perimes::default();
-        let (a, b, neuf) = (entree(1, 50, 30), entree(2, 50, 30), entree(1, 3, 2));
-        p.depart(vec![a, b, b]);
-        assert_eq!(p.rencontre(&a), Some(2));
-        assert_eq!(p.rencontre(&b), Some(1), "la file réelle est vide ; reste l'empreinte en trop");
-        assert_eq!(p.rencontre(&neuf), None, "premier contrôle de la partie suivante : comparé");
-        assert!(p.attendus.is_empty(), "et la liste est vidée");
-        assert_eq!(p.rencontre(&b), None, "un contrôle identique à `b`, plus tard : comparé");
     }
 
     #[test]

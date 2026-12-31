@@ -16,6 +16,11 @@
 //!   chez l'hôte en `+0x38`, un `std::set` de libc++ (début, racine, taille) : sa taille en `+0x48`
 //!   (Windows `+0x40`, ensemble MSVC plus court) ; nom du type en `[+0x68, +0x70)`.
 //!
+//! Un client au niveau de synchro (macos_loyaute.rs, synchro_commune.rs) reçoit comme de Windows ses
+//! modificateurs qui diffèrent en données de création, et la loyauté d'une ville avec toutes ses variables.
+//! Une différence : les notes comptent tous les octets d'un modificateur ; Windows en retire ce que le flux
+//! contenait avant, alors que l'ajout d'une création le vide d'abord.
+//!
 //! Pas de banc de synchro (`banc_synchro`, diagnostic de Windows seulement).
 
 use super::journal::log;
@@ -47,6 +52,10 @@ pub type DeltaFn = unsafe extern "C" fn(usize, usize, usize, *const VarList, u64
 pub type CreateFn = unsafe extern "C" fn(usize, usize, usize, u64, usize);
 
 static LOGS: AtomicU32 = AtomicU32::new(0);
+/// Modificateurs envoyés comme données de création pendant le contrôle en cours.
+static MODIFICATEURS: AtomicU32 = AtomicU32::new(0);
+/// Le nom de leur type (`creation_sur_place::Genre::Modificateur`).
+const MODIFICATEUR: &str = "DynamicModifier";
 const MAX_LOGS: u32 = 400;
 
 fn log_limited(msg: &str) {
@@ -68,6 +77,11 @@ fn config(refresh: bool) -> Config {
         *g = Some((parse_config(&text), Instant::now()));
     }
     g.as_ref().map(|(c, _)| c.clone()).unwrap_or_default()
+}
+
+/// Posée : cette machine, hôte, envoie aux clients qui le déclarent les modificateurs à refaire.
+pub fn installed() -> bool {
+    super::sync_notes::appels_poses() && active()
 }
 
 /// La réparation est-elle demandée (toujours en release) ?
@@ -102,6 +116,7 @@ unsafe fn type_name(archive: usize) -> String {
 /// Début du gestionnaire de l'hôte pour le contrôle d'un client.
 pub fn debut(joueur: i32, test: bool) {
     if active() {
+        MODIFICATEURS.store(0, Ordering::Relaxed);
         with_state(|s| s.begin(joueur, test));
     }
 }
@@ -119,6 +134,10 @@ pub fn fin(traite: bool) {
                 if t { " (testSync)" } else { "" },
                 if cfg.mode == Mode::Count { " (count mode: would have been)" } else { "" }
             ));
+        }
+        let m = MODIFICATEURS.swap(0, Ordering::Relaxed);
+        if m > 0 {
+            log_limited(&format!("sync repair: player {p}: {m} modifier(s) sent as creation data, for the client to build again"));
         }
     }
 }
@@ -139,7 +158,28 @@ pub unsafe fn delta(delta: DeltaFn, creation: Option<CreateFn>, mgr: usize, snap
         std::slice::from_raw_parts(list.data, list.len as usize).iter().filter(|&&i| (i as usize) < n_vars).count()
     };
     let host = rd::<u64>(archive + AR_DIRTY_LEN);
-    let empty = host == 0 && client == 0;
+    let nom = type_name(archive);
+    let mode_reel = cfg.mode != Mode::Count;
+    if let (true, true, Some(creer)) = (nom == MODIFICATEUR && mode_reel, super::loyaute::client_au_niveau(), creation) {
+        // Refait `attempts` contrôles de suite au plus, puis comme les autres archives.
+        let track = with_state(|s| s.mismatch(key));
+        if track.streak <= cfg.attempts {
+            MODIFICATEURS.fetch_add(1, Ordering::Relaxed);
+            return creer(mgr, snap, stream, key, archive);
+        }
+        if track.streak == cfg.attempts + 1 {
+            log_limited(&format!("sync repair: {nom}#{key:x} out of sync after {} rebuilds -> stock delta", cfg.attempts));
+        }
+    }
+    let loyaute = nom.as_bytes() == super::loyaute::NOM;
+    // Ses deux variables de plus ne sont jamais marquées : toujours toutes, hors du budget des escalades.
+    if loyaute && mode_reel {
+        with_state(|s| s.mismatch(key));
+        let all: Vec<u32> = (0..n_vars as u32).collect();
+        let full = VarList { data: all.as_ptr(), cap: n_vars as u32, _pad0: 0, len: n_vars as u32, _pad1: 0 };
+        return delta(mgr, snap, stream, &full, key, archive);
+    }
+    let empty = host == 0 && client == 0 || loyaute;
     let gave_up = |t: &Track| t.escalated >= cfg.attempts;
     let (action, why, track, say) = with_state(|s| {
         let track = s.mismatch(key);
@@ -161,8 +201,7 @@ pub unsafe fn delta(delta: DeltaFn, creation: Option<CreateFn>, mgr: usize, snap
             (a, _) => format!("{a:?}"),
         };
         log_limited(&format!(
-            "sync repair: {}#{key:x} out of sync {} check(s) in a row ({why:?}; {host} host + {client} client modified of {n_vars}) -> {what}",
-            type_name(archive),
+            "sync repair: {nom}#{key:x} out of sync {} check(s) in a row ({why:?}; {host} host + {client} client modified of {n_vars}) -> {what}",
             track.streak
         ));
     }

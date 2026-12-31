@@ -3,7 +3,6 @@
 //! partie, trouvées par motif et vérifiées octet par octet (test `pieces_in_installed_gamecore`).
 
 use super::*;
-use crate::archives::{noeuds, texte};
 use crate::motifs::module_de;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -154,6 +153,11 @@ const DISTRICT_SHOW: &str = "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40 80 B9 
      24 30 02 39 18 C3 4C 8D 87 C0 00 00 00 C7 44 24 34 00 00 00 00 48 8D 54 24 50 44 8B CE C7 44 24 20 00 00 00 00 0F BE \
      48 1C B8 03 00 00 00 66 89 44 24 52 8B 87 A0 00 00 00 66 89 4C 24 50 48 8B 4C 24 30 89 44 24 54 E8 ?? ?? ?? ?? 48 8B \
      CF E8 ?? ?? ?? ?? 48 8B 5C 24 58 B0 01 48 8B 74 24 60 48 83 C4 40 5F C3";
+/// Which units can stand on a plot: ships on the center of a coastal city, among others. The game works it
+/// out when a city is founded or a game is loaded; no archive holds it.
+const PLOT_DOMAINS: &str = "48 89 5C 24 08 57 48 83 EC 20 48 8B 02 48 8B CA 48 8B DA FF 50 38 48 8B F8 48 8B CB 33 C0 66 89 47 14 \
+     E8 ?? ?? ?? ?? 84 C0 75 26 48 8B 13 48 8B CB FF 52 30 48 8B C8 E8 ?? ?? ?? ?? 84 C0 74 21 BA 01 00 00 00 48 8B CB \
+     E8 ?? ?? ?? ?? 84 C0 74 10 41 B0 01 BA 01 00 00 00 48 8B CF E8 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 10";
 /// Dans la prise d'une ville (`1801440af`) : chaque bâtiment qu'elle garde est montré sur la carte par
 /// trois événements, « bâtiment ajouté », « bâtiment changé » (fini à 100 %, ville prise : sans le film
 /// d'une merveille) et sa visibilité pour le joueur local.
@@ -223,14 +227,6 @@ const ENTRY_ALLOC: &str = "48 89 5C 24 20 56 48 83 EC 20 0F B7 F2 48 8B D9 8D 56
      75 0A 48 C7 43 2C FF FF FF FF EB 36 41 8B 42 08 89 43 2C EB 2D 41 8B C9 45 8B C1 41 C1 E8 03 42 8D 04 C5 00 00 00 00 2B C8 41 8B 42 08 48 8D 14 49 \
      4B 8B 0C C3 89 44 D1 08 3B 7B 30 75 04 44 89 4B 30 49 8D AA C0 00 00 00 49 89 2A";
 
-// Fabrique : table ; nœud : création, destruction, nom, suivant.
-const FACTORY_TABLE: usize = 0x10;
-const FACTORY_CREATE: usize = 0x08;
-const FACTORY_DESTROY: usize = 0x10;
-const FACTORY_NAME: usize = 0x18;
-const FACTORY_NAME_END: usize = 0x20;
-const FACTORY_NEXT: usize = 0x38;
-
 impl Genre {
     /// Création et destruction dans la fabrique.
     pub(super) fn motifs(self) -> Option<(&'static str, &'static str)> {
@@ -265,123 +261,8 @@ impl Genre {
 
 // ------------------------------------------------------------------ pièces de GameCore
 
-#[derive(Clone, Copy)]
-pub(super) struct Fabrique {
-    pub(super) creer: usize,
-    pub(super) detruire: usize,
-}
-
-pub(super) struct Outils {
-    pub(super) fabrique: HashMap<Genre, Fabrique>,
-    pub(super) joueur: usize,
-    pub(super) lire: usize,
-    /// Donne sa clé à une archive (la création d'un modificateur l'appelle) ; sert aussi au tronçon, que
-    /// la fabrique laisse sans clé.
-    pub(super) donner_cle: usize,
-    pub(super) unite: Unites,
-    pub(super) ville: Villes,
-    pub(super) ia_ville: IaVilles,
-    pub(super) arbre: Arbres,
-    pub(super) operation_place: usize,
-    /// Retire une unité de la liste de sa formation.
-    pub(super) quitter_formation: usize,
-    /// Relie à une formation les unités de sa liste (`1801a43a0`, dernière étape de sa création ; sa clé
-    /// et son joueur, reposés, ne changent pas).
-    pub(super) lier_formation: usize,
-    pub(super) contrat: Contrats,
-    pub(super) poignees: Poignees,
-    pub(super) quartier: Quartiers,
-    pub(super) batiment: Batiments,
-    pub(super) modificateur: Modificateurs,
-    pub(super) troncon: Troncons,
-}
-
-pub(super) struct Unites {
-    pub(super) place: usize,
-    pub(super) typer: usize,
-    /// Ce que `typer` appelle : la base des types, et les données d'un type.
-    pub(super) base: usize,
-    pub(super) donnees: usize,
-    pub(super) inscrire: usize,
-    pub(super) afficher: usize,
-    /// Événement d'une unité, sans autre valeur.
-    pub(super) evenement: usize,
-    /// Rend sa place au conteneur, sans la mort de l'unité ni ses événements.
-    pub(super) liberer: usize,
-}
-
-pub(super) struct Villes {
-    pub(super) place: usize,
-    pub(super) inscrire: usize,
-    pub(super) table: usize,
-    pub(super) afficher: usize,
-}
-
-pub(super) struct IaVilles {
-    pub(super) place: usize,
-    pub(super) preparer: usize,
-    pub(super) charger: usize,
-    pub(super) inscrire: usize,
-    pub(super) contrats: usize,
-}
-
-pub(super) struct Arbres {
-    pub(super) place: usize,
-    pub(super) liens: usize,
-    pub(super) abonner: usize,
-    pub(super) entree: usize,
-    pub(super) contrats: usize,
-}
-
-/// De quoi relier les poignées de contrats des IA, comme le chargement d'une partie.
-pub(super) struct Poignees {
-    /// Relie une poignée qui n'a pas de contrat (`1803fd8b0`).
-    pub(super) relier: usize,
-    /// (champ du joueur, décalage de la variable) des IA du joueur.
-    pub(super) ia_joueur: Vec<(usize, usize)>,
-    /// La partie (variable globale) et le décalage de la variable des IA religieuses.
-    pub(super) religieuses: Option<(usize, usize)>,
-}
-
-pub(super) struct Contrats {
-    pub(super) partie: usize,
-    pub(super) variable: usize,
-    pub(super) neuf: usize,
-    pub(super) ajouter: usize,
-}
-
-pub(super) struct Quartiers {
-    pub(super) place: usize,
-    pub(super) afficher: usize,
-    pub(super) carte: usize,
-    pub(super) evenement: usize,
-}
-
-/// De quoi montrer un bâtiment sur la carte et l'en retirer (`BUILDING_SHOW`).
-pub(super) struct Batiments {
-    /// Événement d'un lieu : deux valeurs.
-    pub(super) ajout: usize,
-    /// Événement d'un lieu : une valeur.
-    pub(super) lieu: usize,
-    /// Ce que voit le joueur local.
-    pub(super) vue: usize,
-}
-
-pub(super) struct Modificateurs {
-    pub(super) partie: usize,
-    pub(super) systeme: usize,
-}
-
-/// Où la création d'un tronçon trouve son réseau : le numéro de la partie en cours, la liste des
-/// instances de partie ; et si le compteur des numéros est bien où on l'attend.
-pub(super) struct Troncons {
-    pub(super) partie: usize,
-    pub(super) instances: usize,
-    pub(super) compteur_vu: bool,
-}
-
 /// Cherchées une fois par GameCore chargé.
-const CHERCHES: [(&str, &str); 16] = [
+const CHERCHES: [(&str, &str); 17] = [
     ("tree subscription", SUBSCRIBE),
     ("control entry", ENTRY_ALLOC),
     ("unit type", UNIT_TYPE),
@@ -398,15 +279,16 @@ const CHERCHES: [(&str, &str); 16] = [
     ("city buildings", BUILDINGS_REMOVE),
     ("plot wonder", PLOT_WONDER_CHECK),
     ("unit hidden", UNIT_HIDE),
+    ("plot domains", PLOT_DOMAINS),
 ];
 /// (module, adresses de `CHERCHES`).
-static CHERCHEES: Mutex<(usize, [usize; 16])> = Mutex::new((0, [0; 16]));
+static CHERCHEES: Mutex<(usize, [usize; 17])> = Mutex::new((0, [0; 17]));
 
-unsafe fn cherchees(module: usize) -> Result<[usize; 16], String> {
+unsafe fn cherchees(module: usize) -> Result<[usize; 17], String> {
     let mut c = CHERCHEES.lock().unwrap_or_else(|e| e.into_inner());
     // Un autre GameCore a pu être chargé à la même adresse.
     if c.0 != module || CHERCHES.iter().zip(c.1).any(|((_, m), at)| !motifs::correspond(at, &motifs::motif(m))) {
-        let mut la = [0; 16];
+        let mut la = [0; 17];
         for (at, (nom, m)) in la.iter_mut().zip(CHERCHES) {
             match motifs::chercher(module, &motifs::motif(m))[..] {
                 [h] => *at = h,
@@ -416,14 +298,6 @@ unsafe fn cherchees(module: usize) -> Result<[usize; 16], String> {
         *c = (module, la);
     }
     Ok(c.1)
-}
-
-/// Ce que la fabrique a pour ce type.
-unsafe fn dans_la_fabrique(fabrique: usize, nom: &str) -> Option<Fabrique> {
-    noeuds(fabrique + FACTORY_TABLE, FACTORY_NEXT)
-        .into_iter()
-        .find(|&n| texte(rd::<usize>(n + FACTORY_NAME), rd::<usize>(n + FACTORY_NAME_END)).as_deref() == Some(nom))
-        .map(|n| Fabrique { creer: rd::<usize>(n + FACTORY_CREATE), detruire: rd::<usize>(n + FACTORY_DESTROY) })
 }
 
 /// Les pièces, si la fabrique en service est bien celle attendue pour tous nos types.
@@ -477,8 +351,8 @@ unsafe fn pieces(
     fabrique: HashMap<Genre, Fabrique>,
     [
         abonner, entree, typer, table, preparer, charger, contrats_ia, contrats_arbre, ia_joueur, quitter_formation, numero_troncon,
-        liberer, batiment, _, _, cacher,
-    ]: [usize; 16],
+        liberer, batiment, _, _, cacher, domaines,
+    ]: [usize; 17],
 ) -> Outils {
     let appel = |g: Genre, o: usize| motifs::cible_rel32(fabrique[&g].creer + o);
     let globale = |g: Genre, o: usize| {
@@ -530,6 +404,7 @@ unsafe fn pieces(
             afficher,
             carte: motifs::cible_rel32(afficher + 0x28),
             evenement: motifs::cible_rel32(afficher + 0xe3),
+            domaines,
         },
         batiment: Batiments { ajout, lieu, vue },
         modificateur: Modificateurs {
@@ -548,7 +423,6 @@ unsafe fn pieces(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::creation_sur_place::contrats::{CITYBUILD_CONTRACT_LIST, CITYBUILD_WORKING_CONTRACT, TREE_CONTRACT_LIST};
 
     /// Chaque motif est unique dans le GameCore de Gathering Storm installé.
     #[test]

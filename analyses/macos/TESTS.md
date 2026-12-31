@@ -88,11 +88,10 @@ Avec `macos_pol=off` dans `rollover_proxy.cfg` (à côté de `RolloverProxy.log`
 ## 4. PC et Mac avec les correctifs POL (`macos_pol`, on par défaut)
 
 Correctifs POL portés (2026-12-09) : les 15 du proxy de GameCore, et les deux retouches de Better
-Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Non portés, sans effet sur la
-simulation : le contrôle de synchro compact et les réparations compressées (`synchro_compacte` : un Mac
-envoie et reçoit les tables et les réparations au format du jeu, les PC entre eux gardent la forme
-compacte), et l'index des tables du contrôle (`index_synchro`, propre à chaque machine : la fin de
-tour du Mac garde sa durée d'origine). `relink`, la reliaison des paires relayées, est porté depuis le
+Spectator Mod (`Spectator.lua`, `Spectator_UI.lua`, macos_bsm.rs). Portés depuis le 2026-12-30 : le
+contrôle de synchro compact et les réparations compressées (`synchro_compacte`, section 8), l'index des
+tables du contrôle (`index_synchro`, propre à chaque machine) et les contrôles d'une partie quittée
+(`controles_perimes`). `relink`, la reliaison des paires relayées, est porté depuis le
 2026-12-20 (section 7). Le
 compteur des messages exécutés (`executions`) et le cache de l'hôte au contrôle de synchro
 (`cache_synchro`) sont portés depuis le 2026-12-17. `conversions` (ajouté sous Windows après le 2026-12-09) est porté
@@ -134,6 +133,8 @@ essayé. À vérifier :
   l'hôte journalise `partie : POL bits verdict lowered to <bits du Mac>@<jeton> for player <n> (…)`,
   puis `POL bits lowered: this reload of everyone lowers the POL bits on every machine`, et chaque
   machine `load: POL bits <bits du Mac> (launch data)` à ce chargement ;
+- la même chose avec un Mac Apple Silicon pour hôte, une fois avec `sync_notes=off` : les mêmes
+  lignes, dans le journal du Mac (porté le 2026-12-30, jamais joué) ;
 - avec un PC hôte de la même version, en réseau : l'annonce de l'hôte porte
   `POL bits verdict <bits du Mac>@<jeton>`, le PC journalise `pol: POL bits <bits du Mac> of 31`
   et le Mac `pol : bits des correctifs POL <bits du Mac> sur <bits du Mac>` ; puis une partie
@@ -212,6 +213,25 @@ Côté client Mac (porté le 2026-12-17) : `relecture : posé` au chargement du 
 l'hôte répare une unité, une IA de recherche ou de culture, `re-read: … released before reading
 them again`, `… emptied before reading it again` ou `… kept the values they read`, et pas de
 nouvelle désynchro de la même archive au contrôle suivant.
+
+Depuis le 2026-12-30 (relecture_carte_mac.rs), de même pour la carte et les joueurs : `re-read: 6 map
+and player hooks installed` au chargement du GameCore, puis, quand l'hôte les répare, `re-read: map
+plots: N record(s) kept, …`, `re-read: map units: N layer(s) put in the host's order…`, `re-read:
+historic moments of player …: era score …`, `re-read: revealed plots of player …`, `re-read: city AI
+of player …: evaluation of plot … forgotten`, `re-read: player … alive again (delta read): the game
+revived it`. À regarder en partie : après une réparation de la carte, les bateaux du Mac entrent
+toujours dans les villes et les canaux, les fleuves découverts ont un nom (il peut différer de celui de
+l'hôte, comme sous Windows), et aucune nouvelle désynchro ne suit.
+
+Depuis le 2026-12-30 (relecture_ia_mac.rs), de même pour l'IA : `relecture de l'IA : posé` et `re-read:
+7 hooks installed, religious AI conversion flag cleared` au chargement du GameCore, puis, quand l'hôte
+répare une IA, `re-read: N settle region(s) given their scoring function again`, `re-read: city planner
+of player … kept its tables…` (ou `… given its N active AI list(s) again`), `re-read: victory manager of
+player …: … victory pursuit(s) started and … stopped…`, `re-read: research tree: N tech(s) kept the units
+and buildings they unlock…`, `re-read: operation teams kept: …`. À regarder en partie : après une
+réparation, les IA du Mac continuent de fonder des villes, de chercher des technologies et de mener
+leurs opérations, et `AI::GrandStrategic`, `AI::Research`, `AI::Operation` et `AI::Religious` ne
+reviennent pas désynchronisés au contrôle suivant.
 
 `relink` est porté depuis le 2026-12-20 (macos_relink.rs) : protocole à trois machines ou plus en
 section 7.
@@ -299,3 +319,52 @@ Points les plus fragiles : l'insertion dans la table connexion → joueur et l'a
 appelés directement (fonctions internes du jeu, conventions d'appel lues sur leurs appelants), le
 retrait d'une entrée de table refait à la main (inliné dans l'exe), et l'identifiant de connexion
 sur 64 bits (32 sous Windows).
+
+## 8. Contrôle de synchro compact et réparations compressées (`synchro_compacte`) — Mac et PC
+
+Porté le 2026-12-30 (macos_synchro_compacte.rs). Jamais essayé en partie. Tout le monde a la même
+version de BGE, correctifs POL actifs, réglages par défaut (`controle_compact=on`,
+`reparations_compressees=on`).
+
+**Pose (chaque architecture, S).** Au démarrage : `compact sync: installed (macOS aarch64, …),
+compact checks on, compressed repairs on` (ou `x86_64`). `compact sync: …, not installed` dit d'abord
+ce qui ne correspond pas : rien n'est posé, la machine n'annonce pas le protocole et les autres lui parlent
+au format du jeu. L'onglet des options montre les deux réglages.
+
+**A. Même état.** Un PC hôte et un Mac client, quelques tours : chez le Mac `compact sync: check …
+sent as a digest to host 0: N rows, 57 bytes instead of B`, chez le PC `… same digest (N rows), table
+rebuilt`. Puis Mac hôte et PC client, puis deux Mac (arm64 et x86_64) : les mêmes lignes, les rôles
+échangés. Aucune fin de tour plus longue qu'avant.
+
+**B. Écart réparé.** Avec un écart chez le client (celui d'une partie avec des IA suffit) : chez l'hôte
+`… digest differs …, sketch requested`, `… sketch block(s) decoded: …`, `… rebuilt table handed to the
+game's comparison`, `compact sync: repair to player P compressed, C bytes instead of B` ; le contrôle
+suivant de ce joueur est égal. Dans les deux sens (PC hôte, Mac hôte).
+
+**C. Réponse perdue (Mac hôte).** Couper le réseau du client juste après une demande d'esquisse :
+`… no answer for 10 s, full table requested` 10 à 11 s plus tard, sans que l'hôte reste bloqué.
+
+**D. Réglages coupés.** `controle_compact=off` chez le client, `reparations_compressees=off` chez
+l'hôte : plus aucune des lignes de A et B pour ce sens, la synchro se fait comme sans le module.
+
+## 9. Création et retrait sur place (`creation_sur_place`) et loyauté des villes (`loyaute`) — PC et Mac
+
+Porté le 2026-12-30 (macos_creation_sur_place.rs, macos_loyaute.rs). Jamais essayé en partie. Tout le monde a la
+même version de BGE, réglages par défaut.
+
+**Pose (chaque architecture, S).** Au démarrage : `in-place creation: objects on one side only are built or
+removed on the client (macOS aarch64, …)` (ou `x86_64`), puis `loyalty check: installed, sync level 1`. Une ligne
+`…, not installed` dit ce qui ne correspond pas dans l'exe : un objet d'un seul côté redemande alors l'instantané
+complet. GameCore n'est vérifié qu'au premier contrôle d'une partie : aucune ligne `GameCore not recognised` ne
+doit paraître chez le client (`loyalty check: not reported to the host: …` ou `… left to the full reload`).
+
+**A. Un objet d'un seul côté.** Un PC hôte et un Mac client (les deux architectures), puis Mac hôte et PC client :
+après une désynchro où il manque une unité, une ville ou un quartier au client, `in-place creation: City … created
+(N bytes)` puis `… repaired in place`, sans écran de chargement ; au contrôle suivant `in sync again`. L'objet se
+voit sur la carte, se choisit, et une ville ouvre son panneau. Dans l'autre sens : `… removed (not on the host)`.
+
+**B. Loyauté.** Chez le client `loyalty check: N city loyalty archive(s) reported to the host`, chez l'hôte
+`loyalty check: player P reports N city loyalty archive(s)` ; le même N des deux côtés.
+
+**C. Réglage.** `creation_sur_place=off` chez le client : `… needs a full reload (creation_sur_place=off)` et
+l'instantané complet, comme sans le module.

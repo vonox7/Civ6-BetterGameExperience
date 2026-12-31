@@ -586,8 +586,9 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
 - **En cours de partie : un nouveau venu avec moins de bits** (`partie.lua`). Il n'applique que les
   bits du verdict qu'il a aussi. S'il lui en manque (un Mac qui ne les pose pas tous), l'hôte, une
   fois ce joueur prêt, baisse son verdict des bits à ceux qu'il a, le diffuse, et recharge tout le
-  monde au prochain contrôle de fin de tour qu'il traite ([baisse_bits](src/baisse_bits.rs)) : chaque
-  machine prend ces bits à ce chargement, les autres correctifs POL restent actifs. Sans rechargement possible (hôte sous macOS, `reload_all` coupé,
+  monde au prochain contrôle de fin de tour qu'il traite ([baisse_bits](src/baisse_bits.rs) ; sous macOS
+  [macos_baisse_bits](src/macos_baisse_bits.rs), mêmes règles) : chaque machine prend ces bits à ce
+  chargement, les autres correctifs POL restent actifs. Sans rechargement possible (`reload_all` coupé,
   un joueur d'une autre version connecté), il le note seulement au journal.
 - **Le journal** : `salon : bloc chargé`, `salon : pas d'annonce : <raison>`,
   `salon : versions différentes : …` (une fois par raison),
@@ -1101,6 +1102,11 @@ clients, sans changer le protocole ni les tables du jeu. Pas un correctif POL. L
   - Les premiers octets de ces trois fonctions doivent être ceux attendus : ils sont recopiés dans le
     trampoline.
   - Posé après les autres modules du contrôle, dont les recherches lisent ces fonctions intactes.
+- **macOS** ([macos_index_synchro](src/macos_index_synchro.rs), arm64 et x86_64) : mêmes réglages, mêmes
+  règles (`index_synchro_regle.rs`), adresses fixes et empreinte de chaque fonction. Quatre parcours au
+  lieu de cinq : la lecture d'un contrôle reçu insère par la même fonction que la recherche-insertion.
+  Une portée de plus, `check queue shift` : retirer un contrôle de la file recopie les tables des
+  suivants.
 - **Vérifié hors jeu sur 1.0.12.58, 1.0.12.74 et 1.0.12.54** (DX12 et DX11) par `sites_in_known_exes`. En
   DX11 .74 :
   recherche-insertion `1407f1080`, lecture `14080afb0`, traitement `1407f53d0`, construction
@@ -1234,7 +1240,9 @@ diagnostic) :
   que les variables dont les octets diffèrent de ceux de l'hôte, comme le chemin de delta d'origine,
   puis lance leurs DeltaDesyncCallbacks. Le chemin sur place d'origine relisait tout et n'en lançait
   aucune : relire une variable déjà égale changeait ensuite les décisions de l'IA, et un arbre de
-  comportement y restait sans liens.
+  comportement y restait sans liens. Sous macOS :
+  [macos_relecture_sur_place](src/macos_relecture_sur_place.rs), même règle
+  ([relecture_sur_place_regle](src/relecture_sur_place_regle.rs)), réglage et journal.
 - [creation_sur_place](src/creation_sur_place.rs), client seulement, avec un réglage
   (`creation_sur_place`, options avancées, section Performances ; pas POL), si l'hôte a le même
   niveau (`synchro_commune`) : quand une archive n'existe que d'un côté, le client d'origine
@@ -1269,9 +1277,16 @@ diagnostic) :
   reçoit aussi les poignées des IA restées sur celui-ci, que les deltas ne relisent pas (leur archive
   ne garde que le joueur et le numéro, les mêmes des deux côtés). Journal : `in-place creation: ...`.
   Le code est réparti comme les objets qu'il touche : [règles](src/creation_sur_place_regle.rs) (types,
-  clés, ordre, suivi des contrôles), [pièces de GameCore](src/creation_sur_place_pieces.rs),
-  [créations et retraits](src/creation_sur_place_chantier.rs), [contrats](src/creation_sur_place_contrats.rs) ;
+  clés, ordre, suivi des contrôles), [suivi d'un instantané](src/creation_sur_place_suivi.rs) (relevé,
+  réparation, décision), [créations et retraits](src/creation_sur_place_chantier.rs),
+  [contrats](src/creation_sur_place_contrats.rs), [décalages](src/creation_sur_place_decalages.rs) et
+  [fonctions du jeu](src/creation_sur_place_outils.rs), communs à Windows et à macOS ;
   [archives](src/archives.rs) lit les archives et le gestionnaire de synchro, pour lui et `loyaute`.
+  Ce qui les trouve : sous Windows, [creation_sur_place](src/creation_sur_place.rs) (exe) et ses
+  [pièces de GameCore](src/creation_sur_place_pieces.rs), par motifs ; sous macOS,
+  [macos_creation_sur_place](src/macos_creation_sur_place.rs) et ses
+  [pièces](src/macos_creation_sur_place_pieces.rs), par adresse et empreinte, dans les deux architectures.
+  Mêmes types, réglage et journal.
 - [loyaute](src/loyaute.rs), hôte et client (pas POL) : la loyauté d'une ville est une archive à
   laquelle le jeu ne donne jamais de clé, donc jamais comparée : un écart restait jusqu'au
   rechargement complet suivant. Elle reçoit la clé de sa ville avec le type 43 ; le client la déclare,
@@ -1281,7 +1296,8 @@ diagnostic) :
   deviennent deux variables de plus : après une réparation, le client a ceux de l'hôte. Un écart est réparé sans le message de
   `sync_notes`, et ne compte pas dans les archives de `resynchro_volume`. `loyaute_synchro=off` dans
   `rollover_proxy.cfg` : cette machine n'annonce plus de niveau de synchro (ci-dessous). Journal :
-  `loyalty check: ...`.
+  `loyalty check: ...`. Sous macOS : [macos_loyaute](src/macos_loyaute.rs), même règle
+  ([loyaute_regle](src/loyaute_regle.rs)), mêmes clés et mêmes octets sur le réseau.
 - [synchro_commune](src/synchro_commune.rs) : `creation_sur_place` et `loyaute` n'agissent chez un client
   que si l'hôte a une version de BGE qui les prend en charge. Les autres joueurs ne comptent pas pour
   cela : le contrôle compare un client à l'hôte, jamais deux clients, et rien n'est envoyé aux autres.
@@ -1293,8 +1309,8 @@ diagnostic) :
   laisser le rechargement d'origine. Chaque
   machine annonce son niveau dans le salon (`BGD_SYNCHRO = "<niveau>#<jeton personnel>"`) ; en partie,
   le `partie.lua` du client relit celle de l'hôte à chaque arrivée, migration et tour. Le réglage de
-  l'hôte ne compte pas : `creation_sur_place=off` n'agit que chez le client qui l'a. Journal :
-  `sync level: ...`.
+  l'hôte ne compte pas : `creation_sur_place=off` n'agit que chez le client qui l'a. Même fichier sous
+  macOS. Journal : `sync level: ...`.
 
 Rechargements (options avancées, section Performances) :
 
@@ -1437,7 +1453,10 @@ Pas encore essayé en partie. Les tests rejouent l'ordre des messages du rapport
 `reparations_compressees=on|off`, `on` par défaut), seulement entre machines qui annoncent la même
 version de BGE et le même protocole de ces trames, en partie réseau, correctifs POL actifs. Les
 règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont dans
-[synchro_compacte_regle](src/synchro_compacte_regle.rs).
+[synchro_compacte_regle](src/synchro_compacte_regle.rs), la suite des échanges dans
+[synchro_compacte_echange](src/synchro_compacte_echange.rs). Sous macOS :
+[macos_synchro_compacte](src/macos_synchro_compacte.rs), mêmes octets, un Mac et un PC se
+comprennent dans les deux sens.
 
 - **Le constat.** À chaque fin de tour, chaque client envoie à l'hôte sa table de contrôle, une
   ligne par archive : 30 Ko sur une petite carte à deux joueurs, 230 Ko par client (médiane) en fin
@@ -1479,8 +1498,8 @@ règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont
   de 512 octets, ou que deflate ne réduit pas, part telle quelle.
 - **Avec qui.** Dans le salon, une machine dont les détours sont en place annonce le protocole de
   ces trames avec son jeton (`BGD_SYNCHRO_COMPACTE` = `1#<jeton>`, salon.lua), à part de sa
-  version : un build de la même version sans ce module, un exe où les sites ne sont pas trouvés, un
-  Mac n'en annoncent pas, et gardent les correctifs POL avec les autres. `partie.lua` passe
+  version : un build de la même version sans ce module, un exe où les sites ne sont pas trouvés
+  n'en annoncent pas, et gardent les correctifs POL avec les autres. `partie.lua` passe
   (`Civ6Proxy_SynchroCompacte`) les joueurs connectés qui annoncent la version de cette machine sous
   leur propre identité et son protocole avec leur jeton. Un client n'envoie d'empreinte qu'à un hôte
   de cette liste, l'hôte ne compresse que pour un client de cette liste ; la lecture reconnaît
@@ -1498,6 +1517,10 @@ règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont
   .74 : table du contrôle `14104ead0`, table de l'instantané `141050d70`, gestionnaire de l'hôte
   `1407f65e0`, parcours de la file `1407f9cd0` ; en DX11 .74 : `14103f590`, `141041830`,
   `1407f53d0`, `1407f8ac0`.
+- **macOS** (Civ6 1.4.6, arm64 et x86_64) : adresses fixes, vérifiées par empreinte ; les entrées des
+  tables virtuelles des deux messages sont remplacées. Pas de `SetTimer` : la veille des 10 s se fait à
+  la fin de la mise à jour de la session, à chaque image, sur le thread qui traite les contrôles
+  (tableau et preuves dans l'en-tête du module).
 - **Journal** : `compact sync: check … sent as a digest to host H: N rows, 57 bytes instead of B`,
   `… same digest (N rows), table rebuilt`, `… digest differs …, sketch requested`, `… K sketch
   block(s) decoded …`, `… rebuilt table handed to the game's comparison`, `compact sync: repair to
@@ -1560,7 +1583,7 @@ piste 1.
 ## Contrôles de synchro d'une partie quittée
 
 [controles_perimes](src/controles_perimes.rs) (`controles_perimes=on|off`, `on` par défaut, dans
-`rollover_proxy.cfg` seulement), **hôte seulement**, Windows seulement.
+`rollover_proxy.cfg` seulement), **hôte seulement**.
 
 - **Le bug.** L'hôte range les contrôles de fin de tour reçus des clients dans une file du
   gestionnaire des contrôles, qui vit du lancement à la fermeture du jeu. Un contrôle d'un tour que
@@ -1597,6 +1620,11 @@ piste 1.
 - **Ordre.** L'appel de la boucle est redirigé après tous les autres modules qui le redirigent
   (`sync_notes`, `reparation_synchro`, `loyaute`…) : ce détour est appelé le premier, et un
   contrôle périmé n'atteint aucun d'eux.
+- **macOS** ([macos_controles_perimes](src/macos_controles_perimes.rs), arm64 et x86_64) : mêmes règles
+  (`controles_perimes_regle.rs`), adresses fixes et empreintes. Le tri est la première chose que fait le
+  détour de l'entrée du gestionnaire, celui de `sync_notes`, posé même si les notes et la réparation
+  sont coupées, ou n'ont pas pu rediriger leurs appels. La file est lue par `mach_vm_read_overwrite`,
+  qui échoue sans faute quand le jeu la libère au même moment.
 - **Journal** : au départ, s'il reste des contrôles en file, `stale sync checks: leaving the game
   with N client check(s) still queued…` ; puis, pour chacun, `stale sync checks: player P's check
   from a game left earlier answered as handled, not compared (K left)` ; si un contrôle non relevé

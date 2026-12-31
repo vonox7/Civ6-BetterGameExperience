@@ -1,126 +1,11 @@
-//! Les créations et les retraits de `creation_sur_place.rs` : les objets du jeu, leurs conteneurs à
-//! places, le flux sur les données de création, et le [`Chantier`] qui retire et crée les objets d'un
-//! seul côté puis finit ce qui suit le gestionnaire d'origine. Les contrats sont dans
-//! `creation_sur_place_contrats.rs`.
+//! Les créations et les retraits de `creation_sur_place.rs`, communs à Windows et à macOS : les objets du
+//! jeu, leurs conteneurs à places, le flux sur les données de création, et le [`Chantier`] qui retire et
+//! crée les objets d'un seul côté puis finit ce qui suit le gestionnaire d'origine. Les contrats sont dans
+//! `creation_sur_place_contrats.rs`, les décalages dans `creation_sur_place_decalages.rs`.
 
+use super::archives::{est_du_type, inscrite, noeuds, AR_KEY, AR_REGISTERED, MGR_BUCKETS, MGR_NODE_ARCHIVE, MGR_NODE_NEXT};
 use super::*;
-use crate::archives::{est_du_type, inscrite, noeuds, AR_KEY, AR_REGISTERED, MGR_BUCKETS, MGR_NODE_ARCHIVE, MGR_NODE_NEXT};
-use std::collections::HashSet;
-
-// Joueur : le gestionnaire de ses arbres et leur conteneur, ses formations et ses opérations et leur
-// conteneur, son gestionnaire de contrôle et les entrées de contrôle de celui-ci.
-const PLAYER_TREES: usize = 0x6a8;
-const TREES_POOL: usize = 0x350;
-const PLAYER_FORMATIONS: usize = 0x728;
-const FORMATIONS_POOL: usize = 0x08;
-const PLAYER_OPERATIONS: usize = 0x680;
-const OPERATIONS_POOL: usize = 0x1b8;
-pub(super) const PLAYER_CONTROL: usize = 0x6b0;
-const CONTROL_ENTRIES: usize = 0x110;
-// Arbre : identifiant de contrôle, priorité demandée, partie contrôleur, gestionnaire du joueur.
-const TREE_CONTROL_ID: usize = 0x1b0;
-const TREE_PRIORITY: usize = 0x1e0;
-const TREE_CONTROLLER: usize = 0x218;
-const TREE_MANAGER: usize = 0x228;
-// Entrée de contrôle : identifiant, deux priorités, contrôleur.
-const ENTRY_ID: usize = 0x00;
-const ENTRY_PRIORITIES: [usize; 2] = [0x04, 0x08];
-const ENTRY_CONTROLLER: usize = 0x10;
-// Opération : joueur, définitions d'équipes et leur nombre, équipes et leur nombre, arbre.
-const OP_PLAYER: usize = 0x90;
-const OP_DEFS: usize = 0xf0;
-const OP_DEF_COUNT: usize = 0x100;
-const OP_DEF_SIZE: usize = 0x30;
-const OP_TEAMS: usize = 0x150;
-const OP_TEAM_COUNT: usize = 0x160;
-const OP_TEAM_SIZE: usize = 0x118;
-const OP_TREE: usize = 0x2f8;
-// Unités d'un joueur, leur conteneur ; unité : son archive, les données de son type, son type.
-const PLAYER_UNITS: usize = 0x6c8;
-const UNITS_POOL: usize = 0x98;
-const UNIT_ARCHIVE: usize = 0x08;
-const UNIT_TYPE_DATA: usize = 0x98;
-const UNIT_TYPE_INDEX: usize = 0xc8;
-// Unité : son numéro, sa formation ; formation : son numéro, sa liste d'unités (`m_kUnitIDList`) et leur
-// nombre.
-const UNIT_ID: usize = 0xb0;
-const UNIT_FORMATION: usize = 0xbb8;
-const FORMATION_ID: usize = 0xa8;
-pub(super) const FORMATION_UNITS: usize = 0x228;
-pub(super) const FORMATION_UNIT_LIST: usize = FORMATION_UNITS + VAR_VALUE + 0x20;
-pub(super) const FORMATION_UNIT_COUNT: usize = FORMATION_UNITS + VAR_VALUE + 0x30;
-// Quartiers et villes d'un joueur ; quartier : son lieu, sa ville, « affiché sans sa ville » ; lieu : son
-// propriétaire.
-const PLAYER_DISTRICTS: usize = 0x6e8;
-const DISTRICTS_POOL: usize = 0x98;
-const PLAYER_CITIES: usize = 0x6d0;
-const CITIES_POOL: usize = 0x98;
-// Ville : son archive, son numéro, son joueur, son `AI::CityBuild`, les numéros et le nombre de ses
-// quartiers.
-const CITY_ARCHIVE: usize = 0x08;
-const CITY_ID: usize = 0xa8;
-const CITY_PLAYER: usize = 0xd8;
-const CITY_CITYBUILD: usize = 0x1948;
-/// Taille d'une ville : son conteneur en alloue huit d'un bloc de `0xcc80` octets (`180263db0`).
-const CITY_TAILLE: usize = 0x1990;
-const CITY_DISTRICT_IDS: usize = 0xb60;
-const CITY_DISTRICT_COUNT: usize = 0xb70;
-// `AI::CityBuild` d'un joueur, leur conteneur (l'archive est au début de l'objet) ; sa ville, son
-// numéro, son joueur ; l'octet que le chargement d'une partie met à 1.
-const PLAYER_CITYBUILDS: usize = 0x650;
-const CITYBUILDS_POOL: usize = 0x60;
-const CITYBUILD_CITY: usize = 0x90;
-const CITYBUILD_CITY_ID: usize = 0xa8;
-const CITYBUILD_PLAYER: usize = 0xc0;
-const CITYBUILD_ID: usize = 0x138;
-const CITYBUILD_LOADED_FLAG: usize = 0x4c0;
-const DISTRICT_PLACE: usize = 0xc0;
-const DISTRICT_CITY: usize = 0xd8;
-pub(super) const DISTRICT_TYPE: usize = 0xf0;
-const DISTRICT_NO_CITY: usize = 0x3f8;
-const MAP_PLOT: usize = 0x50;
-const PLOT_DATA: usize = 0x30;
-const PLOT_OWNER: usize = 0x1c;
-/// Événement « quartier retiré de la carte ».
-const DISTRICT_REMOVED: usize = 0xfdf1_2323;
-// Bâtiments d'une ville : pour chaque type, son lieu (`i16`, -1 s'il n'y est pas) ; leur nombre. Carte : sa
-// largeur. Lieu : sa merveille, finie ou en chantier (`i16`, -1 sans merveille).
-pub(super) const CITY_BUILDING_PLOTS: usize = 0xcb8;
-pub(super) const CITY_BUILDING_COUNT: usize = 0xcc8;
-const MAP_WIDTH: usize = 0x28;
-const PLOT_WONDER: usize = 0x1e;
-// Événements d'un bâtiment : ajouté, retiré, changé parce que sa ville est prise, vu (type dans les bits
-// hauts). Genre d'une ville dans sa clé.
-const BUILDING_ADDED: usize = 0x07c8_3dae;
-const BUILDING_REMOVED: usize = 0xe074_eef4;
-const BUILDING_CAPTURED: usize = 0x79f8_c073_e660_12a7;
-const BUILDING_SEEN: usize = 0x037a_1bee;
-const CITY_KEY: u64 = 2;
-// Événement « unité retirée de la carte » ; genre d'une unité dans sa clé.
-pub(super) const UNIT_REMOVED: usize = 0xd8ad_fd71;
-const UNIT_KEY: u64 = 1;
-// Ce que voit un joueur : largeur de la carte, nombre d'unités qui voient chaque lieu (liste : nombre,
-// `i16`), lieux découverts (un octet chacun).
-const VIEW_WIDTH: usize = 0xc8;
-const VIEW_COUNTS: usize = 0x120;
-const VIEW_COUNTS_LEN: usize = 0x08;
-const VIEW_COUNTS_LIST: usize = 0x10;
-const VIEW_REVEALED: usize = 0x138;
-// Gestionnaire des modificateurs : prochain numéro, enregistré avec la partie hors de toute archive.
-const MODIFIER_COUNTER: usize = 0xb0;
-// Réseau des tronçons d'une partie : dans l'instance de la partie (une par `0x120` octets), son
-// prochain numéro, hors de toute archive lui aussi (`ROUTE_CREATE`, `ROUTE_NUMBER`).
-pub(super) const ROUTE_INSTANCE_SIZE: usize = 0x120;
-pub(super) const ROUTE_NETWORK: usize = 0xc0;
-pub(super) const ROUTE_COUNTER: usize = 0xa0;
-// Variable d'archive : sa valeur. Liste de poignées de contrats : nombre (dans la valeur). Poignée :
-// contrat (ni écrit ni lu, relié au chargement), joueur, numéro.
-pub(super) const VAR_VALUE: usize = 0x10;
-// Conteneur à places : morceaux de huit places, compteur de numéros ; place {objet, suivante, précédente}.
-const POOL_CHUNKS: usize = 0x00;
-const POOL_CHUNKS_END: usize = 0x08;
-const POOL_SERIAL: usize = 0x28;
-const SLOT_SIZE: usize = 0x18;
+use std::collections::{HashMap, HashSet};
 
 impl Genre {
     /// Conteneur des objets de ce type chez un joueur : champ du joueur, décalage dans ce qu'il
@@ -190,8 +75,8 @@ impl Flux {
         let mut f = Flux { mem: Box::new([0; FLUX_SIZE / 8]) };
         let s = f.ptr();
         fonction::<Fn1>(FLUX_FNS[0].load(Ordering::Relaxed))(s);
-        fonction::<FnEcrire>(FLUX_FNS[1].load(Ordering::Relaxed))(s, donnees, taille);
-        fonction::<FnU32>(FLUX_FNS[2].load(Ordering::Relaxed))(s, 0);
+        fonction::<FnEcrireFlux>(FLUX_FNS[1].load(Ordering::Relaxed))(s, donnees, taille as TailleFlux);
+        fonction::<FnAller>(FLUX_FNS[2].load(Ordering::Relaxed))(s, 0);
         f
     }
 
@@ -211,6 +96,9 @@ impl Drop for Flux {
 
 // ------------------------------------------------------------------ créations et retraits
 
+/// `{x, y}` of a plot.
+type Place = [i32; 2];
+
 /// Ce qui reste à faire après le gestionnaire d'origine.
 #[derive(Default)]
 pub(super) struct Suite {
@@ -228,6 +116,8 @@ pub(super) struct Suite {
     pub(super) formations_retirees: HashSet<(i32, u32)>,
     /// (joueur, numéro) des formations que l'hôte a encore, quittées par leur dernière unité en trop.
     pub(super) formations_gardees: Vec<(i32, u32)>,
+    /// Plots of the districts this repair removes.
+    pub(super) lieux_quittes: Vec<Place>,
 }
 
 /// Ce que la carte montre d'un quartier : son lieu, son type, et ce qui y est bâti (type, fini).
@@ -288,7 +178,7 @@ impl Chantier<'_> {
             // La loyauté meurt avec sa ville : seule sa clé lui est retirée.
             None => {
                 if let Some(a) = inscrite(self.mgr, cle) {
-                    crate::loyaute::sans_cle(a);
+                    loyaute::sans_cle(a);
                 }
             }
         }
@@ -338,6 +228,7 @@ impl Chantier<'_> {
                     self.cacher_batiment(archive + DISTRICT_PLACE, b);
                 }
                 self.cacher_quartier(x.cle, archive + DISTRICT_PLACE);
+                suite.lieux_quittes.push(rd::<Place>(archive + DISTRICT_PLACE));
                 self.detruire(x.genre, x.cle);
             }
             Genre::IaVille => {
@@ -354,6 +245,7 @@ impl Chantier<'_> {
                 for id in quartiers_de(archive - CITY_ARCHIVE) {
                     let q = objet(quartiers, id);
                     if q != 0 {
+                        suite.lieux_quittes.push(rd::<Place>(q + DISTRICT_PLACE));
                         self.batiments(q, x.cle).into_iter().filter(|b| !b.1).for_each(|(b, _)| self.cacher_batiment(q + DISTRICT_PLACE, b));
                     }
                 }
@@ -431,7 +323,7 @@ impl Chantier<'_> {
             (Genre::Unite, _) => self.creer_unite(x, &mut flux)?,
             (Genre::Ville, _) => self.creer_ville(x, &mut flux)?,
             (Genre::IaVille, _) => self.creer_ia_ville(x, &mut flux)?,
-            (Genre::Loyaute, _) => crate::loyaute::creer(self.mgr, x.cle, |l| self.lire(l, &mut flux))?,
+            (Genre::Loyaute, _) => loyaute::creer(self.mgr, x.cle, |l| self.lire(l, &mut flux))?,
             (Genre::Quartier, _) => self.creer_quartier(x, &mut flux)?,
             (Genre::Route, _) => {
                 let compteur = self.compteur_troncons()?;
@@ -691,6 +583,21 @@ impl Chantier<'_> {
         Ok((carte, non_nul(vfn::<Fn1>(lieu, PLOT_DATA)(lieu))?))
     }
 
+    /// Which units can stand on this plot, worked out again: the game does it when a city is founded or a game
+    /// is loaded, and no archive holds it. Without it, a coastal city created here cannot build ships.
+    unsafe fn domaines(&self, place: Place) {
+        let f = self.o.quartier.domaines;
+        let carte = fonction::<Fn0>(self.o.quartier.carte)();
+        if f == 0 || carte == 0 {
+            return;
+        }
+        let lieu = vfn::<Fn2>(carte, MAP_PLOT)(carte, place.as_ptr() as usize);
+        if lieu != 0 {
+            // The game's object that owns this function is not read by it.
+            fonction::<Fn2>(f)(0, lieu);
+        }
+    }
+
     /// Ce que la dernière étape de la fabrique lit sans le vérifier : le propriétaire du lieu et la ville.
     unsafe fn verifier_quartier(&self, q: usize, cle: u64) -> Result<(), String> {
         if rd::<u8>(q + DISTRICT_NO_CITY) == 0 {
@@ -795,6 +702,8 @@ impl Chantier<'_> {
                 self.cacher_batiment(place, b);
             }
             if quartier {
+                self.domaines(ancien.place);
+                self.domaines(nouveau.place);
                 self.cacher_quartier(cle, place);
                 fonction::<Fn1>(self.o.quartier.afficher)(q);
             }
@@ -849,6 +758,15 @@ impl Chantier<'_> {
         for &cle in &suite.operations {
             if let (Some(a), Ok(j)) = (inscrite(self.mgr, cle), self.joueur(cle)) {
                 completer_operation(a, j);
+            }
+        }
+        // Before the cities and districts are shown: the AI and the panels read it.
+        for &place in &suite.lieux_quittes {
+            self.domaines(place);
+        }
+        for &cle in &suite.quartiers {
+            if let Some(q) = inscrite(self.mgr, cle) {
+                self.domaines(rd::<Place>(q + DISTRICT_PLACE));
             }
         }
         let mut villes = HashSet::new();

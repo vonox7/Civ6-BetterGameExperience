@@ -1171,6 +1171,12 @@ un joueur peut le couper sans gêner les autres.
   tour, dans le jeu d'origine aussi. Rien ne lit cet octet ; il est désormais mis à 0. La boucle
   cesse quand l'hôte et le client ont tous deux cette version et le réglage activé.
 
+**macOS** (arm64 et x86_64, Civ6 1.4.6) : les mêmes corrections, avec le même réglage et les mêmes
+lignes de journal, en trois modules posés et vérifiés séparément : [relecture_mac](src/relecture_mac.rs)
+(les trois premières), [relecture_carte_mac](src/relecture_carte_mac.rs) (la carte et les joueurs) et
+[relecture_ia_mac](src/relecture_ia_mac.rs) (l'IA, avec l'octet de l'IA religieuse). Règles communes
+avec Windows : `relecture_carte_regle.rs` et `relecture_ia_regle.rs`. Jamais essayées en partie sur un Mac.
+
 Voir aussi `reparation_synchro`, `relecture_sur_place` et `maths_communes` dans
 [startup_proxy](../startup_proxy/README.md).
 

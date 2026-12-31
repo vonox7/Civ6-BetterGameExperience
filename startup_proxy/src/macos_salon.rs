@@ -6,9 +6,9 @@
 //! Les natives rendent une seule chaîne (macos_options.rs dit pourquoi) ; une cale Lua devant chaque
 //! bloc rend les fonctions qu'il attend : `Civ6Proxy_Version()` (la version, ou nil et la raison),
 //! `Civ6Proxy_PolActifs()`, et pour la protection des départs `Civ6Proxy_NiveauDeparts()` et
-//! `Civ6Proxy_DepartsActifs()` (des nombres, cale de macos_pol.rs). Pas de `Civ6Proxy_MediasPings`,
-//! ni de garde des messages ni de relais réseau : ces fonctions-là ne sont pas portées, les blocs
-//! s'en passent.
+//! `Civ6Proxy_DepartsActifs()` (des nombres, cale de macos_pol.rs), et `Civ6Proxy_NiveauSynchro()` (un
+//! nombre ou nil, cale de synchro_commune.rs). Pas de `Civ6Proxy_MediasPings`, qui n'est pas portée : les
+//! blocs s'en passent.
 //!
 //! **Version annoncée.** Les correctifs POL sont portés (analyses/macos/TESTS.md) : le Mac annonce la
 //! même version que le PC, et avec un PC de cette version le verdict est 1 et les correctifs POL
@@ -149,7 +149,9 @@ pub(crate) unsafe extern "C-unwind" fn journal(l: *mut c_void) -> c_int {
     0
 }
 
-const NATIVES_SALON: [(LuaCFn, &str); 10] = [
+const NATIVES_SALON: [(LuaCFn, &str); 13] = [
+    super::synchro_commune::NATIVES[0],
+    super::synchro_commune::NATIVES[1],
     (super::remap::mac_oublier, "Civ6Proxy_RemapOublier\0"),
     (mac_version, "Civ6Proxy_MacVersion\0"),
     (jeton, "Civ6Proxy_Jeton\0"),
@@ -160,8 +162,11 @@ const NATIVES_SALON: [(LuaCFn, &str); 10] = [
     (super::pol::duree_guerre, "Civ6Proxy_DureeGuerre\0"),
     (super::pol::niveau_departs, "Civ6Proxy_MacNiveauDeparts\0"),
     (version_installee, "Civ6Proxy_VersionInstallee\0"),
+    super::synchro_compacte::NATIVES_SALON[0],
 ];
-const NATIVES_PARTIE: [(LuaCFn, &str); 21] = [
+const NATIVES_PARTIE: [(LuaCFn, &str); 25] = [
+    super::synchro_commune::NATIVES[0],
+    super::synchro_commune::NATIVES[1],
     (journal, "Civ6Proxy_Journal\0"),
     (pol_actifs, "Civ6Proxy_MacPolActifs\0"),
     (super::pol::departs_actifs, "Civ6Proxy_MacDepartsActifs\0"),
@@ -178,11 +183,13 @@ const NATIVES_PARTIE: [(LuaCFn, &str); 21] = [
     super::messages::NATIVES_PARTIE[0],
     super::messages::NATIVES_PARTIE[1],
     super::resynchro_volume::NATIVES_PARTIE[0],
+    super::baisse_bits::NATIVES_PARTIE[0],
     super::relink::NATIVES_PARTIE[0],
     super::relink::NATIVES_PARTIE[1],
     super::relink::NATIVES_PARTIE[2],
     super::relink::NATIVES_PARTIE[3],
     super::relink::NATIVES_PARTIE[4],
+    super::synchro_compacte::NATIVES_PARTIE[0],
 ];
 
 /// `Civ6Proxy_MacActif()` → `1` si BetterGameExperience est actif sur cette machine (proxy de
@@ -242,7 +249,8 @@ pub unsafe fn staging_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         return src.to_vec();
     }
     super::pol::publier_bits(l, &super::pol::NATIVES_BITS);
-    avec_cale(src, patch_staging_lua(src), &format!("{CALE_SALON}{}{}", super::pol::CALE_DEPARTS, super::pol::CALE_BITS))
+    let cales = [super::pol::CALE_DEPARTS, super::pol::CALE_BITS, super::synchro_commune::CALE, super::synchro_compacte::CALE_SALON].concat();
+    avec_cale(src, patch_staging_lua(src), &format!("{CALE_SALON}{cales}"))
 }
 
 /// SetupParameters.lua, inclus par chaque écran de réglage de partie : fuite des critères corrigée,
@@ -264,6 +272,7 @@ pub unsafe fn option_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
 pub unsafe fn partie_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
     super::reload::new_game();
     super::relink::new_game();
+    super::synchro_compacte::new_game();
     if !publier(l, &NATIVES_PARTIE) {
         log("partie : natives non posées, pas de relais du verdict");
         return src.to_vec();
@@ -273,11 +282,13 @@ pub unsafe fn partie_lua(l: *mut c_void, src: &[u8]) -> Vec<u8> {
         src,
         patch_in_game_lua(src),
         &format!(
-            "{CALE_PARTIE}{}{}{}{}{}{}",
+            "{CALE_PARTIE}{}{}{}{}{}{}{}{}",
+            super::synchro_commune::CALE,
             super::pol::CALE_DEPARTS,
             super::pol::CALE_BITS,
             super::absent::CALE_PARTIE,
             super::reload::CALE_PARTIE,
+            super::baisse_bits::cale_partie(),
             super::messages::CALE_PARTIE,
             super::relink::CALE_PARTIE
         ),
@@ -342,15 +353,6 @@ mod tests {
         // tant que `reload_all` et `rejoin` manquent.
         let sans = [
             "Civ6Proxy_MediasPings", "Civ6Proxy_ExeInconnu", "Civ6Proxy_DoubleLoadRefused", "Civ6Proxy_LaunchGuarded",
-            // Bits des correctifs POL baissés pour un nouveau venu (baisse_bits.rs) : pas porté. Hôte, le Mac
-            // le note seulement au journal.
-            "Civ6Proxy_BaisserBitsPol",
-            // Niveau de synchro (synchro_commune.rs) : pas porté. Un Mac n'en annonce pas : la création sur
-            // place et la loyauté comparée sont inactives chez lui, et pour ses clients quand il est l'hôte.
-            "Civ6Proxy_FixerSynchro", "Civ6Proxy_NiveauSynchro",
-            // Contrôle compact et réparations compressées (synchro_compacte.rs) : pas portés. Un Mac n'annonce
-            // pas le protocole : il envoie et reçoit les contrôles et réparations du jeu, hôte ou client.
-            "Civ6Proxy_SynchroCompacteProtocole", "Civ6Proxy_SynchroCompacte",
         ];
         for bloc in [LUA_BLOCK, PARTIE_BLOCK] {
             for (i, _) in bloc.match_indices("Civ6Proxy_") {
@@ -358,9 +360,12 @@ mod tests {
                 let par_cale = nom == "Civ6Proxy_Version" || nom == "Civ6Proxy_PolActifs" || super::super::absent::CALE_PARTIE.contains(&format!("{nom} = function"))
                     || super::super::pol::CALE_DEPARTS.contains(&format!("{nom} = function"))
                     || super::super::pol::CALE_BITS.contains(&format!("{nom} = function"))
+                    || super::super::synchro_commune::CALE.contains(&format!("{nom} = function"))
                     || super::super::reload::CALE_PARTIE.contains(&format!("{nom} = function"))
+                    || super::super::baisse_bits::CALE_PARTIE.contains(&format!("{nom} = function"))
                     || super::super::messages::CALE_PARTIE.contains(&format!("{nom} = function"))
-                    || super::super::relink::CALE_PARTIE.contains(&format!("{nom} = function"));
+                    || super::super::relink::CALE_PARTIE.contains(&format!("{nom} = function"))
+                    || super::super::synchro_compacte::CALE_SALON.contains(&format!("{nom} = function"));
                 assert!(posees.contains(&nom.as_str()) || par_cale || sans.contains(&nom.as_str()), "{nom} attendue mais ni posée ni rendue");
             }
         }

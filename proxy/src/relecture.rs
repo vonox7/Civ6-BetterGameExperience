@@ -223,6 +223,14 @@
 
 use crate::exe::rd;
 use crate::patch::{self, Site};
+use crate::relecture_carte_regle::{
+    bytes_of, clear_properties, forget_plot, give_layers, give_names, is_revealed_of, keep_records, moment_scores, properties_left_empty,
+    records_before, revealed_changes, revealed_in, take_layers, DispositionCarte, BYTES_COUNT, ENTRY_PLAYER, ENTRY_SEEN, ENTRY_X, ENTRY_Y, PLAYERS, VAR_VALUE,
+};
+use crate::relecture_ia_regle::{
+    self as regle, in_service, keep_during_read, pursued, reset_skipped, skip_reset, take_unlocks, Disposition, Unlocks, PLANNER_AI,
+    PLANNER_PLOTS_COUNT, VICTORY_AI, VICTORY_LIST_AT, VICTORY_LIST_COUNT,
+};
 use crate::{log, win};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
@@ -705,45 +713,25 @@ const GAME_SYNC_RANDOM: usize = 0xf8;
 /// Variable d'AutoArchive : son archive ; archive : sa clé (joueur sur les 16 bits du bas).
 const VAR_ARCHIVE: usize = 0x08;
 const ARCHIVE_KEY: usize = 0x58;
-/// Vecteur d'octets {début, capacité, nombre} : nombre.
-const BYTES_COUNT: usize = 0x10;
-/// Carte : vtable, case d'un indice. Case : x, y (i16), fleuve (i8, positif s'il y en a un).
+/// Carte : vtable, case d'un indice.
 const MAP_VT_PLOT: usize = 0x90;
-const PLOT_X: usize = 0x28;
-const PLOT_Y: usize = 0x2a;
-const PLOT_RIVER: usize = 0x37;
 /// Lieu nommé : son nom (`Localization::String`).
 const PLACE_NAME_TEXT: usize = 0x68;
 const OPS_DATA: usize = 0xd0;
 const OPS_COUNT: usize = 0xe0;
 const BOOSTS_COUNT: usize = 0x18;
 const ANALYZERS_COUNT: usize = 0x10;
-/// Valeur d'une variable d'AutoArchive, et longueur de sa lecture (le saut qui la finit compris).
-const VAR_VALUE: usize = 0x10;
+/// Longueur de la lecture d'une variable d'AutoArchive (le saut qui la finit compris).
 const VAR_READ_LEN: usize = 15;
-// Case : taille, numéro de sa fiche (u16, 0 sans fiche), vtable (fiche, rendre la fiche).
-const PLOT_SIZE: usize = 0x50;
-const PLOT_RECORD: usize = 0x4e;
-const PLOT_VT_RECORD: usize = 0x30;
-const PLOT_VT_RELEASE: usize = 0x80;
-// Case : ses propriétés (0 tant qu'elle n'en a jamais eu) ; propriétés : leur nombre, les vider.
-const PLOT_PROPERTIES: usize = 0x20;
-const PROPERTIES_COUNT: usize = 0x50;
-const PROPERTIES_VT_CLEAR: usize = 0x160;
-// Unités de la carte : vecteur {début, capacité u32, nombre u32} de paires {clé u32, couche}. Couche
-// (0x20 octets) : largeur, hauteur (u32), ses cases (pointeurs, 0 sans unité) ; case : nombre d'unités.
-const LAYERS: usize = 0x70;
-const LAYERS_CAPACITY: usize = 0x78;
-const LAYERS_COUNT: usize = 0x80;
-const LAYER_PAIR: usize = 0x10;
-const LAYER_SIZE: usize = 0x20;
-const LAYER_CELLS: usize = 0x10;
-const CELL_UNITS: usize = 0x60;
-// Fiche : champs archivés (ville et propriétaire d'amélioration, quartier ; joueur ; merveille).
-const RECORD_IDS: usize = 0x08;
-const RECORD_DISTRICT: usize = 0x10;
-const RECORD_PLAYER: usize = 0x1c;
-const RECORD_WONDER: usize = 0x1e;
+/// Ce que lit la règle commune (relecture_carte_regle.rs) dans ce GameCore : fiche d'une case et la
+/// rendre (vtable), vider des propriétés (vtable), visibilité d'un joueur.
+const MAP_LAYOUT: DispositionCarte = DispositionCarte {
+    case_fiche: 0x30,
+    case_rendre: 0x80,
+    proprietes_vider: 0x160,
+    visibilite_largeur: 0xc8,
+    visibilite_decouvertes: 0x138,
+};
 // Région de colonisation : taille, `std::function` (place, fonction) ; vtable de la fonction.
 const REGION_SIZE: usize = 0x168;
 const REGION_COUNT: usize = 0x10;
@@ -751,85 +739,44 @@ const REGION_PLACE: usize = 0x48;
 const REGION_SCORER: usize = 0x80;
 const SCORER_VT_COPY: usize = 0x00;
 const SCORER_VT_DELETE: usize = 0x20;
-// Opération de l'IA : joueur ; définitions {début, nombre} ; équipes {début, nombre} ; tailles.
+// Opération de l'IA : joueur ; définitions et équipes ({début, capacité, nombre}).
 const OP_PLAYER: usize = 0x90;
 const OP_DEFS: usize = 0xf0;
-const OP_DEF_COUNT: usize = 0x100;
-const OP_DEF_SIZE: usize = 0x30;
 const OP_TEAMS: usize = 0x150;
-const OP_TEAM_COUNT: usize = 0x160;
-const OP_TEAM_SIZE: usize = 0x118;
-// Entrée de l'analyse de l'arbre, une par technologie : taille, nombre d'entrées du vecteur ;
-// technologie, joueur, unités et bâtiments débloqués (vecteurs {début, capacité, nombre}).
-const TREE_ENTRY_SIZE: usize = 0x50;
-const TREE_COUNT: usize = 0x10;
-const TREE_TECH: usize = 0x00;
-const TREE_PLAYER: usize = 0x08;
-const TREE_LISTS: [usize; 2] = [0x20, 0x38];
-const LIST_SIZE: usize = 0x18;
-// Partie : ses visibilités (`+0x248`, puis `+0x280`). Visibilité d'un joueur : largeur de la carte
-// (i32), cases découvertes (`m_pbPlayerRevealed`, vecteur d'octets, un par case).
+/// Partie : ses visibilités (`+0x248`, puis `+0x280`).
 const GAME_VISIBILITY: usize = 0x248;
 const VISIBILITY_PLAYERS: usize = 0x280;
-const VISIBILITY_WIDTH: usize = 0xc8;
-const VISIBILITY_REVEALED: usize = 0x138;
-// Entrée d'une case de l'IA d'une ville : ressource, caractéristique (i32, -1 avant le premier
-// jugement), drapeaux du jugement (`+0x50` à `+0x5b`, dont « déjà découverte » en `+0x59`), sa case
-// (x, y, i32) et son joueur (i16).
-const ENTRY_RESOURCE: usize = 0x00;
-const ENTRY_FEATURE: usize = 0x04;
-const ENTRY_FLAGS: usize = 0x50;
-const ENTRY_FLAGS_LEN: usize = 12;
-const ENTRY_SEEN: usize = 0x59;
-const ENTRY_X: usize = 0x64;
-const ENTRY_Y: usize = 0x68;
-const ENTRY_PLAYER: usize = 0x70;
 // Planificateur des villes : l'IA de son joueur (`+0x00`), chacune de ses trois listes avec sa table
 // dans la base de la partie (`+0x250` de la partie), puis sa table des cases avec la sienne. IA d'un
 // joueur : son numéro, ce que passe chaque ajout (`+0x2d0`), ses listes activées (variable `+0x478`,
 // vecteur d'entiers {début, capacité, nombre}, -1 pour une place libre).
 const GAME_DATABASE: usize = 0x250;
-const PLANNER_AI: usize = 0x00;
 const PLANNER_LISTS: [(usize, usize); 3] = [(0x28, 0x1168), (0x40, 0x1310), (0x58, 0x27b0)];
 const PLANNER_PLOTS: (usize, usize) = (0x10, 0x1ba8);
-// Nombre d'entrées de la table des cases ({début, capacité, nombre} en `+0x10`).
-const PLANNER_PLOTS_COUNT: usize = 0x20;
-// Gestionnaire de victoire : l'IA de son joueur, sa liste avec sa table dans la base de la partie.
-const VICTORY_AI: usize = 0x28;
-const VICTORY_LIST: (usize, usize) = (0xa8, 0x3348);
-// Nombre d'entrées de la liste ({début, capacité, nombre} en `+0xa8`).
-const VICTORY_LIST_COUNT: usize = 0xb8;
-// Gestionnaire de victoire : victoires poursuivies (un octet par victoire, `+0x30`), tour de la dernière
-// décision (`+0x90`, i32 par numéro de victoire), poids (`+0xc0`, `+0xd8`, i32). Victoire : son
-// numéro (`+0x14`), ses entrées (vecteur {début, fin} de pointeurs, `+0x70`), chacune avec ses deux
-// cibles (`+0x50` pour les poids `+0xc0`, `+0x58` pour `+0xd8`, numéro en `+0x14`). Les victoires :
-// vecteur {début, fin} en `+0x2760` des données de jeu (`+0x68` de la configuration).
-const VICTORY_PURSUED: usize = 0x30;
-const VICTORY_TURN: usize = 0x90;
-const VICTORY_WEIGHTS: [(usize, usize); 2] = [(0x50, 0xc0), (0x58, 0xd8)];
-const VICTORY_ID: usize = 0x14;
-const VICTORY_ENTRIES: usize = 0x70;
+// Gestionnaire de victoire : sa liste avec sa table dans la base de la partie.
+const VICTORY_LIST: (usize, usize) = (VICTORY_LIST_AT, 0x3348);
+// Les victoires : vecteur {début, fin} en `+0x2760` des données de jeu (`+0x68` de la configuration).
 const CONFIG: u64 = 0x1_80b8_aa60;
 const CONFIG_DATA: usize = 0x68;
 const DATA_VICTORIES: usize = 0x2760;
-const MAX_VICTORIES: usize = 64;
 const AI_PLAYER_ID: usize = 0xd8;
 const AI_LIST_ARG: usize = 0x2d0;
 const AI_ACTIVE_LISTS: usize = 0x478;
-const ACTIVE_LISTS_COUNT: usize = 0x10;
+/// Ce que lit la règle commune (relecture_ia_regle.rs) dans ce GameCore.
+const LAYOUT: Disposition = Disposition {
+    ia_argument: AI_LIST_ARG,
+    ia_listes: AI_ACTIVE_LISTS + VAR_VALUE,
+    op_joueur: OP_PLAYER,
+    op_definitions: OP_DEFS,
+    op_equipes: OP_TEAMS,
+};
 // Page des relais : celui de la remise à zéro des analyseurs, son octet de décision, celui des équipes,
 // celui de la lecture des booléens.
 const RELAY_KEEP: usize = 0x30;
 const RELAY_TEAMS: usize = 0x40;
 const RELAY_BOOL: usize = 0x60;
-// Moment historique (0x60 octets) : joueur qui l'a fait, ère de la partie, score d'ère donné. Ères de
-// la partie : l'ère en cours (`m_eCurrentGameEra`).
-const MOMENT_SIZE: usize = 0x60;
-const MOMENT_PLAYER: usize = 0x04;
-const MOMENT_ERA: usize = 0x14;
-const MOMENT_SCORE: usize = 0x1c;
+/// Ères de la partie : l'ère en cours (`m_eCurrentGameEra`).
 const ERAS_CURRENT: usize = 0xb8;
-const PLAYERS: usize = 64;
 // Joueur : son numéro, l'archive de ses variables, `m_bIsAlive` et `m_bWasEverAlive` (variables
 // booléennes).
 const PLAYER_ID: usize = 0xd8;
@@ -845,11 +792,6 @@ static TRAMPS: [AtomicUsize; HOOKED] = [const { AtomicUsize::new(0) }; HOOKED];
 /// Octet de décision du relais de la remise à zéro : non nul pendant la relecture d'un vecteur
 /// d'analyseurs en service, ou la lecture d'un joueur d'une partie chargée.
 static KEEP: AtomicUsize = AtomicUsize::new(0);
-/// Objet en service (planificateur des villes, gestionnaire de victoire) qu'un delta relit, et l'IA de
-/// son joueur d'avant la lecture : sa remise à neuf est sautée. `RESET_SKIPPED` dit qu'elle l'a été.
-static KEPT: AtomicUsize = AtomicUsize::new(0);
-static KEPT_AI: AtomicUsize = AtomicUsize::new(0);
-static RESET_SKIPPED: AtomicBool = AtomicBool::new(false);
 /// `_aligned_free` de l'UCRT, celle qu'importe GameCore : libère une liste de l'arbre restée sans entrée.
 static FREE: AtomicUsize = AtomicUsize::new(0);
 /// `Localization::String::IsEmpty`, qu'importe GameCore : un lieu sans nom en reçoit un.
@@ -903,7 +845,6 @@ fn global(address: u64) -> usize {
 
 type ReadFn = unsafe extern "system-unwind" fn(usize, usize) -> usize;
 type ReleaseFn = unsafe extern "system-unwind" fn(usize, usize, u32);
-type Fn1 = unsafe extern "system-unwind" fn(usize) -> usize;
 type DomainsFn = unsafe extern "system-unwind" fn(usize, usize);
 type CopyFn = unsafe extern "system-unwind" fn(usize, usize) -> usize;
 type DeleteFn = unsafe extern "system-unwind" fn(usize, u8);
@@ -962,130 +903,8 @@ fn read_behind(site: &Site) -> usize {
     (global(site.address) + VAR_READ_LEN).wrapping_add_signed(rel as isize)
 }
 
-unsafe fn vcall(obj: usize, slot: usize) -> usize {
-    let vt: usize = rd(obj);
-    let f: Fn1 = std::mem::transmute(rd::<usize>(vt + slot));
-    f(obj)
-}
-
 unsafe fn wr<T>(at: usize, v: T) {
     (at as *mut T).write_unaligned(v)
-}
-
-/// Vecteur de cases {début, fin, capacité} : (début, nombre).
-unsafe fn plots_of(vec: usize) -> (usize, usize) {
-    let (begin, end): (usize, usize) = (rd(vec), rd(vec + 8));
-    (begin, if begin == 0 { 0 } else { (end - begin) / PLOT_SIZE })
-}
-
-/// Numéros des fiches des cases, vide si aucune n'en a (carte neuve).
-unsafe fn records_before(vec: usize) -> Vec<u16> {
-    let (begin, n) = plots_of(vec);
-    let v: Vec<u16> = (0..n).map(|i| rd(begin + i * PLOT_SIZE + PLOT_RECORD)).collect();
-    if v.iter().all(|&r| r == 0) {
-        Vec::new()
-    } else {
-        v
-    }
-}
-
-/// Ce qu'a donné `keep_records` : fiches gardées, masques recalculés, fiches rendues sans remplacement.
-#[derive(Debug, Default, PartialEq)]
-struct Records {
-    kept: usize,
-    masks: usize,
-    released: usize,
-}
-
-/// Après la relecture des cases : chaque case reprend la fiche qu'elle avait, avec les données
-/// relues dans la neuve, qui est rendue.
-unsafe fn keep_records(vec: usize, before: &[u16], domains: DomainsFn) -> Records {
-    let mut r = Records::default();
-    let (begin, n) = plots_of(vec);
-    if n != before.len() {
-        return r;
-    }
-    for (i, &old) in before.iter().enumerate() {
-        let plot = begin + i * PLOT_SIZE;
-        let new: u16 = rd(plot + PLOT_RECORD);
-        match (old, new) {
-            (0, 0) => {}
-            (0, _) => {
-                domains(0, plot);
-                r.masks += 1;
-            }
-            (_, 0) => {
-                // Une ancienne fiche qui n'existe plus donne la fiche commune : rien à rendre.
-                let shared = vcall(plot, PLOT_VT_RECORD);
-                wr(plot + PLOT_RECORD, old);
-                if vcall(plot, PLOT_VT_RECORD) == shared {
-                    wr(plot + PLOT_RECORD, 0u16);
-                } else {
-                    vcall(plot, PLOT_VT_RELEASE);
-                    r.released += 1;
-                }
-            }
-            _ => {
-                let fresh = vcall(plot, PLOT_VT_RECORD);
-                let ids: [u32; 3] = rd(fresh + RECORD_IDS);
-                let (player, wonder): (u8, u16) = (rd(fresh + RECORD_PLAYER), rd(fresh + RECORD_WONDER));
-                // Sans fiche, une case donne la fiche commune : une ancienne fiche qui n'existe plus
-                // la donne aussi, et la neuve reste alors.
-                wr(plot + PLOT_RECORD, 0u16);
-                let shared = vcall(plot, PLOT_VT_RECORD);
-                wr(plot + PLOT_RECORD, old);
-                let record = vcall(plot, PLOT_VT_RECORD);
-                wr(plot + PLOT_RECORD, new);
-                if record == shared || record == fresh {
-                    domains(0, plot);
-                    r.masks += 1;
-                    continue;
-                }
-                let same = rd::<u32>(record + RECORD_DISTRICT) == ids[2]
-                    && rd::<u8>(record + RECORD_PLAYER) == player
-                    && rd::<u16>(record + RECORD_WONDER) == wonder;
-                wr(record + RECORD_IDS, ids);
-                wr(record + RECORD_PLAYER, player);
-                wr(record + RECORD_WONDER, wonder);
-                vcall(plot, PLOT_VT_RELEASE);
-                wr(plot + PLOT_RECORD, old);
-                r.kept += 1;
-                if !same {
-                    domains(0, plot);
-                    r.masks += 1;
-                }
-            }
-        }
-    }
-    r
-}
-
-/// Vide les propriétés des cases qui en ont : la lecture ne vide que celles que l'hôte a écrites.
-/// Rend les indices des cases vidées.
-unsafe fn clear_properties(vec: usize) -> Vec<usize> {
-    let (begin, n) = plots_of(vec);
-    let mut cleared = Vec::new();
-    for i in 0..n {
-        let props: usize = rd(begin + i * PLOT_SIZE + PLOT_PROPERTIES);
-        if props != 0 && rd::<u32>(props + PROPERTIES_COUNT) != 0 {
-            let clear: ReadFn = std::mem::transmute(rd::<usize>(rd::<usize>(props) + PROPERTIES_VT_CLEAR));
-            clear(props, 0);
-            cleared.push(i);
-        }
-    }
-    cleared
-}
-
-/// Parmi les cases vidées, celles qui le sont restées après la relecture (l'hôte n'en a pas).
-unsafe fn properties_left_empty(vec: usize, cleared: &[usize]) -> usize {
-    let (begin, n) = plots_of(vec);
-    cleared
-        .iter()
-        .filter(|&&i| {
-            let props: usize = if i < n { rd(begin + i * PLOT_SIZE + PLOT_PROPERTIES) } else { 0 };
-            i < n && (props == 0 || rd::<u32>(props + PROPERTIES_COUNT) == 0)
-        })
-        .count()
 }
 
 unsafe extern "system-unwind" fn plots_read_hook(var: usize, stream: usize) -> usize {
@@ -1093,7 +912,7 @@ unsafe extern "system-unwind" fn plots_read_hook(var: usize, stream: usize) -> u
     let vec = var + VAR_VALUE;
     let on = ON.load(Ordering::Relaxed);
     let before = if on { records_before(vec) } else { Vec::new() };
-    let cleared = if on { clear_properties(vec) } else { Vec::new() };
+    let cleared = if on { clear_properties(vec, &MAP_LAYOUT) } else { Vec::new() };
     let r = read(stream, vec);
     let removed = properties_left_empty(vec, &cleared);
     if removed != 0 {
@@ -1101,7 +920,7 @@ unsafe extern "system-unwind" fn plots_read_hook(var: usize, stream: usize) -> u
     }
     if !before.is_empty() {
         let domains: DomainsFn = std::mem::transmute(global(PLOT_DOMAINS.address));
-        let k = keep_records(vec, &before, domains);
+        let k = keep_records(vec, &before, &MAP_LAYOUT, |plot| domains(0, plot));
         say(format!(
             "re-read: map plots: {} record(s) kept, {} domain mask(s) computed again, {} record(s) released",
             k.kept, k.masks, k.released
@@ -1163,39 +982,29 @@ unsafe extern "system-unwind" fn settle_read_hook(var: usize, stream: usize) -> 
     r
 }
 
-/// Les listes que l'IA `ai` a activées, dans leur ordre, et ce que passe chaque ajout ; aucune sans IA.
+/// Les listes que l'IA `ai` a activées (règle commune), et ce que passe chaque ajout.
 unsafe fn active_lists(ai: usize) -> (Vec<i32>, i32) {
-    if ai == 0 {
-        return (Vec::new(), 0);
-    }
-    let lists = ai + AI_ACTIVE_LISTS + VAR_VALUE;
-    let (data, n): (usize, u32) = (rd(lists), rd(lists + ACTIVE_LISTS_COUNT));
-    if data == 0 {
-        return (Vec::new(), 0);
-    }
-    ((0..n as usize).map(|i| rd::<i32>(data + i * 4)).filter(|&l| l >= 0).collect(), rd(ai + AI_LIST_ARG))
+    regle::active_lists(ai, &LAYOUT)
 }
 
 /// Ajoute au planificateur relu, dans leur ordre, les listes que l'IA de son joueur a activées, comme
 /// le fait l'activation de chacune (base : celle de la partie) ; le nombre de listes ajoutées.
 unsafe fn add_active_lists(planner: usize, base: usize, add: ListAddFn, add_plots: ListAddFn) -> usize {
-    let (lists, arg) = active_lists(rd(planner + PLANNER_AI));
-    for &list in &lists {
-        for (at, table) in PLANNER_LISTS {
-            add(base + table, planner + at, list, arg);
+    let [a, b, c] = PLANNER_LISTS.map(|(at, table)| (base + table, planner + at));
+    let plots = (base + PLANNER_PLOTS.1, planner + PLANNER_PLOTS.0);
+    regle::add_lists(rd(planner + PLANNER_AI), &LAYOUT, &[a, b, c, plots], |rank, table, own, list, arg| {
+        if rank < PLANNER_LISTS.len() {
+            add(table, own, list, arg)
+        } else {
+            add_plots(table, own, list, arg)
         }
-        add_plots(base + PLANNER_PLOTS.1, planner + PLANNER_PLOTS.0, list, arg);
-    }
-    lists.len()
+    })
 }
 
 /// De même pour le gestionnaire de victoire relu et sa seule liste.
 unsafe fn add_victory_lists(manager: usize, base: usize, add: ListAddFn) -> usize {
-    let (lists, arg) = active_lists(rd(manager + VICTORY_AI));
-    for &list in &lists {
-        add(base + VICTORY_LIST.1, manager + VICTORY_LIST.0, list, arg);
-    }
-    lists.len()
+    let list = (base + VICTORY_LIST.1, manager + VICTORY_LIST.0);
+    regle::add_lists(rd(manager + VICTORY_AI), &LAYOUT, &[list], |_, table, own, list, arg| add(table, own, list, arg))
 }
 
 /// Les victoires du jeu, dans leur ordre ; aucune sans données de jeu.
@@ -1205,69 +1014,14 @@ unsafe fn victories() -> Vec<usize> {
     if data == 0 {
         return Vec::new();
     }
-    let (begin, end): (usize, usize) = (rd(data + DATA_VICTORIES), rd(data + DATA_VICTORIES + 8));
-    if begin == 0 || end < begin || (end - begin) / 8 > MAX_VICTORIES {
-        return Vec::new();
-    }
-    (0..(end - begin) / 8).map(|i| rd::<usize>(begin + 8 * i)).collect()
-}
-
-/// Les `n` octets des victoires que le gestionnaire poursuit.
-unsafe fn pursued(manager: usize, n: usize) -> Vec<u8> {
-    let flags: usize = rd(manager + VICTORY_PURSUED);
-    (0..n).map(|i| if flags != 0 { rd::<u8>(flags + i) } else { 0 }).collect()
-}
-
-/// Les cases du gestionnaire que la mise en route ou l'arrêt d'une victoire écrit : son tour et les
-/// poids de ses entrées.
-unsafe fn victory_cells(manager: usize, victory: usize) -> Vec<usize> {
-    let mut cells = Vec::new();
-    let turns: usize = rd(manager + VICTORY_TURN);
-    if turns != 0 {
-        cells.push(turns + 4 * rd::<u32>(victory + VICTORY_ID) as usize);
-    }
-    let (begin, end): (usize, usize) = (rd(victory + VICTORY_ENTRIES), rd(victory + VICTORY_ENTRIES + 8));
-    if begin == 0 || end < begin {
-        return cells;
-    }
-    for at in (begin..end).step_by(8) {
-        let entry: usize = rd(at);
-        if entry == 0 {
-            continue;
-        }
-        for (target, weights) in VICTORY_WEIGHTS {
-            let (t, w): (usize, usize) = (rd(entry + target), rd(manager + weights));
-            if t != 0 && w != 0 {
-                cells.push(w + 4 * rd::<u32>(t + VICTORY_ID) as usize);
-            }
-        }
-    }
-    cells
+    regle::victories_of(data + DATA_VICTORIES)
 }
 
 /// Après une relecture : chaque victoire que le gestionnaire poursuit désormais, ou plus, est mise en
 /// route ou arrêtée par le jeu, sans annonce, et les cases que ces appels écrivent dans le
 /// gestionnaire reprennent les valeurs lues. Rend le nombre de victoires mises en route et arrêtées.
 unsafe fn follow_victories(manager: usize, victories: &[usize], before: &[u8], on: VictoryFn, off: VictoryFn) -> (usize, usize) {
-    let after = pursued(manager, victories.len());
-    let (mut started, mut stopped) = (0, 0);
-    for (i, &victory) in victories.iter().enumerate() {
-        if victory == 0 || (before[i] != 0) == (after[i] != 0) {
-            continue;
-        }
-        let kept: Vec<(usize, i32)> = victory_cells(manager, victory).into_iter().map(|c| (c, rd::<i32>(c))).collect();
-        if after[i] != 0 {
-            on(manager, victory, 0);
-            started += 1;
-        } else {
-            off(manager, victory, 0);
-            stopped += 1;
-        }
-        for (cell, value) in kept {
-            wr(cell, value);
-        }
-    }
-    (started, stopped)
+    regle::follow_victories(manager, victories, before, |victory, start| if start { on(manager, victory, 0) } else { off(manager, victory, 0) })
 }
 
 unsafe extern "system-unwind" fn victory_read_hook(var: usize, stream: usize) -> usize {
@@ -1309,23 +1063,6 @@ unsafe extern "system-unwind" fn victory_read_hook(var: usize, stream: usize) ->
         }
     }
     r
-}
-
-/// Score d'ère que les moments de l'ère `era` donnent à chaque joueur (vecteur {début, fin}).
-unsafe fn moment_scores(moments: usize, era: i32) -> [i32; PLAYERS] {
-    let mut scores = [0; PLAYERS];
-    let (begin, end): (usize, usize) = (rd(moments), rd(moments + 8));
-    if begin == 0 || end <= begin {
-        return scores;
-    }
-    for i in 0..(end - begin) / MOMENT_SIZE {
-        let m = begin + i * MOMENT_SIZE;
-        let player: i32 = rd(m + MOMENT_PLAYER);
-        if (0..PLAYERS as i32).contains(&player) && rd::<i32>(m + MOMENT_ERA) == era {
-            scores[player as usize] += rd::<i32>(m + MOMENT_SCORE);
-        }
-    }
-    scores
 }
 
 unsafe extern "system-unwind" fn moments_read_hook(var: usize, stream: usize) -> usize {
@@ -1415,40 +1152,6 @@ unsafe fn revive(var: usize, ret: usize) {
     say(format!("re-read: player {id} alive again (delta read): the game revived it"));
 }
 
-/// L'IA du joueur d'un objet en service (`ai` : où il la tient ; `count` : le nombre d'entrées d'une
-/// table que sa mise en place remplit) ; 0 pour un objet neuf.
-unsafe fn in_service(obj: usize, ai: usize, count: usize) -> usize {
-    let at: usize = rd(obj + ai);
-    if at != 0 && rd::<u32>(obj + count) != 0 {
-        at
-    } else {
-        0
-    }
-}
-
-/// Retient pour la lecture qui commence l'objet en service et son IA (0 : aucun) : sa remise à neuf
-/// sera sautée si elle se fait pour la même IA.
-fn keep_during_read(obj: usize, ai: usize) {
-    KEPT_AI.store(ai, Ordering::Relaxed);
-    KEPT.store(if ai != 0 { obj } else { 0 }, Ordering::Relaxed);
-    RESET_SKIPPED.store(false, Ordering::Relaxed);
-}
-
-/// La remise à neuf de `obj` pour `ai` est-elle à sauter ? Elle l'est alors.
-fn skip_reset(obj: usize, ai: usize) -> bool {
-    let skip = obj != 0 && obj == KEPT.load(Ordering::Relaxed) && ai == KEPT_AI.load(Ordering::Relaxed);
-    if skip {
-        RESET_SKIPPED.store(true, Ordering::Relaxed);
-    }
-    skip
-}
-
-/// Fin de la lecture : la remise à neuf a-t-elle été sautée ?
-fn reset_skipped() -> bool {
-    KEPT.store(0, Ordering::Relaxed);
-    RESET_SKIPPED.swap(false, Ordering::Relaxed)
-}
-
 unsafe extern "system-unwind" fn planner_read_hook(var: usize, stream: usize) -> usize {
     let read: ReadFn = std::mem::transmute(read_behind(&PLANNER_READ));
     let planner = var + VAR_VALUE;
@@ -1493,66 +1196,10 @@ unsafe extern "system-unwind" fn victory_reset_hook(manager: usize, ai: usize) {
     }
 }
 
-/// Ce qu'une entrée de l'arbre tient de la mise en place : son joueur et ses listes, dont elle cède la
-/// mémoire.
-struct Unlocks {
-    tech: u32,
-    player: usize,
-    lists: [[u8; LIST_SIZE]; 2],
-}
-
-/// Prend aux entrées en place leur joueur et leurs listes : la lecture ne libère plus rien d'elles.
-unsafe fn take_unlocks(vec: usize) -> Vec<Option<Unlocks>> {
-    let (begin, n): (usize, u32) = (rd(vec), rd(vec + TREE_COUNT));
-    if begin == 0 {
-        return Vec::new();
-    }
-    (0..n as usize)
-        .map(|i| {
-            let e = begin + i * TREE_ENTRY_SIZE;
-            let u = Unlocks { tech: rd(e + TREE_TECH), player: rd(e + TREE_PLAYER), lists: TREE_LISTS.map(|o| rd(e + o)) };
-            for o in TREE_LISTS {
-                wr(e + o, [0u8; LIST_SIZE]);
-            }
-            Some(u)
-        })
-        .collect()
-}
-
 /// Rend à chaque entrée relue, encore sans liste, celles de l'entrée en place de même technologie, puis
 /// libère celles qui restent : (entrées servies, listes libérées).
-unsafe fn give_unlocks(vec: usize, mut kept: Vec<Option<Unlocks>>, free: unsafe extern "C" fn(usize)) -> (usize, usize) {
-    let (begin, n): (usize, u32) = (rd(vec), rd(vec + TREE_COUNT));
-    let mut given = 0;
-    for i in 0..if begin == 0 { 0 } else { n as usize } {
-        let e = begin + i * TREE_ENTRY_SIZE;
-        if TREE_LISTS.iter().any(|&o| rd::<usize>(e + o) != 0) {
-            continue;
-        }
-        let tech: u32 = rd(e + TREE_TECH);
-        // Même rang d'abord : chaque côté a une entrée par technologie, dans le même ordre.
-        let same = |k: &Option<Unlocks>| k.as_ref().is_some_and(|k| k.tech == tech);
-        let at = if kept.get(i).is_some_and(same) { Some(i) } else { kept.iter().position(same) };
-        let Some(u) = at.and_then(|j| kept[j].take()) else { continue };
-        for (o, list) in TREE_LISTS.iter().zip(u.lists) {
-            wr(e + o, list);
-        }
-        if rd::<usize>(e + TREE_PLAYER) == 0 {
-            wr(e + TREE_PLAYER, u.player);
-        }
-        given += 1;
-    }
-    let mut freed = 0;
-    for u in kept.into_iter().flatten() {
-        for list in u.lists {
-            let data = usize::from_le_bytes(list[..8].try_into().unwrap());
-            if data != 0 {
-                free(data);
-                freed += 1;
-            }
-        }
-    }
-    (given, freed)
+unsafe fn give_unlocks(vec: usize, kept: Vec<Option<Unlocks>>, free: unsafe extern "C" fn(usize)) -> (usize, usize) {
+    regle::give_unlocks(vec, kept, |list| free(list))
 }
 
 unsafe extern "system-unwind" fn tree_read_hook(var: usize, stream: usize) -> usize {
@@ -1564,78 +1211,6 @@ unsafe extern "system-unwind" fn tree_read_hook(var: usize, stream: usize) -> us
     if !kept.is_empty() {
         let (given, freed) = give_unlocks(vec, kept, std::mem::transmute::<usize, unsafe extern "C" fn(usize)>(free));
         say(format!("re-read: research tree: {given} tech(s) kept the units and buildings they unlock, {freed} list(s) without their tech freed"));
-    }
-    r
-}
-
-/// Couches de la carte (clé, couche), mises de côté : le vecteur est laissé vide pour la relecture.
-unsafe fn take_layers(value: usize) -> Vec<(u32, usize)> {
-    let (data, n): (usize, u32) = (rd(value + LAYERS), rd(value + LAYERS_COUNT));
-    let v: Vec<(u32, usize)> =
-        (0..n as usize).map(|i| (rd(data + i * LAYER_PAIR), rd(data + i * LAYER_PAIR + 8))).collect();
-    wr(value + LAYERS_COUNT, 0u32);
-    v
-}
-
-/// Une couche sans aucune unité.
-unsafe fn layer_empty(layer: usize) -> bool {
-    let n = rd::<u32>(layer) as usize * rd::<u32>(layer + 4) as usize;
-    let cells: usize = rd(layer + LAYER_CELLS);
-    cells == 0
-        || (0..n).all(|i| {
-            let cell: usize = rd(cells + i * 8);
-            cell == 0 || rd::<u32>(cell + CELL_UNITS) == 0
-        })
-}
-
-/// Ce qu'a donné `give_layers` : couches reprises, dans un autre ordre qu'avant, libérées, gardées en plus.
-#[derive(Debug, Default, PartialEq)]
-struct Layers {
-    kept: usize,
-    moved: bool,
-    dropped: usize,
-    extra: usize,
-}
-
-/// Après la relecture des couches, dans l'ordre de l'hôte : chacune reprend la place de celle du
-/// client de même clé, qui reçoit son contenu, et la neuve est libérée. Une couche que l'hôte n'a pas
-/// est libérée si elle est vide, gardée à la fin sinon.
-unsafe fn give_layers(value: usize, old: &[(u32, usize)], drop: impl Fn(usize), grow: impl Fn(usize, u32)) -> Layers {
-    let mut r = Layers::default();
-    let (data, n): (usize, u32) = (rd(value + LAYERS), rd(value + LAYERS_COUNT));
-    let mut read = Vec::new();
-    let mut places = Vec::new();
-    for i in 0..n as usize {
-        let at = data + i * LAYER_PAIR;
-        let (key, fresh): (u32, usize) = (rd(at), rd(at + 8));
-        read.push(key);
-        if let Some(j) = old.iter().position(|&(k, _)| k == key) {
-            let kept = old[j].1;
-            let (a, b): ([u8; LAYER_SIZE], [u8; LAYER_SIZE]) = (rd(kept), rd(fresh));
-            wr(kept, b);
-            wr(fresh, a);
-            drop(fresh);
-            wr(at + 8, kept);
-            places.push(j);
-            r.kept += 1;
-        }
-    }
-    r.moved = places.windows(2).any(|w| w[0] > w[1]);
-    for &(key, layer) in old.iter().filter(|(k, _)| !read.contains(k)) {
-        if layer_empty(layer) {
-            drop(layer);
-            r.dropped += 1;
-            continue;
-        }
-        let count: u32 = rd(value + LAYERS_COUNT);
-        if count >= rd::<u32>(value + LAYERS_CAPACITY) {
-            grow(value + LAYERS, count + 1);
-        }
-        let at = rd::<usize>(value + LAYERS) + count as usize * LAYER_PAIR;
-        wr(at, key);
-        wr(at + 8, layer);
-        wr(value + LAYERS_COUNT, count + 1);
-        r.extra += 1;
     }
     r
 }
@@ -1683,15 +1258,13 @@ unsafe extern "system-unwind" fn revealed_read_hook(var: usize, stream: usize) -
     let r = read(stream, vec);
     if let (false, Some(player)) = (before.is_empty(), player) {
         let after = bytes_of(vec);
-        let lost = before.iter().zip(&after).filter(|(b, a)| **b != 0 && **a == 0).count();
+        let (lost, found) = revealed_changes(&before, &after);
         if lost != 0 {
             HIDDEN.fetch_or(1 << player, Ordering::Relaxed);
             say(format!(
                 "re-read: revealed plots of player {player}: {lost} the host has not found, their city AI evaluations will be forgotten"
             ));
         }
-        let found: Vec<u32> =
-            before.iter().zip(&after).enumerate().filter(|(_, (b, a))| **b == 0 && **a != 0).map(|(i, _)| i as u32).collect();
         if !found.is_empty() {
             if let Some(given) = name_found(player, &found).filter(|&n| n != 0) {
                 say(format!(
@@ -1722,7 +1295,7 @@ unsafe extern "system-unwind" fn city_plot_eval_hook(entry: usize, rank: usize) 
 /// La case (x, y) est-elle découverte par ce joueur, comme la lit le jugement d'une case ? None si
 /// sa visibilité ou la case manquent.
 unsafe fn plot_revealed(player: i16, x: i32, y: i32) -> Option<bool> {
-    revealed_in(visibility_of(player)?, x, y)
+    revealed_in(visibility_of(player)?, x, y, &MAP_LAYOUT)
 }
 
 /// Visibilité d'un joueur (0 à 63), celle que lit le jugement d'une case. None sans partie ou sans
@@ -1748,48 +1321,14 @@ unsafe fn visibility_of(player: i16) -> Option<usize> {
 /// Joueur dont cette variable est `m_pbPlayerRevealed`, d'après la clé de son archive ; None pour
 /// une autre variable de la même classe. La visibilité de ce joueur tient la variable en `+0x128`
 /// (constructeur de `Visibility::Instance`, `180355c10`, mêmes champs en 1.0.12.74), donc sa
-/// valeur en `VISIBILITY_REVEALED`.
+/// valeur en `visibilite_decouvertes`.
 unsafe fn revealed_owner(var: usize) -> Option<i16> {
     let archive: usize = rd(var + VAR_ARCHIVE);
     if archive == 0 {
         return None;
     }
     let player = rd::<u64>(archive + ARCHIVE_KEY) as u16 as i16;
-    visibility_of(player).filter(|&v| is_revealed_of(var, v)).map(|_| player)
-}
-
-/// La variable est-elle les cases découvertes de cette visibilité ?
-fn is_revealed_of(var: usize, visibility: usize) -> bool {
-    visibility != 0 && var + VAR_VALUE == visibility + VISIBILITY_REVEALED
-}
-
-/// Octet de la case (x, y) dans les cases découvertes d'une visibilité (ligne par ligne, de la
-/// largeur de la carte). None hors de la carte.
-unsafe fn revealed_in(visibility: usize, x: i32, y: i32) -> Option<bool> {
-    let width = rd::<i32>(visibility + VISIBILITY_WIDTH);
-    let (data, n): (usize, u32) = (rd(visibility + VISIBILITY_REVEALED), rd(visibility + VISIBILITY_REVEALED + BYTES_COUNT));
-    if data == 0 || x < 0 || y < 0 || x >= width {
-        return None;
-    }
-    let i = y as usize * width as usize + x as usize;
-    (i < n as usize).then(|| rd::<u8>(data + i) != 0)
-}
-
-/// Rend à une entrée ce qu'elle avait avant son premier jugement (`1803ee560`) : ce que le jugement
-/// pose, sauf sa case, qu'il recopie seulement (ses notes sont dans l'archive, que le delta répare).
-unsafe fn forget_plot(entry: usize) {
-    wr(entry + ENTRY_RESOURCE, -1i32);
-    wr(entry + ENTRY_FEATURE, -1i32);
-    std::ptr::write_bytes((entry + ENTRY_FLAGS) as *mut u8, 0, ENTRY_FLAGS_LEN);
-}
-
-/// Octets d'un vecteur {début, capacité, nombre}.
-unsafe fn bytes_of(vec: usize) -> Vec<u8> {
-    let (data, n): (usize, u32) = (rd(vec), rd(vec + BYTES_COUNT));
-    if data == 0 {
-        return Vec::new();
-    }
-    std::slice::from_raw_parts(data as *const u8, n as usize).to_vec()
+    visibility_of(player).filter(|&v| is_revealed_of(var, v, &MAP_LAYOUT)).map(|_| player)
 }
 
 /// Les noms que la découverte de ces cases a fait donner chez l'hôte (`18037ba80`) : chaque fleuve
@@ -1823,48 +1362,31 @@ unsafe fn name_found(player: i16, plots: &[u32]) -> Option<u32> {
     let (rivers, places, names) = (get(&RIVERS_GET), get(&PLACES_GET), get(&NAMES_GET));
     let is_empty = IS_EMPTY.load(Ordering::Relaxed);
     let plot_at: PlotFn = std::mem::transmute(rd::<usize>(rd::<usize>(map) + MAP_VT_PLOT));
-    let random = game + GAME_SYNC_RANDOM;
-    let mut given = 0u32;
-    for &i in plots {
-        let plot = plot_at(map, i);
-        if plot == 0 {
-            continue;
-        }
-        let saved: u64 = rd(random);
-        if rivers != 0 && rd::<i8>(plot + PLOT_RIVER) > 0 {
-            std::mem::transmute::<usize, RiversFn>(global(RIVERS_NAME.address))(rivers, i, civ);
-        }
-        if places != 0 && names != 0 && is_empty != 0 {
-            let at = [rd::<i16>(plot + PLOT_X) as i32, rd::<i16>(plot + PLOT_Y) as i32];
-            let place = std::mem::transmute::<usize, PlaceAtFn>(global(PLACE_AT.address))(places, &at);
-            if place != 0 && std::mem::transmute::<usize, TestFn>(is_empty)(place + PLACE_NAME_TEXT) != 0 {
-                std::mem::transmute::<usize, PlaceNameFn>(global(PLACE_NAME.address))(names, place, i, civ);
+    let given = give_names(
+        plots,
+        game + GAME_SYNC_RANDOM,
+        |i| plot_at(map, i),
+        |i| {
+            if rivers != 0 {
+                std::mem::transmute::<usize, RiversFn>(global(RIVERS_NAME.address))(rivers, i, civ);
             }
-        }
-        let now: u64 = rd(random);
-        if now != saved {
-            given += ((now >> 32) as u32).wrapping_sub((saved >> 32) as u32);
-            wr(random, saved);
-        }
-    }
+        },
+        |i, at| {
+            if places != 0 && names != 0 && is_empty != 0 {
+                let place = std::mem::transmute::<usize, PlaceAtFn>(global(PLACE_AT.address))(places, &at);
+                if place != 0 && std::mem::transmute::<usize, TestFn>(is_empty)(place + PLACE_NAME_TEXT) != 0 {
+                    std::mem::transmute::<usize, PlaceNameFn>(global(PLACE_NAME.address))(names, place, i, civ);
+                }
+            }
+        },
+    );
     Some(given)
 }
 
-/// Ce que fait le chargement d'une partie à la fin de la lecture d'une opération : chaque équipe
-/// reçoit le joueur de l'opération et la définition de même rang. Nombre d'équipes liées ; None si
-/// l'opération n'a pas de joueur.
+/// Lie les équipes d'une opération à son joueur et à leurs définitions, comme le chargement (règle
+/// commune) ; None sans joueur.
 unsafe fn link_teams(op: usize) -> Option<usize> {
-    let player: usize = rd(op + OP_PLAYER);
-    if player == 0 {
-        return None;
-    }
-    let (defs, teams): (usize, usize) = (rd(op + OP_DEFS), rd(op + OP_TEAMS));
-    let n = rd::<u32>(op + OP_TEAM_COUNT).min(rd::<u32>(op + OP_DEF_COUNT)) as usize;
-    for i in 0..n {
-        wr(teams + i * OP_TEAM_SIZE, player);
-        wr(teams + i * OP_TEAM_SIZE + 8, defs + i * OP_DEF_SIZE);
-    }
-    Some(n)
+    regle::link_teams(op, &LAYOUT)
 }
 
 /// DeltaDesyncCallback de `AI::Operation.m_teams`, entrée par son relais une fois l'opération
@@ -2041,6 +1563,9 @@ pub unsafe fn on_proxy_unload() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::relecture_carte_regle::*;
+    use crate::relecture_ia_regle::tests::teams_are_linked;
+    use crate::relecture_ia_regle::{TREE_ENTRY_SIZE, TREE_LISTS, TREE_TECH, VICTORY_PURSUED};
 
     /// Chaque site a ses octets attendus dans le GameCore installé, quel que soit son build (test
     /// sauté sans lui).
@@ -2136,8 +1661,8 @@ mod tests {
     #[test]
     fn plot_records_are_kept() {
         let mut vt = [0usize; 0x20];
-        vt[PLOT_VT_RECORD / 8] = fake_record as *const () as usize;
-        vt[PLOT_VT_RELEASE / 8] = fake_release as *const () as usize;
+        vt[MAP_LAYOUT.case_fiche / 8] = fake_record as *const () as usize;
+        vt[MAP_LAYOUT.case_rendre / 8] = fake_release as *const () as usize;
         // 0 : commune ; 1 à 3 : anciennes ; 4 à 7 : neuves.
         POOL.with_borrow_mut(|p| {
             *p = vec![
@@ -2170,7 +1695,7 @@ mod tests {
             for (i, r) in [4u16, 5, 0, 6, 0, 7, 0].into_iter().enumerate() {
                 wr(at(i), r);
             }
-            let r = keep_records(vec.as_ptr() as usize, &before, fake_domains);
+            let r = keep_records(vec.as_ptr() as usize, &before, &MAP_LAYOUT, |plot| fake_domains(0, plot));
             assert_eq!(r, Records { kept: 2, masks: 3, released: 1 });
             assert_eq!((0..7).map(|i| rd::<u16>(at(i))).collect::<Vec<_>>(), [1, 2, 0, 6, 0, 7, 0]);
         }
@@ -2193,7 +1718,7 @@ mod tests {
     #[test]
     fn plot_properties_are_cleared() {
         let mut vt = [0usize; 0x30];
-        vt[PROPERTIES_VT_CLEAR / 8] = fake_clear as *const () as usize;
+        vt[MAP_LAYOUT.proprietes_vider / 8] = fake_clear as *const () as usize;
         let mut props = vec![[0u8; 0x58]; 3];
         for (p, n) in props.iter_mut().zip([2u32, 0, 1]) {
             p[..8].copy_from_slice(&(vt.as_ptr() as usize).to_le_bytes());
@@ -2209,7 +1734,7 @@ mod tests {
         let begin = plots.as_mut_ptr() as usize;
         let vec = [begin, begin + 4 * PLOT_SIZE, begin + 4 * PLOT_SIZE];
         unsafe {
-            let cleared = clear_properties(vec.as_ptr() as usize);
+            let cleared = clear_properties(vec.as_ptr() as usize, &MAP_LAYOUT);
             assert_eq!(cleared, [1, 3]);
             assert!(addrs.iter().all(|&a| rd::<u32>(a + PROPERTIES_COUNT) == 0));
             // L'hôte en a écrit pour la case 1, pas pour la 3.
@@ -2226,18 +1751,19 @@ mod tests {
         let mut revealed = [0u8; 12];
         revealed[1 * 4 + 2] = 1;
         let mut visibility = [0u8; 0x150];
-        visibility[VISIBILITY_WIDTH..VISIBILITY_WIDTH + 4].copy_from_slice(&4i32.to_le_bytes());
+        visibility[MAP_LAYOUT.visibilite_largeur..MAP_LAYOUT.visibilite_largeur + 4].copy_from_slice(&4i32.to_le_bytes());
         let data = revealed.as_ptr() as usize;
-        visibility[VISIBILITY_REVEALED..VISIBILITY_REVEALED + 8].copy_from_slice(&data.to_le_bytes());
-        let n = VISIBILITY_REVEALED + BYTES_COUNT;
+        let at = MAP_LAYOUT.visibilite_decouvertes;
+        visibility[at..at + 8].copy_from_slice(&data.to_le_bytes());
+        let n = at + BYTES_COUNT;
         visibility[n..n + 4].copy_from_slice(&12u32.to_le_bytes());
         let v = visibility.as_ptr() as usize;
         unsafe {
-            assert_eq!(revealed_in(v, 2, 1), Some(true));
-            assert_eq!(revealed_in(v, 1, 2), Some(false));
-            assert_eq!(revealed_in(v, 4, 0), None, "au-delà de la largeur");
-            assert_eq!(revealed_in(v, 0, 3), None, "au-delà de la hauteur");
-            assert_eq!(revealed_in(v, -1, 0), None);
+            assert_eq!(revealed_in(v, 2, 1, &MAP_LAYOUT), Some(true));
+            assert_eq!(revealed_in(v, 1, 2, &MAP_LAYOUT), Some(false));
+            assert_eq!(revealed_in(v, 4, 0, &MAP_LAYOUT), None, "au-delà de la largeur");
+            assert_eq!(revealed_in(v, 0, 3, &MAP_LAYOUT), None, "au-delà de la hauteur");
+            assert_eq!(revealed_in(v, -1, 0, &MAP_LAYOUT), None);
         }
         // Entrée jugée : ressource 3, caractéristique 5, tous ses drapeaux posés.
         let mut entry = [0u8; 0x78];
@@ -2414,39 +1940,6 @@ mod tests {
         ADDS.with_borrow(|a| assert_eq!(*a, [each(12), each(3)].concat()));
     }
 
-    /// Un planificateur ou un gestionnaire de victoire en service (une IA, une table non vide) garde ce
-    /// que sa mise en place a rempli quand un delta le relit pour la même IA ; un objet neuf n'est pas
-    /// en service, et la remise à neuf d'un autre objet ou pour une autre IA n'est pas sautée.
-    #[test]
-    fn objects_in_service_keep_their_tables() {
-        let mut planner = [0u8; 0x70];
-        let mut manager = [0u8; 0xc0];
-        let (p, m) = (planner.as_mut_ptr() as usize, manager.as_mut_ptr() as usize);
-        unsafe {
-            assert_eq!(in_service(p, PLANNER_AI, PLANNER_PLOTS_COUNT), 0, "neuf");
-            wr(p + PLANNER_AI, 0x5000usize);
-            assert_eq!(in_service(p, PLANNER_AI, PLANNER_PLOTS_COUNT), 0, "table des cases vide");
-            wr(p + PLANNER_PLOTS_COUNT, 12u32);
-            assert_eq!(in_service(p, PLANNER_AI, PLANNER_PLOTS_COUNT), 0x5000);
-            wr(m + VICTORY_AI, 0x6000usize);
-            assert_eq!(in_service(m, VICTORY_AI, VICTORY_LIST_COUNT), 0, "liste vide");
-            wr(m + VICTORY_LIST_COUNT, 30u32);
-            assert_eq!(in_service(m, VICTORY_AI, VICTORY_LIST_COUNT), 0x6000);
-        }
-        // Lecture d'un objet neuf : rien n'est sauté.
-        keep_during_read(p, 0);
-        assert!(!skip_reset(p, 0));
-        assert!(!reset_skipped());
-        // Lecture du planificateur en service : sa seule remise à neuf, pour la même IA, est sautée.
-        keep_during_read(p, 0x5000);
-        assert!(!skip_reset(p, 0x7000), "autre IA");
-        assert!(!skip_reset(m, 0x5000), "autre objet");
-        assert!(skip_reset(p, 0x5000));
-        assert!(reset_skipped());
-        assert!(!skip_reset(p, 0x5000), "après la lecture");
-        assert!(!reset_skipped());
-    }
-
     /// Le gestionnaire de victoire relu reçoit de même les listes activées, dans sa seule liste.
     #[test]
     fn victory_manager_gets_its_active_lists_again() {
@@ -2474,68 +1967,27 @@ mod tests {
         static PURSUITS: std::cell::RefCell<Vec<(usize, usize, u8, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
-    /// Comme le jeu : la mise en route ajoute 5 aux poids de la victoire et note le tour ; l'arrêt les retire.
-    unsafe extern "system-unwind" fn fake_pursuit(manager: usize, victory: usize, announce: u8, on: bool) {
-        PURSUITS.with_borrow_mut(|p| p.push((manager, victory, announce, on)));
-        for cell in victory_cells(manager, victory) {
-            wr(cell, rd::<i32>(cell) + if on { 5 } else { -5 });
-        }
-    }
     unsafe extern "system-unwind" fn fake_on(manager: usize, victory: usize, announce: u8) {
-        fake_pursuit(manager, victory, announce, true)
+        PURSUITS.with_borrow_mut(|p| p.push((manager, victory, announce, true)));
     }
     unsafe extern "system-unwind" fn fake_off(manager: usize, victory: usize, announce: u8) {
-        fake_pursuit(manager, victory, announce, false)
+        PURSUITS.with_borrow_mut(|p| p.push((manager, victory, announce, false)));
     }
 
-    /// Une victoire que la relecture met en route ou arrête l'est par le jeu, sans annonce ; les cases
-    /// que l'appel écrit dans le gestionnaire gardent les valeurs lues.
+    /// Une victoire que la relecture met en route ou arrête l'est par le jeu, sans annonce (la règle a ses
+    /// propres tests dans relecture_ia_regle.rs).
     #[test]
-    fn victory_pursuits_follow_the_read() {
+    fn victory_pursuits_go_through_the_game() {
         let mut manager = [0u8; 0x100];
-        let (mut flags, mut turns, mut w50, mut wd8) = ([0u8; 3], [100i32; 3], [10i32; 4], [20i32; 4]);
+        let flags = [1u8, 0, 1];
+        let victories = [[0u8; 0x80]; 3];
+        let all: Vec<usize> = victories.iter().map(|v| v.as_ptr() as usize).collect();
         let at = manager.as_mut_ptr() as usize;
-        // Cibles des entrées (numéro en +0x14), entrées (+0x50, +0x58), victoires (numéro, entrées).
-        let mut targets = [[0u8; 0x18]; 4];
-        for (k, t) in targets.iter_mut().enumerate() {
-            t[0x14] = k as u8;
-        }
-        let tp = |k: usize| targets[k].as_ptr() as usize;
-        let mut entries = [[0u8; 0x60]; 2];
-        let mut victories = [[0u8; 0x80]; 3];
         unsafe {
-            let e0 = entries[0].as_mut_ptr() as usize;
-            wr(e0 + 0x50, tp(1));
-            wr(e0 + 0x58, tp(2));
-            let e1 = entries[1].as_mut_ptr() as usize;
-            wr(e1 + 0x58, tp(3));
-            let list = [e0, e1];
-            for (k, v) in victories.iter_mut().enumerate() {
-                let v = v.as_mut_ptr() as usize;
-                wr::<u32>(v + VICTORY_ID, k as u32);
-                if k > 0 {
-                    wr(v + VICTORY_ENTRIES, [list.as_ptr() as usize, list.as_ptr() as usize + 8 * k]);
-                }
-            }
-            wr(at + VICTORY_PURSUED, flags.as_mut_ptr() as usize);
-            wr(at + VICTORY_TURN, turns.as_mut_ptr() as usize);
-            wr(at + 0xc0, w50.as_mut_ptr() as usize);
-            wr(at + 0xd8, wd8.as_mut_ptr() as usize);
-            let all: Vec<usize> = victories.iter().map(|v| v.as_ptr() as usize).collect();
-            assert_eq!(victory_cells(at, all[0]), [turns.as_ptr() as usize]);
-            assert_eq!(victory_cells(at, all[2]).len(), 4, "turn, 1 and 2 of the first entry, 3 of the second");
-            PURSUITS.with_borrow_mut(|p| p.clear());
-            // Avant : victoires 0 et 1 poursuivies ; la relecture arrête la 1 et met en route la 2.
-            let before = [1u8, 1, 0];
-            flags = [1, 0, 1];
-            let read = (turns, w50, wd8);
-            assert_eq!(follow_victories(at, &all, &before, fake_on, fake_off), (1, 1));
-            assert_eq!((turns, w50, wd8), read, "the manager keeps what was read");
-            assert_eq!(flags, [1, 0, 1]);
-            PURSUITS.with_borrow(|p| assert_eq!(*p, [(at, all[1], 0, false), (at, all[2], 0, true)]));
-            // Rien de changé : aucun appel.
-            assert_eq!(follow_victories(at, &all, &flags.clone(), fake_on, fake_off), (0, 0));
+            wr(at + VICTORY_PURSUED, flags.as_ptr() as usize);
+            assert_eq!(follow_victories(at, &all, &[1, 1, 0], fake_on, fake_off), (1, 1));
         }
+        PURSUITS.with_borrow(|p| assert_eq!(*p, [(at, all[1], 0, false), (at, all[2], 0, true)]));
     }
 
     /// Le relais saute au trampoline quand l'octet de décision est nul, à la reprise sinon.
@@ -2573,72 +2025,29 @@ mod tests {
         FREED_LISTS.with_borrow_mut(|f| f.push(p));
     }
 
-    /// Les entrées relues reprennent le joueur et les listes de l'entrée de même technologie, au même
-    /// rang ou ailleurs ; une liste sans entrée est libérée, une entrée qui a déjà les siennes les garde.
+    /// Les listes d'une technologie disparue sont rendues au jeu (la règle a ses propres tests dans
+    /// relecture_ia_regle.rs).
     #[test]
-    fn research_tree_keeps_its_lists() {
-        let entry = |tech: u32, player: usize, lists: [usize; 2]| {
-            let mut e = [0u8; TREE_ENTRY_SIZE];
-            e[TREE_TECH..TREE_TECH + 4].copy_from_slice(&tech.to_le_bytes());
-            e[TREE_PLAYER..TREE_PLAYER + 8].copy_from_slice(&player.to_le_bytes());
-            for (o, l) in TREE_LISTS.iter().zip(lists) {
-                e[*o..*o + 8].copy_from_slice(&l.to_le_bytes());
-                e[*o + 8..*o + 12].copy_from_slice(&(l as u32 & 0xff).to_le_bytes());
-                e[*o + 0x10..*o + 0x14].copy_from_slice(&(l as u32 & 0xf).to_le_bytes());
-            }
-            e
-        };
-        let mut entries = vec![entry(7, 0x50, [0x1001, 0x1002]), entry(8, 0x50, [0x2001, 0]), entry(9, 0x50, [0x3001, 0x3002])];
-        let begin = entries.as_mut_ptr() as usize;
-        let vec = [begin, 0, 3];
-        let list = |i: usize, k: usize| unsafe { rd::<[u8; LIST_SIZE]>(begin + i * TREE_ENTRY_SIZE + TREE_LISTS[k]) };
+    fn research_tree_frees_what_is_left() {
+        let mut entry = [0u8; TREE_ENTRY_SIZE];
+        let at = entry.as_mut_ptr() as usize;
+        let vec = [at, 0, 1];
         unsafe {
+            wr(at + TREE_LISTS[0], 0x3001usize);
+            wr(at + TREE_LISTS[1], 0x3002usize);
             let kept = take_unlocks(vec.as_ptr() as usize);
-            assert_eq!(kept.len(), 3);
-            assert!((0..3).all(|i| list(i, 0) == [0; LIST_SIZE] && list(i, 1) == [0; LIST_SIZE]), "rien à libérer pour la lecture");
-            // Relues : 8 au premier rang, 7 au deuxième, 10 sans entrée en place, puis 9 qui a déjà ses listes.
-            entries[0] = entry(8, 0, [0, 0]);
-            entries[1] = entry(7, 0, [0, 0]);
-            entries[2] = entry(10, 0, [0, 0]);
-            entries.push(entry(9, 0, [0x4001, 0]));
-            let begin = entries.as_mut_ptr() as usize;
-            let vec = [begin, 0, 4];
-            assert_eq!(give_unlocks(vec.as_ptr() as usize, kept, fake_free), (2, 2));
-            let at = |i: usize| begin + i * TREE_ENTRY_SIZE;
-            assert_eq!(rd::<usize>(at(0) + TREE_LISTS[0]), 0x2001);
-            assert_eq!(rd::<u32>(at(0) + TREE_LISTS[0] + 8), 0x01);
-            assert_eq!(rd::<usize>(at(0) + TREE_PLAYER), 0x50);
-            assert_eq!((rd::<usize>(at(1) + TREE_LISTS[0]), rd::<usize>(at(1) + TREE_LISTS[1])), (0x1001, 0x1002));
-            assert_eq!((rd::<usize>(at(2) + TREE_LISTS[0]), rd::<usize>(at(2) + TREE_PLAYER)), (0, 0), "technologie sans entrée en place");
-            assert_eq!(rd::<usize>(at(3) + TREE_LISTS[0]), 0x4001, "listes de la relue gardées");
+            wr(at + TREE_TECH, 9u32);
+            assert_eq!(give_unlocks(vec.as_ptr() as usize, kept, fake_free), (0, 2));
         }
         FREED_LISTS.with_borrow(|f| assert_eq!(*f, [0x3001, 0x3002]));
     }
 
-    /// Chaque équipe relue reçoit le joueur et la définition de même rang ; sans joueur, rien.
+    /// Les équipes d'une opération, aux places de ce GameCore.
     #[test]
     fn operation_teams_are_linked() {
-        let defs = vec![[0u8; OP_DEF_SIZE]; 2];
-        let mut teams = vec![[0xAAu8; OP_TEAM_SIZE]; 3];
-        let mut op = vec![0u8; 0x170];
-        let at = op.as_mut_ptr() as usize;
-        let (d, t) = (defs.as_ptr() as usize, teams.as_mut_ptr() as usize);
-        unsafe {
-            wr(at + OP_DEFS, d);
-            wr(at + OP_DEF_COUNT, 2u32);
-            wr(at + OP_TEAMS, t);
-            wr(at + OP_TEAM_COUNT, 3u32);
-            assert_eq!(link_teams(at), None, "opération sans joueur");
-            assert_eq!(rd::<usize>(t), 0xAAAA_AAAA_AAAA_AAAA);
-            wr(at + OP_PLAYER, 0x1234usize);
-            assert_eq!(link_teams(at), Some(2), "plus d'équipes que de définitions : comme le chargement");
-            for i in 0..2 {
-                assert_eq!(rd::<usize>(t + i * OP_TEAM_SIZE), 0x1234);
-                assert_eq!(rd::<usize>(t + i * OP_TEAM_SIZE + 8), d + i * OP_DEF_SIZE);
-                assert_eq!(rd::<u8>(t + i * OP_TEAM_SIZE + 0x10), 0xAA, "données relues intactes");
-            }
-            assert_eq!(rd::<usize>(t + 2 * OP_TEAM_SIZE), 0xAAAA_AAAA_AAAA_AAAA);
-        }
+        unsafe { teams_are_linked(&LAYOUT, [OP_PLAYER, OP_DEFS, OP_TEAMS]) };
+        let op = vec![0u8; 0x170];
+        assert_eq!(unsafe { link_teams(op.as_ptr() as usize) }, None, "opération sans joueur");
     }
 
     /// Seule la variable des cases découvertes de la visibilité du joueur est suivie : une autre
@@ -2647,12 +2056,12 @@ mod tests {
     fn only_the_players_revealed_plots_are_followed() {
         let visibility = vec![0u8; 0x200];
         let v = visibility.as_ptr() as usize;
-        let revealed = v + VISIBILITY_REVEALED - VAR_VALUE;
+        let revealed = v + MAP_LAYOUT.visibilite_decouvertes - VAR_VALUE;
         assert_eq!(revealed - v, 0x128, "constructeur de Visibility::Instance");
-        assert!(is_revealed_of(revealed, v));
-        assert!(!is_revealed_of(revealed + 0x28, v), "autre variable de la visibilité");
+        assert!(is_revealed_of(revealed, v, &MAP_LAYOUT));
+        assert!(!is_revealed_of(revealed + 0x28, v, &MAP_LAYOUT), "autre variable de la visibilité");
         let other = vec![0u8; 0x200];
-        assert!(!is_revealed_of(other.as_ptr() as usize + 0x128, v), "même place dans un autre objet");
-        assert!(!is_revealed_of(revealed, 0), "joueur sans visibilité");
+        assert!(!is_revealed_of(other.as_ptr() as usize + 0x128, v, &MAP_LAYOUT), "même place dans un autre objet");
+        assert!(!is_revealed_of(revealed, 0, &MAP_LAYOUT), "joueur sans visibilité");
     }
 }

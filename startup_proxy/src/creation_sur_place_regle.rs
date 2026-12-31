@@ -1,8 +1,13 @@
-//! Les règles de `creation_sur_place.rs` qui ne dépendent pas du jeu : les types pris en charge, les
+//! Les règles de `creation_sur_place.rs` qui ne dépendent pas du jeu : le réglage, les types pris en charge, les
 //! clés, l'ordre des retraits et des créations, les compteurs de numéros et le suivi des contrôles
 //! ([`Historique`]).
 
 use std::collections::{HashMap, VecDeque};
+
+/// Le réglage `creation_sur_place` (dernière occurrence ; `on` par défaut).
+pub fn enabled(cfg: &str) -> bool {
+    cfg.lines().filter_map(|l| l.trim().strip_prefix("creation_sur_place=")).last().map(str::trim) != Some("off")
+}
 
 /// Au-delà, le rechargement complet est plus sûr. Les modificateurs comptent à part.
 pub(super) const MAX_OBJETS: usize = 64;
@@ -245,6 +250,13 @@ impl Historique {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn setting() {
+        assert!(enabled(""));
+        assert!(!enabled("creation_sur_place=off\n"));
+        assert!(enabled("creation_sur_place=off\ncreation_sur_place=on\n"));
+    }
 
     pub(crate) fn cle(joueur: u16, genre: u16, numero: u32) -> u64 {
         joueur as u64 | (genre as u64) << 16 | (numero as u64) << 32

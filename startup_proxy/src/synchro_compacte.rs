@@ -1,7 +1,8 @@
 //! Contrôle de synchro compact (`controle_compact=on`) et réparations compressées
 //! (`reparations_compressees=on`), on par défaut. Jeu 1.0.12.58, 1.0.12.74 et 1.0.12.54
 //! (Epic Games), exes DX11 et DX12, sites trouvés par motifs. Les règles indépendantes de l'exe (SHA-256, trames, esquisse, reconstruction) sont
-//! dans `synchro_compacte_regle.rs`.
+//! dans `synchro_compacte_regle.rs`, l'état des échanges et leur suite dans
+//! `synchro_compacte_echange.rs`, communs avec macOS (macos_synchro_compacte.rs).
 //!
 //! **Le contrôle d'origine.** À la fin d'un tour, chaque client envoie à l'hôte `NetGameSyncCheck` :
 //! une ligne par AutoArchive (clé, hachage, indices des variables modifiées), 230 Ko par client en
@@ -32,7 +33,7 @@
 //!   client renvoie sa dernière table : celle d'un contrôle plus récent, que l'hôte peut alors comparer
 //!   deux fois. C'est rare ; si cet état diffère, `reparation_synchro` peut y voir deux écarts de
 //!   suite et envoyer sans besoin l'archive entière (`fulldelta`). `resynchro_volume` ne le compte
-//!   qu'une fois (voir [`Comparees`]).
+//!   qu'une fois (voir `Comparees`, synchro_compacte_echange.rs).
 //!
 //! **Jamais d'attente sans fin.** Un client à qui l'hôte demande l'esquisse ou les lignes d'un
 //! contrôle qu'il ne garde plus le dit (`NonGarde`) : l'hôte abandonne l'échange. Une réponse qui
@@ -57,7 +58,7 @@
 //! **Avec qui.** Dans le salon, chaque machine dont les détours sont en place annonce le protocole de
 //! ces trames (`BGD_SYNCHRO_COMPACTE` = « <protocole>#<son jeton du salon> », salon.lua,
 //! `Civ6Proxy_SynchroCompacteProtocole`), à part de sa version : une machine sans ces détours (autre
-//! exe, build sans ce module, Mac) garde la même version, et les correctifs POL avec les autres.
+//! exe, build sans ce module) garde la même version, et les correctifs POL avec les autres.
 //! `partie.lua` passe (`Civ6Proxy_SynchroCompacte`) les joueurs connectés qui annoncent la version de
 //! BGE de cette machine sous leur propre identité et le même protocole qu'elle avec leur jeton, en
 //! partie réseau, POL actifs. Un client n'envoie d'empreinte qu'à un hôte de cette liste ; l'hôte ne
@@ -69,15 +70,17 @@
 
 #[path = "synchro_compacte_regle.rs"]
 mod regle;
+#[path = "synchro_compacte_echange.rs"]
+mod echange;
 
+use crate::cache_synchro::Generation;
 use crate::pe::{find_pattern, pattern, Image};
 use crate::{log, patch, win};
-use regle::{Cellule, Ligne, Trame};
+use echange::{en_attente, nouvel_id, souvent, Entrant, Envoi, Etat, Reponse, Suite, DELAI, TEMOIN, VEILLE_MS};
+use regle::{Ligne, Trame};
 use std::cell::Cell;
-use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
 
 // ---------------------------------------------------------------------------------------------
 // Signatures (octets `??` : déplacements rel32 et offsets libres d'une compilation à l'autre).
@@ -173,13 +176,6 @@ const F_ECRIRE: usize = 0x28;
 const F_LIRE: usize = 0x30;
 const F_GARDE: usize = 0x40;
 
-/// Clé de la ligne témoin (son hachage : l'identifiant local de l'empreinte).
-const TEMOIN: u64 = 0xb6e5_c701_7e40_1a5e;
-/// Sans réponse du client pendant ce temps, l'hôte demande la table entière. Les réponses mesurées
-/// arrivent dans la seconde ; une réponse plus tardive coûte seulement une table entière.
-const DELAI: Duration = Duration::from_secs(10);
-const ENVOIS_GARDES: usize = 4;
-
 // ---------------------------------------------------------------------------------------------
 // Adresses et état
 
@@ -244,13 +240,6 @@ fn adr() -> Option<&'static Adresses> {
     *ADR.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Les lignes répétées de chaque partie : les 30 premières, puis une sur 25 (compteurs remis à zéro
-/// par `new_game`).
-fn souvent(compteur: &AtomicU32) -> bool {
-    let n = compteur.fetch_add(1, Ordering::Relaxed);
-    n < 30 || n % 25 == 0
-}
-
 static N_ENVOIS: AtomicU32 = AtomicU32::new(0);
 static N_EGALES: AtomicU32 = AtomicU32::new(0);
 static N_COMPRESSEES: AtomicU32 = AtomicU32::new(0);
@@ -272,82 +261,6 @@ thread_local! {
     /// Pendant l'appel d'origine : la table comparée est celle que l'hôte a comparée en dernier pour ce
     /// joueur (voir [`table_deja_comparee`]).
     static REPETEE: Cell<bool> = const { Cell::new(false) };
-}
-
-/// Une table de contrôle envoyée en empreinte (client).
-struct Envoi {
-    id: u64,
-    test: u8,
-    lignes: Vec<Ligne>,
-    /// La table au format du jeu, telle qu'il l'a écrite.
-    brut: Vec<u8>,
-}
-
-enum Etape {
-    /// Pas encore comparée.
-    Nouvelle,
-    /// Esquisse demandée : cellules reçues du client, blocs demandés.
-    Esquisse { hote: Vec<(u64, u32)>, recues: Vec<Cellule>, fin: u32 },
-    /// Lignes demandées.
-    Lignes { hote: Vec<(u64, u32)>, hote_seuls: Vec<(u64, u32)> },
-    /// Table reconstruite, à passer au gestionnaire.
-    Prete(Vec<Ligne>),
-    /// Abandonnée : table entière demandée.
-    Echec,
-}
-
-/// Une empreinte reçue (hôte), sous son identifiant local (le hachage de la ligne témoin).
-struct Recue {
-    joueur: i32,
-    id: u64,
-    lignes: u32,
-    empreinte: [u8; 32],
-    nulles: Vec<Ligne>,
-    etape: Etape,
-    depuis: Instant,
-}
-
-enum Entrant {
-    Trame(Trame),
-    Illisible,
-}
-
-#[derive(Default)]
-struct Etat {
-    envois: Vec<Envoi>,
-    recues: HashMap<u32, Recue>,
-    prochaine: u32,
-    /// Trames lues, par message, en attendant son traitement.
-    entrants: HashMap<usize, Entrant>,
-    /// Octets à écrire à la place de la table d'un message que ce module envoie.
-    sortants: HashMap<usize, Vec<u8>>,
-    /// Instantanés lus dont la réparation compressée a échoué.
-    rejetes: HashSet<usize>,
-    /// Paires de l'hôte, pour une génération de `cache_synchro`.
-    paires: Option<(crate::cache_synchro::Generation, std::sync::Arc<Vec<(u64, u32)>>)>,
-    /// Empreinte de la dernière table comparée, par joueur (hôte).
-    comparees: Comparees,
-}
-
-/// Empreinte de la dernière table que le gestionnaire de l'hôte a traitée, par joueur. Un repli de ce
-/// module (le client renvoie sa dernière table pour un contrôle qu'il ne garde plus, ou pour une
-/// demande sans identifiant) peut faire comparer deux fois le même état : la seconde fois, une
-/// réparation au-dessus des seuils de `resynchro_volume` compterait comme un second dépassement de
-/// suite, et tout le monde rechargerait sans attendre le contrôle suivant. Une table du même état est
-/// reconnue à son empreinte, celle que le client calcule pour l'envoyer.
-#[derive(Default)]
-struct Comparees(HashMap<i32, [u8; 32]>);
-
-impl Comparees {
-    /// La table d'empreinte `e` est celle que l'hôte a comparée en dernier pour `joueur`.
-    fn deja(&self, joueur: i32, e: &[u8; 32]) -> bool {
-        self.0.get(&joueur) == Some(e)
-    }
-
-    /// Le gestionnaire a traité une table de `joueur` (un contrôle laissé en file ne compte pas).
-    fn noter(&mut self, joueur: i32, e: [u8; 32]) {
-        self.0.insert(joueur, e);
-    }
 }
 
 /// Pour `sync_notes`, pendant la comparaison d'un contrôle par l'hôte : la table est la même que la
@@ -693,30 +606,12 @@ unsafe extern "system-unwind" fn ecrire_controle(flux: usize, table: usize) {
         return ecrire(flux, &brut);
     };
     let id = nouvel_id();
-    let nulles: Vec<Ligne> = lignes.iter().filter(|l| l.hachage == 0).cloned().collect();
-    let trame = Trame::Empreinte { id, lignes: lignes.len() as u32, empreinte: regle::empreinte(&regle::paires(&lignes)), nulles };
-    let octets = trame.octets();
+    let octets = echange::trame_empreinte(id, &lignes).octets();
     if souvent(&N_ENVOIS) {
         journal(&format!("compact sync: check {id:016x} sent as a digest to host {hote}: {} rows, {} bytes instead of {}", lignes.len(), octets.len(), brut.len()));
     }
-    etat(|e| {
-        e.envois.push(Envoi { id, test: rd::<u8>(msg + C_TEST), lignes, brut });
-        let n = e.envois.len();
-        if n > ENVOIS_GARDES {
-            e.envois.drain(..n - ENVOIS_GARDES);
-        }
-    });
+    etat(|e| e.garder(Envoi { id, test: rd::<u8>(msg + C_TEST), lignes, brut }));
     ecrire(flux, &octets)
-}
-
-fn nouvel_id() -> u64 {
-    static COMPTEUR: AtomicU64 = AtomicU64::new(0);
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
-    let n = COMPTEUR.fetch_add(1, Ordering::Relaxed);
-    let mut x = t ^ n.rotate_left(48) ^ (std::process::id() as u64).rotate_left(24);
-    x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    (x ^ (x >> 31)) | 1
 }
 
 /// Fin de la lecture de `NetGameSyncCheck` (le `jmp` à la lecture de la table).
@@ -747,15 +642,7 @@ unsafe extern "system-unwind" fn lire_controle(flux: usize, table: usize) {
     };
     match trame {
         Some(Trame::Empreinte { id, lignes, empreinte, nulles }) => {
-            let local = etat(|e| {
-                // Une empreinte jamais arrivée au gestionnaire (contrôle écarté avant la file).
-                e.recues.retain(|_, r| r.depuis.elapsed() < Duration::from_secs(3600));
-                e.prochaine = e.prochaine.wrapping_add(1).max(1);
-                let local = e.prochaine;
-                let r = Recue { joueur: -1, id, lignes, empreinte, nulles, etape: Etape::Nouvelle, depuis: Instant::now() };
-                e.recues.insert(local, r);
-                local
-            });
+            let local = etat(|e| e.inscrire(id, lignes, empreinte, nulles));
             remplir(a, table, &[Ligne { cle: TEMOIN, hachage: local, vars: Vec::new() }]);
         }
         Some(t) => {
@@ -793,14 +680,7 @@ unsafe extern "system-unwind" fn traiter_controle(msg: usize, session: usize) {
             journal(&format!("compact sync: unreadable frame from player {joueur}"));
             if session != 0 && est_hote(session) {
                 // Peut-être la réponse attendue : les échanges en cours de ce joueur sont abandonnés.
-                let abandons = etat(|e| {
-                    let mut n = 0;
-                    for r in e.recues.values_mut().filter(|r| r.joueur == joueur && en_attente(r)) {
-                        r.etape = Etape::Echec;
-                        n += 1;
-                    }
-                    n
-                });
+                let abandons = etat(|e| e.abandonner(joueur));
                 envoyer_trame(a, session, joueur, &Trame::DemandeComplete { id: 0 });
                 if abandons > 0 {
                     parcourir(a);
@@ -825,26 +705,7 @@ unsafe fn trame_client(a: &Adresses, session: usize, hote: i32, t: Trame) {
         return;
     }
     let id = t.id();
-    let reponse = etat(|e| {
-        let envoi = if id == 0 { e.envois.last() } else { e.envois.iter().find(|x| x.id == id) };
-        let envoi = match (envoi, &t) {
-            (None, Trame::DemandeComplete { .. }) => e.envois.last(),
-            (x, _) => x,
-        }?;
-        Some(match &t {
-            Trame::DemandeEsquisse { debut, fin, .. } => {
-                let (d, f) = (*debut as usize * regle::CELLULES_PAR_BLOC, *fin as usize * regle::CELLULES_PAR_BLOC);
-                let cellules = regle::esquisse(&regle::paires(&envoi.lignes), d, f);
-                (0, Trame::Esquisse { id: envoi.id, debut: *debut, fin: *fin, cellules }.octets(), "sketch")
-            }
-            Trame::DemandeLignes { cles, .. } => {
-                let lignes = cles.iter().filter_map(|k| envoi.lignes.binary_search_by_key(k, |l| l.cle).ok().map(|i| envoi.lignes[i].clone())).collect();
-                (0, Trame::Lignes { id: envoi.id, lignes }.octets(), "rows")
-            }
-            Trame::DemandeComplete { .. } => (envoi.test, envoi.brut.clone(), "full table"),
-            _ => return None,
-        })
-    });
+    let reponse = etat(|e| e.repondre(&t));
     match reponse {
         Some((test, octets, quoi)) => {
             journal(&format!("compact sync: host asked for check {id:016x}: {quoi}, {} bytes", octets.len()));
@@ -861,87 +722,9 @@ unsafe fn trame_client(a: &Adresses, session: usize, hote: i32, t: Trame) {
 /// Hôte : une réponse d'un client à une demande de ce module.
 unsafe fn trame_hote(a: &Adresses, session: usize, joueur: i32, t: Trame) {
     let (id, nom) = (t.id(), t.nom());
-    // (demande à envoyer, ligne de journal, échange terminé), ou None : rien en cours pour cette
-    // trame. Terminé : table prête ou échange abandonné, le contrôle en file peut en sortir.
-    let suite = etat(|e| {
-        let r = e.recues.values_mut().find(|r| r.joueur == joueur && r.id == id)?;
-        let mut note = None;
-        let demande = match (std::mem::replace(&mut r.etape, Etape::Echec), t) {
-            // Abandonnée, ou déjà reconstruite : une réponse en retard ne change rien.
-            (Etape::Echec, _) => return Some((None, None, false)),
-            (Etape::Prete(l), _) => {
-                r.etape = Etape::Prete(l);
-                return Some((None, None, false));
-            }
-            (Etape::Esquisse { hote, mut recues, fin }, Trame::Esquisse { debut, fin: f, cellules, .. })
-                if debut as usize * regle::CELLULES_PAR_BLOC == recues.len() && f == fin =>
-            {
-                recues.extend(cellules);
-                let mut d = recues.clone();
-                regle::soustraire(&mut d, &regle::esquisse(&hote, 0, recues.len()));
-                match regle::eplucher(d) {
-                    Some((client_seuls, hote_seuls)) => {
-                        let mut cles: Vec<u64> = client_seuls.iter().map(|p| p.0).collect();
-                        cles.sort_unstable();
-                        cles.dedup();
-                        note = Some(format!(
-                            "{fin} sketch block(s) decoded: {} pair(s) on the client side only, {} on the host side only",
-                            client_seuls.len(),
-                            hote_seuls.len()
-                        ));
-                        if cles.is_empty() {
-                            match regle::reconstruire(&hote, &hote_seuls, &[], &r.nulles, r.lignes, &r.empreinte) {
-                                Some(lignes) => {
-                                    r.etape = Etape::Prete(lignes);
-                                    None
-                                }
-                                None => Some(Trame::DemandeComplete { id }),
-                            }
-                        } else {
-                            r.etape = Etape::Lignes { hote, hote_seuls };
-                            Some(Trame::DemandeLignes { id, cles })
-                        }
-                    }
-                    None => match regle::blocs_suivants(fin) {
-                        Some(suivante) => {
-                            r.etape = Etape::Esquisse { hote, recues, fin: suivante };
-                            Some(Trame::DemandeEsquisse { id, debut: fin, fin: suivante })
-                        }
-                        None => {
-                            note = Some(format!("sketch not decoded in {fin} blocks"));
-                            Some(Trame::DemandeComplete { id })
-                        }
-                    },
-                }
-            }
-            (Etape::Lignes { hote, hote_seuls }, Trame::Lignes { lignes, .. }) => {
-                match regle::reconstruire(&hote, &hote_seuls, &lignes, &r.nulles, r.lignes, &r.empreinte) {
-                    Some(table) => {
-                        note = Some(format!("{} row(s) received, table rebuilt", lignes.len()));
-                        r.etape = Etape::Prete(table);
-                        None
-                    }
-                    None => {
-                        note = Some("rebuilt table does not match the digest".to_string());
-                        Some(Trame::DemandeComplete { id })
-                    }
-                }
-            }
-            // Ce que le client ne garde plus, il l'envoie en entier : sa dernière table.
-            (_, Trame::NonGarde { .. }) => {
-                note = Some("check no longer kept by the client".to_string());
-                Some(Trame::DemandeComplete { id })
-            }
-            (_, t) => {
-                note = Some(format!("unexpected {}", t.nom()));
-                Some(Trame::DemandeComplete { id })
-            }
-        };
-        r.depuis = Instant::now();
-        let termine = matches!(r.etape, Etape::Prete(_) | Etape::Echec);
-        Some((demande, note, termine))
-    });
-    let Some((demande, note, termine)) = suite else {
+    // None : rien en cours pour cette trame. Terminé : table prête ou échange abandonné, le contrôle en
+    // file peut en sortir.
+    let Some(Reponse { demande, note, termine }) = etat(|e| e.recevoir(joueur, t)) else {
         journal(&format!("compact sync: {nom} from player {joueur} for an unknown check {id:016x}"));
         return;
     };
@@ -971,11 +754,6 @@ unsafe fn parcourir(a: &Adresses) {
     }
 }
 
-/// Un échange qui attend une réponse du client.
-fn en_attente(r: &Recue) -> bool {
-    matches!(r.etape, Etape::Esquisse { .. } | Etape::Lignes { .. })
-}
-
 #[link(name = "user32")]
 extern "system" {
     fn SetTimer(fenetre: usize, id: usize, ms: u32, rappel: Option<unsafe extern "system" fn(usize, u32, usize, u32)>) -> usize;
@@ -984,7 +762,6 @@ extern "system" {
 
 /// Le minuteur de l'hôte pendant un échange (identifiant rendu par `SetTimer`), ou 0.
 static MINUTEUR: AtomicUsize = AtomicUsize::new(0);
-const VEILLE_MS: u32 = 1000;
 
 /// Hôte, un échange commence : arme le minuteur sur ce thread, celui qui traite les contrôles. Sans
 /// fenêtre, `SetTimer` le rattache au thread appelant : son rappel ne vient que de ce thread.
@@ -1012,10 +789,7 @@ unsafe extern "system" fn veille(_fenetre: usize, _message: u32, id: usize, _tem
         return;
     }
     let Some(a) = adr() else { return arreter() };
-    let (attente, depasse) = etat(|e| {
-        let attente = e.recues.values().filter(|r| en_attente(r));
-        (attente.clone().count(), attente.filter(|r| r.depuis.elapsed() > DELAI).count())
-    });
+    let (attente, depasse) = etat(|e| e.attentes());
     if attente == 0 {
         return arreter();
     }
@@ -1075,49 +849,7 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
     if rd::<u8>(msg + C_TEST) == 0 && (local_np == 0 || rd::<u8>(local_np + J_A_REPONDU) == 0) {
         return 0;
     }
-    enum Suite {
-        Inconnue,
-        Attendre,
-        Retirer,
-        Comparer,
-        Passer(u64, [u8; 32], Vec<Ligne>),
-        Delai(u64),
-    }
-    enum Quoi {
-        Attendre,
-        Comparer,
-        Passer,
-        Retirer,
-        Delai,
-    }
-    let s = etat(|e| {
-        // Les empreintes d'un même joueur dans l'ordre d'arrivée.
-        let plus_ancienne = e.recues.iter().any(|(&k, r)| r.joueur == joueur && k < local && !matches!(r.etape, Etape::Echec));
-        let Some(r) = e.recues.get_mut(&local) else { return Suite::Inconnue };
-        r.joueur = joueur;
-        let quoi = match r.etape {
-            Etape::Nouvelle if plus_ancienne => Quoi::Attendre,
-            Etape::Nouvelle => Quoi::Comparer,
-            Etape::Prete(_) => Quoi::Passer,
-            Etape::Echec => Quoi::Retirer,
-            _ if r.depuis.elapsed() > DELAI => Quoi::Delai,
-            _ => Quoi::Attendre,
-        };
-        match quoi {
-            Quoi::Attendre => Suite::Attendre,
-            Quoi::Comparer => Suite::Comparer,
-            Quoi::Passer => match e.recues.remove(&local) {
-                Some(Recue { id, empreinte, etape: Etape::Prete(lignes), .. }) => Suite::Passer(id, empreinte, lignes),
-                _ => Suite::Retirer,
-            },
-            Quoi::Retirer => {
-                e.recues.remove(&local);
-                Suite::Retirer
-            }
-            Quoi::Delai => Suite::Delai(e.recues.remove(&local).map_or(0, |r| r.id)),
-        }
-    });
-    match s {
+    match etat(|e| e.juger(joueur, local)) {
         Suite::Inconnue => {
             journal(&format!("compact sync: player {joueur}: digest no longer known, full table requested"));
             envoyer_trame(a, session, joueur, &Trame::DemandeComplete { id: 0 });
@@ -1149,15 +881,9 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
                 envoyer_trame(a, session, joueur, &Trame::DemandeComplete { id });
                 return 1;
             };
-            let egale = etat(|e| {
-                let r = e.recues.get(&local)?;
-                let meme = r.lignes as usize == hote.len() && regle::empreinte(&hote) == r.empreinte;
-                Some((meme, r.id, r.lignes, r.empreinte))
-            });
-            let Some((meme, id, n, empreinte)) = egale else { return 0 };
+            let Some((meme, id, n, empreinte)) = etat(|e| e.comparer(local, &hote)) else { return 0 };
             if meme {
-                let lignes = etat(|e| e.recues.remove(&local)).and_then(|r| regle::reconstruire(&hote, &[], &[], &r.nulles, r.lignes, &r.empreinte));
-                match lignes {
+                match etat(|e| e.table_egale(local, &hote)) {
                     Some(l) if remplir(a, msg + C_TABLE, &l) => {
                         if souvent(&N_EGALES) {
                             journal(&format!("compact sync: player {joueur}, check {id:016x}: same digest ({n} rows), table rebuilt"));
@@ -1172,13 +898,8 @@ unsafe fn comparer(mgr: usize, msg: usize) -> u8 {
                 }
             } else {
                 journal(&format!("compact sync: player {joueur}, check {id:016x}: digest differs ({n} rows, host {}), sketch requested", hote.len()));
-                etat(|e| {
-                    if let Some(r) = e.recues.get_mut(&local) {
-                        r.etape = Etape::Esquisse { hote: hote.to_vec(), recues: Vec::new(), fin: regle::BLOCS_PREMIERS };
-                        r.depuis = Instant::now();
-                    }
-                });
-                envoyer_trame(a, session, joueur, &Trame::DemandeEsquisse { id, debut: 0, fin: regle::BLOCS_PREMIERS });
+                let demande = etat(|e| e.demander_esquisse(local, id, &hote));
+                envoyer_trame(a, session, joueur, &demande);
                 armer_veille();
                 0
             }
@@ -1582,21 +1303,6 @@ mod tests {
         ("CivilizationVI_DX12.exe", 0x1_4100_2d88, 0x1_4100_4710, 0x1_407c_9510, 0x1_407c_cc00),
         ("CivilizationVI.exe", 0x1_40ff_37e8, 0x1_40ff_5170, 0x1_407c_67a0, 0x1_407c_9e90),
     ];
-
-    /// Le même état comparé deux fois pour un joueur est reconnu ; un autre état ou un autre joueur non.
-    #[test]
-    fn table_deja_comparee_par_joueur() {
-        let mut c = Comparees::default();
-        let (a, b) = ([1u8; 32], [2u8; 32]);
-        assert!(!c.deja(3, &a));
-        c.noter(3, a);
-        assert!(c.deja(3, &a));
-        assert!(!c.deja(3, &b));
-        assert!(!c.deja(4, &a));
-        c.noter(3, b);
-        assert!(!c.deja(3, &a));
-        assert!(c.deja(3, &b));
-    }
 
     #[test]
     fn appels_des_motifs() {
