@@ -4,8 +4,8 @@
 //!
 //! GameCore_XP2 of Civ6 Aspyr 1.4.6 (arm64 / x86_64): writer `0x6b7820` / `0x6bf250` (stream, trigger),
 //! unit by key `0x6c3874` / `0x6cb190`, as the reader of the trigger looks it up (`0x6b8e68` / `0x6c0892`).
-//! Same layout on both. Not on Windows yet, so
-//! a fix with a bit (`POL_BIT_LOADED_GAME`): only when every player has it.
+//! Same layout on both. A
+//! fix with a bit (`POL_BIT_LOADED_GAME`): only when every player has it. Windows: raid_trigger.rs.
 
 use super::journal::log;
 use super::version::POL_BIT_LOADED_GAME;

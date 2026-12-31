@@ -7,6 +7,7 @@ mod avancement;
 mod carte;
 mod citoyens;
 mod citoyens_regle;
+mod clearing_ban;
 mod coalesce;
 mod congres;
 mod congres_regle;
@@ -17,6 +18,7 @@ mod mods_texte;
 mod debordement;
 mod delaunay;
 mod depart;
+mod detours;
 mod drop_slot;
 mod duree_guerre;
 mod duree_guerre_regle;
@@ -55,9 +57,12 @@ mod priorites_diag;
 mod priorites_regle;
 mod progression_unites;
 mod progression_unites_regle;
+mod raid_trigger;
 mod relecture;
 mod relecture_carte_regle;
 mod relecture_ia_regle;
+mod remembered_map;
+mod remembered_map_rules;
 mod rendements;
 mod rendements_empire;
 mod spectateurs;
@@ -453,6 +458,8 @@ pub unsafe extern "system" fn DllMain(module: win::HMODULE, reason: u32, reserve
             messages_retenus::on_proxy_unload();
             places_libres::on_proxy_unload();
             numeros_serie::on_proxy_unload();
+            remembered_map::on_proxy_unload();
+            detours::on_proxy_unload();
         }
         _ => {}
     }

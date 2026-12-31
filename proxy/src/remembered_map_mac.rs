@@ -1,6 +1,6 @@
 //! What the visibility manager remembers of the map, macOS: `Visibility::Instance
 //! .m_aExplicitLayers`, one instance per player and one shared by all (1000). A fix with a bit
-//! (`POL_BIT_LOADED_GAME`, version.rs): only when every player has it. Not on Windows yet.
+//! (`POL_BIT_LOADED_GAME`, version.rs): only when every player has it. Windows: remembered_map.rs.
 //!
 //! **Routes the players remember**. The post-load pass (partie_chargee_mac.rs)
 //! goes over the tiles and writes the route of the map into the memory of every player who sees the

@@ -1,6 +1,6 @@
 //! World Congress ban on clearing a feature, macOS. POL fix with its own bit (`POL_BIT_CLEARING_BAN`,
 //! version.rs), so only when all players have it. `clearing_ban=off` in `rollover_proxy.cfg` turns it
-//! off at the next start of the game. Not ported to Windows.
+//! off at the next start of the game. Windows: clearing_ban.rs.
 //!
 //! `Player.m_aChopBehaviors` has an entry per effect on clearing a feature: feature, ban or not,
 //! yield, amount. The effect of the ban calls the function that adds it with yield -1 and amount 0,

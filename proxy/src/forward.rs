@@ -108,6 +108,9 @@ pub(crate) fn real_module() -> usize {
         // Après les autres : sans leurs sites, ils retirent l'annonce des correctifs POL.
         crate::places_libres::on_gamecore_loaded(h);
         crate::numeros_serie::on_gamecore_loaded(h);
+        crate::clearing_ban::on_gamecore_loaded(h);
+        crate::remembered_map::on_gamecore_loaded(h);
+        crate::raid_trigger::on_gamecore_loaded(h);
         h
     })
 }

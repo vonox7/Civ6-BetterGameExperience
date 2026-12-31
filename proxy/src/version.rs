@@ -27,12 +27,8 @@ pub const POL_BIT_ECOUTEURS_LUA: u32 = 1 << 2; // startup_proxy/src/ecouteurs_lu
 /// startup_proxy/src/attente_ecouteurs.rs, et proxy/src/messages_retenus.rs qui suit son choix.
 pub const POL_BIT_ATTENTE_ECOUTEURS: u32 = 1 << 3;
 pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
-/// proxy/src/clearing_ban_mac.rs. Not ported to Windows: with a PC in the game it is off for everyone.
-#[allow(dead_code)]
-pub const POL_BIT_CLEARING_BAN: u32 = 1 << 5;
-/// proxy/src/remembered_map_mac.rs and raid_trigger_mac.rs: a loaded game holds what the running one holds.
-/// Not ported to Windows: with a PC in the game it is off for everyone.
-#[allow(dead_code)]
+pub const POL_BIT_CLEARING_BAN: u32 = 1 << 5; // proxy/src/clearing_ban.rs, clearing_ban_mac.rs
+/// proxy/src/remembered_map.rs and raid_trigger.rs (macOS: `*_mac.rs`): a loaded game holds what the running one holds.
 pub const POL_BIT_LOADED_GAME: u32 = 1 << 6;
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
@@ -40,7 +36,9 @@ pub const POL_BIT_LOADED_GAME: u32 = 1 << 6;
 /// (startup_proxy/src/macos_pol.rs).
 #[cfg(not(target_os = "macos"))]
 pub const POL_BITS: u32 =
-    POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES;
+    POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES
+    | POL_BIT_CLEARING_BAN
+    | POL_BIT_LOADED_GAME;
 #[cfg(target_os = "macos")]
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES
     | POL_BIT_CLEARING_BAN
