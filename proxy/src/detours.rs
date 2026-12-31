@@ -32,6 +32,19 @@ pub unsafe fn install_whole(name: &str, at: usize, length: usize, hook: usize, t
     install(name, at, &prologue, length, hook, trampoline)
 }
 
+/// `bytes`, at most `JMP_LEN`, in place of those at `at`.
+pub unsafe fn replace(at: usize, bytes: &[u8]) -> Result<(), String> {
+    let original = std::slice::from_raw_parts(at as *const u8, patch::JMP_LEN).to_vec();
+    let mut new = original.clone();
+    new[..bytes.len()].copy_from_slice(bytes);
+    patch::restore_at(at, &new);
+    if std::slice::from_raw_parts(at as *const u8, patch::JMP_LEN) != &new[..] {
+        return Err(format!("cannot write at {at:#x}"));
+    }
+    INSTALLED.lock().unwrap_or_else(|e| e.into_inner()).push((at, original));
+    Ok(())
+}
+
 /// A machine without one of these fixes must not announce the POL fixes.
 pub fn report(name: &str, result: Result<(), String>) {
     match result {

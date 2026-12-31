@@ -31,6 +31,7 @@ mod exe;
 mod executions;
 mod fin_tour;
 mod forward;
+mod free_city_pressure;
 mod improvements;
 mod journal_chokepoints;
 mod bsm_texte;
