@@ -678,3 +678,26 @@ Build `sync1` (= `mac-sync-parts` 5952877) unless named otherwise; seeds 33 to 4
 - **Small waste, not a fault:** the host compares its digest before `loyaute` copies the two derived fields, so a changed loyalty costs one more exchange (4.6 KB) and then agrees. By reading the same on Windows.
 - **Names of the Windows game:** the Mac game ships `DLC/Expansion2/Binaries/Win64/GameCore_XP2_FinalRelease.dll` **and its `.map`** with the names of all functions (also Expansion1). The map is of a slightly other build: addresses are off by up to some hundred bytes or more, the order inside an object file holds. The dll is older than 1.0.12.72.
 - Rosetta is not installed on this Mac, so the Intel half cannot run here.
+
+## 2026-12-31, 02:00 Prototype `load-equal`: nothing differs after a return; and an AI blocked by a notification on one machine
+
+**Prototype** (branch `load-equal` on top of `mac-sync-parts`, builds `equal1`, `equal2`; Apple silicon only, no pull request yet, the idea goes to the user first). Two causes from the entries above:
+- `carte_memorisee_mac.rs`: the pass after a load writes routes into the memory of players who never learned of them; that is undone once the display has read them. And the layer shared by all forgets an improvement or route when it disappears from the map (the game only ever adds there, and a loaded game builds the layer from the map).
+- `declencheur_mac.rs`: before a raid trigger is written, a unit that is no longer in the game becomes none.
+- Missing: Windows (addresses for 1.0.12.54, .58/.72, .74) and Intel. All machines of a match must have it. On Intel the installer returns an error today, which would switch off all POL fixes: solve that before any pull request.
+
+| run | what | result |
+|---|---|---|
+| `q2` (121 to 136, seed 42, as `y2`) | trade, reboot of b | **30 checks, 0 repairs** (`y2` with #67: 10 repairs), random numbers equal |
+| `q7` (81 to 101, seed 41) | trade, conquest, rejoin at 92, reboot at 97 | **40 checks, 0 repairs**, random numbers equal on all 19 turns |
+| `q4` (81 to 96, seed 52) | 2 trades, conquest, reboot, rejoin | 30 checks, 1 repair: `AI::Diplomatic`, see below; random numbers equal |
+| `q3` (121 to 133, seed 51) | conquest, reboot, trade, rejoin | 24 checks, 2 repairs: the same; random numbers equal |
+
+**`AI::Diplomatic`: an AI is blocked towards one player on that player's machine only.** Not from loading (`q5`, `dip1`: no return, build `sync1`, so #67 as it is has it too).
+- What differs: `DesiredActions` of the AI towards the player and back, in `m_diplomaticStates`: some actions on the host, none on the trader's machine, at **every** check afterwards. The repair arrives, but the game empties the list again on the next turn.
+- Why: `Player::Diplomacy::IsDiplomaticActionValid` (arm64 `0x921238`) says no to every action of that AI except the two that open a talk, since `HasPendingNotificationForAction` (`0x922be0`, `0x922c8c`) finds a `NOTIFICATION_DIPLOMACY_SESSION` of that AI about `MAKE_DEAL`. The check runs only when the AI asks (last argument 1), so Lua shows the action as valid everywhere.
+- Trade talks and their notifications exist only on the machine of the player who trades.
+- Proof: `dip7` (`do=trade_cut`) differs; the same match with `wip/pending_notification.patch`, which ignores the check, has 0 differences (`dip10`).
+- When: the last question to the AI was EQUALIZE ("what would make this work?") and the AI ended the talk itself. `congress.py` did that by an error of its own (fixed: `do=trade` ends properly and nothing differs; `do=trade_cut` does it on purpose). It explains all repairs left in `q3`, `q4`, `q5`. **Not known: whether the real trade screen can leave such a notification.** Test that by hand before any fix.
+- Risk by reading: until the notification is gone that AI can do nothing towards the player on one machine. In 3 turns nothing else differed and the random numbers stayed equal.
+- Idea for a fix: in a multiplayer match the AI does not count notifications that only one machine has. Other notifications of that kind are on every machine (`3>1 action 0` in `dip10`), those must keep counting. Same function on Windows.

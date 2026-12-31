@@ -1,0 +1,26 @@
+diff --git a/proxy/src/declencheur_mac.rs b/proxy/src/declencheur_mac.rs
+index 49b50a4..dcde682 100644
+--- a/proxy/src/declencheur_mac.rs
++++ b/proxy/src/declencheur_mac.rs
+@@ -38,6 +38,14 @@ unsafe extern "C" fn on_write(stream: usize, trigger: usize) -> usize {
+     next(stream, trigger)
+ }
+ 
++static PENDING: AtomicUsize = AtomicUsize::new(0);
++unsafe extern "C" fn on_pending(d: usize, action: i32, to: i32) -> u32 {
++    let next: unsafe extern "C" fn(usize, i32, i32) -> u32 = std::mem::transmute(PENDING.load(Ordering::Acquire));
++    let r = next(d, action, to);
++    if r & 1 == 1 { log(&format!("PENDING {}>{to} action {action}, ignored", *((*((d + 0x98) as *const usize) + 0xe0) as *const i32))); }
++    0
++}
++
+ pub unsafe fn installer(base: usize) -> Result<String, String> {
+     if cfg!(not(target_arch = "aarch64")) {
+         return Err("Apple silicon only for now".into());
+@@ -49,5 +57,6 @@ pub unsafe fn installer(base: usize) -> Result<String, String> {
+         }
+     }
+     BASE.store(base, Ordering::Relaxed);
++    log(&format!("pending: {:?}", patch::hook_with_trampoline_publie(base + 0x92_2be0, 16, on_pending as *const () as usize, &PENDING)));
+     patch::hook_with_trampoline_publie(base + WRITER, 16, on_write as *const () as usize, &NEXT).map(str::to_string)
+ }

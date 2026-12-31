@@ -53,10 +53,10 @@ difference, and no game gets stuck or crashes. A repaired difference counts as a
 
 | goal | scenario | state |
 |---|---|---|
-| 6a. | 3 players and AIs, trades and a conquest, 10 turns or more | passed on one of two saves: turns 81 to 91 (`y1`); the late save only 5 turns so far |
-| 6b. | a player leaves and joins again | **not yet**: 6 to 9 remembered maps differ once at the return; repaired; random numbers equal |
-| 6c. | a player restarts the game and joins again | **not yet**: as 6b, and one barbarian tree at every check afterwards if the unit that started its raid is dead (`y2`) |
-| 6d. | a saved match is loaded again | not measured with this build |
+| 6a. | 3 players and AIs, trades and a conquest, 10 turns or more | passed on two saves (`y1`, `y2`). One fault of the game left: a trade talk that the AI ends (journal, 31 December 02:00) |
+| 6b. | a player leaves and joins again | with #67: 6 to 9 remembered maps differ once at the return; repaired; random numbers equal. **With the prototype `load-equal`: 20 turns with a rejoin and a restart, 40 checks, 0 repairs** (`q7`) |
+| 6c. | a player restarts the game and joins again | with #67: as 6b, and one barbarian tree at every check afterwards if the unit that started its raid is dead (`y2`). **With the prototype `load-equal`: 30 checks, 0 repairs** (`q2`, same match as `y2`) |
+| 6d. | a saved match is loaded again | passed: every run above starts from a saved match that all games load |
 | 6e. | late game, turn 120 and later | passed without a return (`resend2`, 121 to 126); with one: as 6b and 6c |
 | 6f. | a new match from turn 1, 30 turns | not measured with this build |
 | 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | not measured with this build |

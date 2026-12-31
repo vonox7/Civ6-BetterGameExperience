@@ -34,6 +34,7 @@
         found     all games: a new city of b where no AI has looked (an AI rates a city it does not know by learning it first)
         trade     b offers every AI it knows its cities, one after the other, in a session as the trade screen does, and drops it: only b's game rates it.
                   The log holds all the screen gets: answers, counter-offers, the keys of the texts
+        trade_cut as trade with fewer questions, so that the last one ("what would make this work?") ends the session with an AI that wants no deal
         ask       b asks for the cities it could trade with every AI it knows, in a trade session on every frame of the turn change after that turn, while the AIs take theirs
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
@@ -342,7 +343,7 @@ TRADE = TRADE_AIS + """
                 for _, a in ipairs({'INSPECT', 'EQUALIZE', 'INSPECT', 'EQUALIZE'}) do
                     local before = deal(DealDirection.OUTGOING, id)
                     local result = DealManager.SendWorkingDeal(DealProposalAction[a], me, id)
-                    print('@session ' .. tostring(DiplomacyManager.FindOpenSessionID(me, id)) .. ' valid ' .. tostring(d:IsValid()) .. ' ' .. me .. ' to ' .. id .. ' ' .. a .. ' ' .. before .. ' result ' .. tostring(result) .. ' answer ' .. deal(DealDirection.INCOMING, id))
+                    print('@session ' .. tostring((DiplomacyManager.FindOpenSessionID(me, id))) .. ' valid ' .. tostring(d:IsValid()) .. ' ' .. me .. ' to ' .. id .. ' ' .. a .. ' ' .. before .. ' result ' .. tostring(result) .. ' answer ' .. deal(DealDirection.INCOMING, id))
                 end
             end)
             if not ok then print('@' .. me .. ' with ' .. id .. ' failed: ' .. tostring(why)) end
@@ -519,9 +520,11 @@ try:
         if draws: say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", DRAWS))))
         if trick("ban", turn): say(f"turn {turn}: ban on clearing", both(lambda q: marked(q.lua("GameCore_Tuner", "Players[0]:AttachModifierByID('WC_RES_DEFORESTATION_BAN') print('@done')"))))
         if trick("found", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", FOUND))))
-        if trick("trade", turn):
+        for cut in (False, True):
+            if not trick("trade_cut" if cut else "trade", turn): continue
+            offers = TRADE.replace("{'INSPECT', 'EQUALIZE', 'INSPECT', 'EQUALIZE'}", "n == 1 and {'INSPECT'} or {'INSPECT', 'EQUALIZE'}").replace("for _, offer in", "for n, offer in") if cut else TRADE
             say(f"turn {turn}: b", *marked(B.lua("InGame", TRADE_OPEN))); time.sleep(3)
-            say("\n   ".join([f"turn {turn}: b trades:", *marked(B.lua("InGame", TRADE))])); time.sleep(2)
+            say("\n   ".join([f"turn {turn}: b trades:", *marked(B.lua("InGame", offers))])); time.sleep(2)
             say("\n   ".join([f"turn {turn}: b heard:", *marked(B.lua("InGame", TRADE_CLOSE))])); time.sleep(3)
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
