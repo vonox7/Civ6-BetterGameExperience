@@ -701,3 +701,16 @@ Build `sync1` (= `mac-sync-parts` 5952877) unless named otherwise; seeds 33 to 4
 - When: the last question to the AI was EQUALIZE ("what would make this work?") and the AI ended the talk itself. `congress.py` did that by an error of its own (fixed: `do=trade` ends properly and nothing differs; `do=trade_cut` does it on purpose). It explains all repairs left in `q3`, `q4`, `q5`. **Not known: whether the real trade screen can leave such a notification.** Test that by hand before any fix.
 - Risk by reading: until the notification is gone that AI can do nothing towards the player on one machine. In 3 turns nothing else differed and the random numbers stayed equal.
 - Idea for a fix: in a multiplayer match the AI does not count notifications that only one machine has. Other notifications of that kind are on every machine (`3>1 action 0` in `dip10`), those must keep counting. Same function on Windows.
+
+## 2026-12-31, 02:25 `all-fixes` has #67; everything together reaches 0 repairs
+
+- `all-fixes`: our two older Mac ports (#65, #66) taken out again, then `mac-sync-parts` merged, no conflict. 310 and 245 tests pass, Windows and Intel compile. Build `all-fixes-10`.
+
+| run | build | what | result |
+|---|---|---|---|
+| `n1` (new match, 1 to 32, seed 61) | `sync1` = #67 | trade 14, rejoin 20, reboot 26 | 62 checks, 2 repairs (`Visibility`, at the returns), random numbers equal |
+| `w1` (121 to 134, seed 62) | `equal2` = #67 + `load-equal` | `ban` 123 | 26 checks, repairs only at 123: `m_aChopBehaviors` of all players |
+| `w2` (same) | `all-fixes-10` = #67 + `woods-ban` | `ban` 123, trade 125, reboot 128 | 26 checks, 6 with repairs: only `Visibility` and the raid tree after the return |
+| `w3` (same as `w2`) | `zero1` = `all-fixes` + `load-equal` | same | **26 checks, 0 repairs** |
+
+So Mac to Mac needs #67, `woods-ban` and `load-equal`. `zero1` is made by merging `load-equal` into `all-fixes` (no conflict); it is not in `all-fixes` itself as long as Windows and Intel lack their part.

@@ -58,8 +58,8 @@ difference, and no game gets stuck or crashes. A repaired difference counts as a
 | 6c. | a player restarts the game and joins again | with #67: as 6b, and one barbarian tree at every check afterwards if the unit that started its raid is dead (`y2`). **With the prototype `load-equal`: 30 checks, 0 repairs** (`q2`, same match as `y2`) |
 | 6d. | a saved match is loaded again | passed: every run above starts from a saved match that all games load |
 | 6e. | late game, turn 120 and later | passed without a return (`resend2`, 121 to 126); with one: as 6b and 6c |
-| 6f. | a new match from turn 1, 30 turns | not measured with this build |
-| 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | not measured with this build |
+| 6f. | a new match from turn 1, 30 turns | passed with #67: 62 checks, random numbers equal on all 30 turns; 2 repairs, one at each return, as 6b (`n1`) |
+| 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | woods ban without `woods-ban`: every player differs once, repaired (`w1`). With `woods-ban` (only in `all-fixes`, no pull request yet) **and** `load-equal`: ban, trade and restart, **26 checks, 0 repairs** (`w3`). Real votes: not measured with this build |
 
 Two causes are left, both in the game itself: the remembered map after a load, and the raid that points at a dead unit ([journal/sync.md](journal/sync.md), 31 December).
 
