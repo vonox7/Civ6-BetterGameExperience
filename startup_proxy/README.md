@@ -820,6 +820,9 @@ joueur que contre -1 et écrit en `emplacements + id × 0x40` : un identifiant h
 de la configuration (singleton `1423100a0`, emplacements de `[+0x2e0]` à `[+0x2e8]`) n'est pas
 appliqué non plus, et compte comme une correction.
 
+A late lobby `NetPlayerInfo` can erase a randomly assigned leader after loading.
+On Windows, the guard ignores the update in the game view if it would replace a leader with Random or no leader.
+
 - Journal : `messages : garde posée (lecture de champ en exe+…, 7 sites)` et `messages :
   NetGameConfig et NetPlayerInfo abîmés écartés`, puis à chaque correction `messages : <site> :
   compte impossible (0x61746143, drapeaux 0x0) remplacé par 0 (n corrections)` (les 20 premières,
