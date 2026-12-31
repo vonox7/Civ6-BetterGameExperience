@@ -53,17 +53,17 @@ Measured with BGE `main` plus our open pull requests (now #67) and BBG with #690
 different saves or seeds each.** A match passes only if **no** archive differs at any check, the random numbers are equal on every turn, nobody reloads because of a
 difference, and no game gets stuck or crashes. A repaired difference counts as a failure, "harmless" ones too. Differences a test makes on purpose are not used here.
 
-**State, 31 December: all rows except the real votes of 6g and the trade fault of 6a pass with build `prs1` = #67 + `woods-ban-pr` + `load-equal` (three matches, 132 checks, 0 repairs, random numbers equal on all turns). Not reached: these two are open, none of the three is merged, and the last two are not proposed yet (idea to the user first).**
+**State, 31 December: every row passes with build `prs1` = #67 + `woods-ban-pr` + `load-equal` (four matches, 152 checks, 0 repairs, random numbers equal on all turns). Left for the goal: none of the three is merged; the last two wait for the user's yes to the idea. Measure again on `main` once they are in.**
 
 | goal | scenario | state |
 |---|---|---|
-| 6a. | 3 players and AIs, trades and a conquest, 10 turns or more | passed on two saves (`y1`, `y2`). One fault of the game left: a trade talk that the AI ends (journal, 31 December 02:00) |
+| 6a. | 3 players and AIs, trades and a conquest, 10 turns or more | passed: `y1`, `y2` with #67; **0 repairs with `prs1`** (`z1`, `z2`, `t1`). The blocked AI after a trade came from our script (journal, 31 December 03:20) |
 | 6b. | a player leaves and joins again | with #67: a few remembered maps differ once at the return, repaired. **With `prs1`: 0 repairs** (`z1`, `z2`, `z3`) |
 | 6c. | a player restarts the game and joins again | with #67: as 6b, and a barbarian tree at every check afterwards if the unit that started its raid is dead. **With `prs1`: 0 repairs** (`z1`, `z2`, `z3`) |
 | 6d. | a saved match is loaded again | passed: every run above starts from a saved match that all games load |
 | 6e. | late game, turn 120 and later | **0 repairs with `prs1`**, turns 121 to 136 with ban, trade, restart and rejoin (`z2`) |
 | 6f. | a new match from turn 1, 30 turns | **0 repairs with `prs1`**, 62 checks, trade, rejoin, restart (`z3`); with #67 alone 2 (`n1`) |
-| 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | woods ban set by cheat in every game: every player differs once with #67 alone (`w1`), **0 repairs with `prs1`** (`z1`, `z2`). Real votes: not measured with this build |
+| 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | **0 repairs with `prs1`** after real votes of three players on turns 81 and 121 (border control, military advisory, trade treaty, energy treaty, victory points) and with the woods ban set by cheat in every game (`z1`, `z2`). Not seen: a voted woods ban |
 
 Two causes are left, both in the game itself: the remembered map after a load, and the raid that points at a dead unit ([journal/sync.md](journal/sync.md), 31 December).
 

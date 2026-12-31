@@ -35,6 +35,7 @@
         trade     b offers every AI it knows its cities, one after the other, in a session as the trade screen does, and drops it: only b's game rates it.
                   The log holds all the screen gets: answers, counter-offers, the keys of the texts
         trade_cut as trade with fewer questions, so that the last one ("what would make this work?") ends the session with an AI that wants no deal
+        trade_one as trade_cut, but one AI after the other, as a player does: the game's screen holds one talk at a time
         ask       b asks for the cities it could trade with every AI it knows, in a trade session on every frame of the turn change after that turn, while the AIs take theirs
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
@@ -520,12 +521,16 @@ try:
         if draws: say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", DRAWS))))
         if trick("ban", turn): say(f"turn {turn}: ban on clearing", both(lambda q: marked(q.lua("GameCore_Tuner", "Players[0]:AttachModifierByID('WC_RES_DEFORESTATION_BAN') print('@done')"))))
         if trick("found", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", FOUND))))
-        for cut in (False, True):
-            if not trick("trade_cut" if cut else "trade", turn): continue
-            offers = TRADE.replace("{'INSPECT', 'EQUALIZE', 'INSPECT', 'EQUALIZE'}", "n == 1 and {'INSPECT'} or {'INSPECT', 'EQUALIZE'}").replace("for _, offer in", "for n, offer in") if cut else TRADE
-            say(f"turn {turn}: b", *marked(B.lua("InGame", TRADE_OPEN))); time.sleep(3)
-            say("\n   ".join([f"turn {turn}: b trades:", *marked(B.lua("InGame", offers))])); time.sleep(2)
-            say("\n   ".join([f"turn {turn}: b heard:", *marked(B.lua("InGame", TRADE_CLOSE))])); time.sleep(3)
+        for kind in ("trade", "trade_cut", "trade_one"):
+            if not trick(kind, turn): continue
+            # trade_one: one AI after the other, at most four; the first two kinds talk to all at once.
+            for n in range(1, 5) if kind == "trade_one" else (0,):
+                only = lambda lua: lua.replace(TRADE_AIS, TRADE_AIS + f"    ais = {{ais[{n}]}}\n") if n else lua
+                offers = only(TRADE)
+                if kind != "trade": offers = offers.replace("{'INSPECT', 'EQUALIZE', 'INSPECT', 'EQUALIZE'}", "n == 1 and {'INSPECT'} or {'INSPECT', 'EQUALIZE'}").replace("for _, offer in", "for n, offer in")
+                say(f"turn {turn}: b", *marked(B.lua("InGame", only(TRADE_OPEN)))); time.sleep(3)
+                say("\n   ".join([f"turn {turn}: b trades:", *marked(B.lua("InGame", offers))])); time.sleep(2)
+                say("\n   ".join([f"turn {turn}: b heard:", *marked(B.lua("InGame", only(TRADE_CLOSE)))])); time.sleep(3)
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
         for i, p in enumerate((A, B)):

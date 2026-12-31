@@ -693,7 +693,7 @@ Build `sync1` (= `mac-sync-parts` 5952877) unless named otherwise; seeds 33 to 4
 | `q4` (81 to 96, seed 52) | 2 trades, conquest, reboot, rejoin | 30 checks, 1 repair: `AI::Diplomatic`, see below; random numbers equal |
 | `q3` (121 to 133, seed 51) | conquest, reboot, trade, rejoin | 24 checks, 2 repairs: the same; random numbers equal |
 
-**`AI::Diplomatic`: an AI is blocked towards one player on that player's machine only.** Not from loading (`q5`, `dip1`: no return, build `sync1`, so #67 as it is has it too).
+**(Solved 03:20: caused by our script, no fault for players.)** **`AI::Diplomatic`: an AI is blocked towards one player on that player's machine only.** Not from loading (`q5`, `dip1`: no return, build `sync1`, so #67 as it is has it too).
 - What differs: `DesiredActions` of the AI towards the player and back, in `m_diplomaticStates`: some actions on the host, none on the trader's machine, at **every** check afterwards. The repair arrives, but the game empties the list again on the next turn.
 - Why: `Player::Diplomacy::IsDiplomaticActionValid` (arm64 `0x921238`) says no to every action of that AI except the two that open a talk, since `HasPendingNotificationForAction` (`0x922be0`, `0x922c8c`) finds a `NOTIFICATION_DIPLOMACY_SESSION` of that AI about `MAKE_DEAL`. The check runs only when the AI asks (last argument 1), so Lua shows the action as valid everywhere.
 - Trade talks and their notifications exist only on the machine of the player who trades.
@@ -728,3 +728,11 @@ So Mac to Mac needs #67, `woods-ban` and `load-equal`. `zero1` is made by mergin
 | `z3`, new match, 1 to 32, seed 61 (as `n1`) | trade, rejoin, reboot | 62 | 0 |
 
 - **Windows part, for later:** with a PC in the match both faults remain until it exists. Names in the map of the shipped dll: writer of the trigger `operator<<(OStream, GameModifierAnalysis)` 1804639a0, reader 180462dc0 (`GameEffects.obj`); remembered route `SetRevealedRouteType` 18033b1a0, `GetRevealedRouteType` 1803388a0 (`Player_Visibility_Manager.obj`); `SetRouteType` 18033e370 (`Route_Builder.obj`). Map of an older build: find them again in the 1.0.12.74 files. Function of the ban on clearing: not found by name.
+
+## 2026-12-31, 03:20 The AI blocked after a trade: our script, not the game
+
+- `congress.py` `do=trade` opened talks with **all** AIs at once. The game's trade screen holds one (`ms_ActiveSessionID` in `DiplomacyActionView.lua`). The answers of the second AI then became a waiting notification, which blocks that AI on the trader's machine.
+- `t1` (`do=trade_one`, new: one AI after the other, same questions, last one EQUALIZE; same save and seed as `dip7`; build `prs1`): the talk keeps its number, the AI answers each question, 20 checks, **0 repairs**.
+- So no fix and no pull request for it. `wip/pending_notification.patch` stays as a tool only. Use `trade_one` for matches from now on.
+- By reading only: a turn timer that runs out while the trade screen is open; the screen then rejects and closes the talk itself.
+- Real votes: every match from `cong3_t81` and `cong3_t121` starts with one, all three players vote differently. So they were in `z1`, `z2`, `w3`, `q7`, all without a repair.
