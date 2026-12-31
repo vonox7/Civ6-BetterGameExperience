@@ -36,6 +36,8 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 Reached for a row means all four: code there, passed on an Apple silicon Mac, passed in a match of Mac **and** PC, merged. All of it is in our
 open BGE #67 (branch `mac-sync-parts`): both commits of OzrielTheLost's #60, unchanged, plus our fix for coastal cities. #65 and #66 are not needed once it is merged. Runs: [journal/sync.md](journal/sync.md), 30 December.
 
+Goaterino's message of 30 December, part by part: `creation_sur_place` = 5a, `loyaute` = 5b, `relecture` = 5c, compact check, compressed repairs and `index_synchro` = 5d, `controles_perimes` = 5e, `baisse_bits` = 5f; the promised match of Mac and PC = column "Mac and PC".
+
 | goal | code | Mac to Mac | Mac and PC | merged |
 |---|---|---|---|---|
 | 5a. Objects on one side only are created or removed in place (`creation_sur_place`) | #67 | passed (unit, city, district; the coastal city without ships was a fault of #60, also on Windows, fixed) | no | no |
@@ -51,15 +53,17 @@ Measured with BGE `main` plus our open pull requests (now #67) and BBG with #690
 different saves or seeds each.** A match passes only if **no** archive differs at any check, the random numbers are equal on every turn, nobody reloads because of a
 difference, and no game gets stuck or crashes. A repaired difference counts as a failure, "harmless" ones too. Differences a test makes on purpose are not used here.
 
+**State, 31 December: reached with build `prs1` = #67 + `woods-ban-pr` + `load-equal` (three matches, 132 checks, 0 repairs, random numbers equal on all turns). Not reached as the goal is worded: none of the three is merged, and the last two are not proposed yet (idea to the user first).**
+
 | goal | scenario | state |
 |---|---|---|
 | 6a. | 3 players and AIs, trades and a conquest, 10 turns or more | passed on two saves (`y1`, `y2`). One fault of the game left: a trade talk that the AI ends (journal, 31 December 02:00) |
-| 6b. | a player leaves and joins again | with #67: 6 to 9 remembered maps differ once at the return; repaired; random numbers equal. **With the prototype `load-equal`: 20 turns with a rejoin and a restart, 40 checks, 0 repairs** (`q7`) |
-| 6c. | a player restarts the game and joins again | with #67: as 6b, and one barbarian tree at every check afterwards if the unit that started its raid is dead (`y2`). **With the prototype `load-equal`: 30 checks, 0 repairs** (`q2`, same match as `y2`) |
+| 6b. | a player leaves and joins again | with #67: a few remembered maps differ once at the return, repaired. **With `prs1`: 0 repairs** (`z1`, `z2`, `z3`) |
+| 6c. | a player restarts the game and joins again | with #67: as 6b, and a barbarian tree at every check afterwards if the unit that started its raid is dead. **With `prs1`: 0 repairs** (`z1`, `z2`, `z3`) |
 | 6d. | a saved match is loaded again | passed: every run above starts from a saved match that all games load |
-| 6e. | late game, turn 120 and later | passed without a return (`resend2`, 121 to 126); with one: as 6b and 6c |
-| 6f. | a new match from turn 1, 30 turns | passed with #67: 62 checks, random numbers equal on all 30 turns; 2 repairs, one at each return, as 6b (`n1`) |
-| 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | woods ban without `woods-ban`: every player differs once, repaired (`w1`). With `woods-ban` (only in `all-fixes`, no pull request yet) **and** `load-equal`: ban, trade and restart, **26 checks, 0 repairs** (`w3`). Real votes: not measured with this build |
+| 6e. | late game, turn 120 and later | **0 repairs with `prs1`**, turns 121 to 136 with ban, trade, restart and rejoin (`z2`) |
+| 6f. | a new match from turn 1, 30 turns | **0 repairs with `prs1`**, 62 checks, trade, rejoin, restart (`z3`); with #67 alone 2 (`n1`) |
+| 6g. | votes of the World Congress with real effects, among them the ban on clearing woods | woods ban set by cheat in every game: every player differs once with #67 alone (`w1`), **0 repairs with `prs1`** (`z1`, `z2`). Real votes: not measured with this build |
 
 Two causes are left, both in the game itself: the remembered map after a load, and the raid that points at a dead unit ([journal/sync.md](journal/sync.md), 31 December).
 

@@ -714,3 +714,17 @@ Build `sync1` (= `mac-sync-parts` 5952877) unless named otherwise; seeds 33 to 4
 | `w3` (same as `w2`) | `zero1` = `all-fixes` + `load-equal` | same | **26 checks, 0 repairs** |
 
 So Mac to Mac needs #67, `woods-ban` and `load-equal`. `zero1` is made by merging `load-equal` into `all-fixes` (no conflict); it is not in `all-fixes` itself as long as Windows and Intel lack their part.
+
+## 2026-12-31, 03:00 Both missing fixes ready as branches; 132 checks, 0 repairs
+
+- Branch `woods-ban-pr` (on `mac-sync-parts`): the ban fix alone, own POL bit 32, Apple silicon and Intel addresses. 
+- Branch `load-equal` (on `woods-ban-pr`): the return fix now has its **own POL bit 64** (`POL_BIT_LOADED_GAME`). So it works only when every player has it, is off for everybody with a PC in the match, and a failed install refuses this bit instead of switching all POL fixes off. This solves the two problems noted at 02:00. The raid trigger has its Intel addresses (`0x6bf250`, `0x6cb190`), checked by a test against the installed game file; never run on an Intel Mac.
+- 247 and 297 tests pass, Windows and Intel compile. Not tried: a match where one player lacks bit 64 (same way as bit 32, tried on 30 December).
+
+| run (build `prs1`) | what | checks | repairs |
+|---|---|---|---|
+| `z1`, 81 to 101, seed 71 | trade, ban, conquest, rejoin, reboot | 40 | 0 |
+| `z2`, 121 to 136, seed 72 | ban, trade, reboot, rejoin | 30 | 0 |
+| `z3`, new match, 1 to 32, seed 61 (as `n1`) | trade, rejoin, reboot | 62 | 0 |
+
+- **Windows part, for later:** with a PC in the match both faults remain until it exists. Names in the map of the shipped dll: writer of the trigger `operator<<(OStream, GameModifierAnalysis)` 1804639a0, reader 180462dc0 (`GameEffects.obj`); remembered route `SetRevealedRouteType` 18033b1a0, `GetRevealedRouteType` 1803388a0 (`Player_Visibility_Manager.obj`); `SetRouteType` 18033e370 (`Route_Builder.obj`). Map of an older build: find them again in the 1.0.12.74 files. Function of the ban on clearing: not found by name.
