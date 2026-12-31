@@ -4,7 +4,7 @@ The only place for the state of the work. Details and exact commands: `Now` in t
 
 ## Now (2026-12-30, 10:00)
 
-**Merged:** BGE #53 to #56, #58 (30 December), and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #67 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` b8b5048 (0.18.0 in preparation); newest tested build `all-fixes-9`: 6 turns, 3 players, a trade and a restart, no desync, random numbers equal (1230-224717). Before it `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
+**Merged:** BGE #53 to #56, #58 (30 December), and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #67, #68, #69 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` b8b5048 (0.18.0 in preparation); newest tested build `all-fixes-9`: 6 turns, 3 players, a trade and a restart, no desync, random numbers equal (1230-224717). Before it `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
 Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, the only large conflict.
 
 **First priority (user, 30 December, 22:45): Goaterino's list of sync parts missing on the Mac.** The user promised Goaterino on Discord to put it first, and to test all fixes on Mac **and** Windows from now on, with Mac and PC in one match "in the next ~week" (AWS machine, memory `windows-machine-aws`).
@@ -19,9 +19,11 @@ Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, th
 
 **31 December: all of it is in our open BGE #67 (`mac-sync-parts`): both commits of #60 plus the fix for coastal cities. Tested on Apple silicon and with the unit tests on real Windows files. #65 and #66 are closed (31 December, the user's decision). Reviewed on 31 December: no important issues. Still to run: Intel Mac, Mac and PC, network drop in a compact check.**
 
-**Next desync work (31 December): two drafts in the user's fork, waiting for the user's review.** After the yes they go to the main repository, best once #67 is merged, because they build on it.
-1. Draft 10, `woods-ban-pr` (on `mac-sync-parts`): a congress ban on clearing woods differed once on every player. Own bit; off with `interdiction_recolte=off`.
-2. Draft 11, `loaded-game-pr` (on `woods-ban-pr`): nothing differs after a return any more. Own bit, no switch of its own. One clean commit; replaces `load-equal`, whose history was messy.
+**The two fixes for goal 6 are open on the main repository since 31 December, with the user's yes.** Merge order: #67, #68, #69, each builds on the one before.
+1. BGE #68, `mac-clearing-ban`: a congress ban on clearing woods differed once on every player. Own bit; off with `clearing_ban=off`.
+2. BGE #69, `mac-rejoin-same-state`: nothing differs after a return any more. Own bit, no switch of its own.
+
+They are the drafts 10 and 11 of the fork (closed; branches `woods-ban-pr`, `loaded-game-pr`) with all names and log lines in English, the user's wish. Same logic; no multiplayer match since the renaming (GeForce NOW held the Steam login), unit tests and one single player start only. `all-fixes` still has the ban fix under its old names (`interdiction_recolte`): replace it when main is merged.
 
 Both are Mac only; the Windows parts need the 1.0.12.74 files on the AWS machine. #67 + both = build `prs1`: 152 checks, 0 repairs. `macos_essai=off` does **not** turn such fixes off on Apple silicon, the setting only counts on Intel. All in `journal/sync.md`, 31 December.
 

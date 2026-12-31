@@ -29,7 +29,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **14 merged, 2 open, 2 drafts** | BGE #44 to #56 and #58 merged; BGE #67 and BBG #690 (also as Goaterino/BetterBalancedGame#4) await review; drafts 10 and 11 in the fork await the user; #59 closed by the user, #65 and #66 closed because #67 contains them. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **14 merged, 4 open** | BGE #44 to #56 and #58 merged; BGE #67, #68, #69 and BBG #690 (also as Goaterino/BetterBalancedGame#4) await review; #59 closed by the user, #65 and #66 closed because #67 contains them. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
 
 ### Goal 5: everything Goaterino asked for runs on the Mac (user, 30 December 2026)
 
@@ -53,7 +53,7 @@ Measured with BGE `main` plus our open pull requests (now #67) and BBG with #690
 different saves or seeds each.** A match passes only if **no** archive differs at any check, the random numbers are equal on every turn, nobody reloads because of a
 difference, and no game gets stuck or crashes. A repaired difference counts as a failure, "harmless" ones too. Differences a test makes on purpose are not used here.
 
-**State, 31 December: every row passes with build `prs1` = #67 + `woods-ban-pr` + `load-equal` (four matches, 152 checks, 0 repairs, random numbers equal on all turns). Left for the goal: none of the three is merged. The last two are drafts in the user's fork since 31 December (10 = `woods-ban-pr`, 11 = `loaded-game-pr`, the content of `load-equal` as one commit) and wait for the user's review. Measure again on `main` once they are in.**
+**State, 31 December: every row passes with build `prs1` = #67 + `woods-ban-pr` + `load-equal` (four matches, 152 checks, 0 repairs, random numbers equal on all turns). Left for the goal: none of the three is merged. The last two are open on the main repository since 31 December as BGE #68 (`mac-clearing-ban`) and #69 (`mac-rejoin-same-state`, the content of `load-equal`). Measure again on `main` once they are in.**
 
 | goal | scenario | state |
 |---|---|---|
