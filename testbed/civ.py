@@ -182,6 +182,8 @@ class Player:
                    DYLD_INSERT_LIBRARIES=":".join(filter(None, [
                        str(self.bge / "dylib/libBGE_Chargeur.dylib"), str(BED / f"{SHIM}.dylib"), os.environ.get("CIV_INSERT"),
                        os.environ.get("CIV_PROFILE") and str(build("sampler", "sampler.c"))])))
+        if (BED / "windows/bridge.json").exists():  # Its game is reached through the bridge.
+            env["CIV_WINDOWS"] = json.loads((BED / "windows/bridge.json").read_text())["windows"]
         if own_bbg():
             env["CIV_BBG"] = str(own_bbg())
         else:
@@ -326,6 +328,11 @@ EVERY = [Player(n) for n in PLAYERS]
 A, B = EVERY[:2]
 C = Player(os.environ.get("CIV_BENCH", "c"))  # the game bench uses
 ALL = [A, B]
+if os.environ.get("CIV_SEATS"):  # Who plays in which seat, the host first; w is the game on the Windows machine (windows.py).
+    import windows
+    SEATS = {**{p.name: p for p in EVERY}, "w": windows.player(sys.modules[__name__])}
+    ALL = [SEATS[n] for n in os.environ["CIV_SEATS"].split(",")]
+    A, B = ALL[:2]
 
 
 # The game writes its window mode to the player's own preferences: kept at start, put back at stop.

@@ -18,6 +18,9 @@
  *
  * CIV_MOVED=<file> plays a change of network address without touching the network, see `moved_read`.
  *
+ * CIV_WINDOWS=<address>: that game is on another machine, behind windows.py. What goes to it, and every broadcast, goes to
+ * 127.0.0.1:62800 as <u16 port><payload>; what comes from there looks like it came from that address.
+ *
  * SIGUSR1 writes the game's window to $HOME/shot.png. A process may capture its own window without
  * the screen recording permission. */
 #include <string.h>
@@ -215,9 +218,41 @@ static int moved_index(const struct sockaddr *address, socklen_t length) { /* -1
     return -1;
 }
 
+static in_addr_t windows(void) {
+    static in_addr_t address;
+    static int asked;
+    if (!asked) {
+        const char *name = getenv("CIV_WINDOWS");
+        address = name ? inet_addr(name) : 0;
+        asked = 1;
+    }
+    return address;
+}
+
+static void to_windows(int fd, const void *data, size_t size, const struct sockaddr_in *to) {
+    struct sockaddr_in bridge = {.sin_len = sizeof bridge, .sin_family = AF_INET, .sin_port = htons(62800), .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
+    uint8_t packet[65536];
+    uint16_t port = ntohs(to->sin_port);
+    if (size > sizeof packet - 2) return;
+    memcpy(packet, &port, 2);
+    memcpy(packet + 2, data, size);
+    sendto(fd, packet, size + 2, 0, (const struct sockaddr *)&bridge, sizeof bridge);
+}
+
 static ssize_t shim_sendto(int fd, const void *data, size_t size, int flags, const struct sockaddr *to, socklen_t length) {
     struct sockaddr_in in;
     int lost = 0;
+    const struct sockaddr_in *there = (const void *)to;
+    if (windows() && to && length >= sizeof *there && there->sin_family == AF_INET) {
+        static int said;
+        uint32_t host = ntohl(there->sin_addr.s_addr);
+        int all = host == INADDR_BROADCAST || (host & 255) == 255;
+        if (there->sin_addr.s_addr == windows() || all) {
+            if (said++ < 5) fprintf(stderr, "shim: to Windows, port %d, %zu bytes%s\n", ntohs(there->sin_port), size, all ? ", broadcast" : "");
+            to_windows(fd, data, size, there);
+            if (!all) return size;
+        }
+    }
     pthread_mutex_lock(&moved_lock);
     moved_read();
     int i = moved_index(to, length);
@@ -236,6 +271,15 @@ static ssize_t shim_sendto(int fd, const void *data, size_t size, int flags, con
 static ssize_t shim_recvfrom(int fd, void *data, size_t size, int flags, struct sockaddr *from, socklen_t *length) {
     ssize_t result = recvfrom(fd, data, size, flags, from, length);
     if (result < 0 || !from || !length) return result;
+    struct sockaddr_in *here = (struct sockaddr_in *)from;
+    if (windows() && result >= 2 && here->sin_family == AF_INET && here->sin_port == htons(62800) && here->sin_addr.s_addr == htonl(INADDR_LOOPBACK)) {
+        uint16_t port;
+        memcpy(&port, data, 2);
+        memmove(data, (char *)data + 2, result - 2);
+        here->sin_port = htons(port);
+        here->sin_addr.s_addr = windows();
+        return result - 2;
+    }
     int error = errno;
     pthread_mutex_lock(&moved_lock);
     moved_read();

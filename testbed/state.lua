@@ -1,5 +1,6 @@
 -- The game state both players must agree on, one line per item, in a fixed order. Run in InGame on both
 -- games at the same moment of the turn: any different line is a desync.
+-- Eight decimals: the values are fractions of 256 or so, exact with that many. With fewer, a tie is rounded up by Windows and to even by the Mac.
 local out = {}
 local function add(...) out[#out + 1] = '@' .. table.concat({...}, ' ') end
 add('turn', Game.GetCurrentGameTurn())
@@ -7,15 +8,15 @@ for id = 0, 63 do
     local p = Players[id]
     if p and p:IsAlive() then
         local t, r, c = p:GetTreasury(), p:GetReligion(), p:GetCulture()
-        add('player', id, 'gold', string.format('%.3f', t:GetGoldBalance()), 'faith', string.format('%.3f', r:GetFaithBalance()),
+        add('player', id, 'gold', string.format('%.8f', t:GetGoldBalance()), 'faith', string.format('%.8f', r:GetFaithBalance()),
             'tech', p:GetTechs():GetResearchingTech(), 'civic', c:GetProgressingCivic())
         local rows = {}
         for _, x in p:GetCities():Members() do
-            rows[#rows + 1] = string.format('city %d id %d at %d,%d pop %d food %.3f making %d', id, x:GetID(), x:GetX(), x:GetY(),
+            rows[#rows + 1] = string.format('city %d id %d at %d,%d pop %d food %.8f making %d', id, x:GetID(), x:GetX(), x:GetY(),
                 x:GetPopulation(), x:GetGrowth():GetFood(), x:GetBuildQueue():GetCurrentProductionTypeHash())
         end
         for _, x in p:GetUnits():Members() do
-            rows[#rows + 1] = string.format('unit %d id %d type %d at %d,%d damage %d moves %.2f', id, x:GetID(), x:GetType(), x:GetX(), x:GetY(),
+            rows[#rows + 1] = string.format('unit %d id %d type %d at %d,%d damage %d moves %.8f', id, x:GetID(), x:GetType(), x:GetX(), x:GetY(),
                 x:GetDamage(), x:GetMovesRemaining())
         end
         table.sort(rows)

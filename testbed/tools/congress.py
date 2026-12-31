@@ -58,7 +58,7 @@ def out(*_): sys.exit("stopped: time is up or terminated")
 signal.signal(signal.SIGTERM, out); signal.signal(signal.SIGALRM, out)
 opt = dict(a.split("=", 1) for a in sys.argv[2:])
 until, build = int(sys.argv[1]), BED / "builds" / opt.get("build", "baseline")
-if opt.get("seats") == "3": civ.ALL.append(civ.Player("d"))
+if opt.get("seats") == "3" and len(civ.ALL) == 2: civ.ALL.append(civ.Player("d"))
 ALL = civ.ALL
 tricks = [t.split("@") for t in opt.get("do", "").split("+") if t]
 def trick(name, turn): return any(n == name and at in ("all", str(turn)) for n, at in tricks)
@@ -371,7 +371,7 @@ PROPOSE = """
         end
     end
 """
-def hang(p, on=True): os.kill(p.pid(), signal.SIGSTOP if on else signal.SIGCONT)
+def hang(p, on=True): p.name != "w" and os.kill(p.pid(), signal.SIGSTOP if on else signal.SIGCONT)
 UNREADY = "UI.RequestAction(ActionTypes.ACTION_UNREADYTURN)"
 def race(turn, stage, slow):
     """Both have voted and b has ended its turn. Now a ends its own while b takes its turn back; `slow` hears of both late."""
