@@ -90,6 +90,12 @@ static int shim_bind(int fd, const struct sockaddr *addr, socklen_t len) {
             if (port == 4318 && !result) tuner_fd = fd;
             return result;
         }
+        /* A game beside a match must not answer those who look for the match. */
+        const char *beside = getenv("CIV_BESIDE");
+        if (type == SOCK_DGRAM && port == 62900 && beside && *beside == '1') {
+            in.sin_port = htons(port + 7);
+            return bind(fd, (const struct sockaddr *)&in, sizeof in);
+        }
         if (type == SOCK_DGRAM && port == 62056) {
             in.sin_port = htons(port + atoi(offset));
             int result = bind(fd, (const struct sockaddr *)&in, sizeof in);

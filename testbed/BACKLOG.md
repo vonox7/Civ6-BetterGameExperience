@@ -2,7 +2,24 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2026-12-30, 10:00)
+## Now (2027-01-01, 15:30): Mac and PC, differences at their source
+
+Goal of the user (1 January): remove every difference where it starts, also those the sync check heals. Facts and runs: [journal/crossplay.md](journal/crossplay.md).
+
+**Open on the main repository:** #67, #68, #69, #70, #71 (merge in this order), BBG #690. **Drafts in the fork, waiting for the user's review:** vonox7#14 razed city, #15 free-city pressure, #16 natural wonders (the same commit goes into #71), #17 shared sight at war.
+
+| branch | what | next |
+|---|---|---|
+| `all-prs` | everything above together, plus the two below | build for every match |
+| `mac-multiply-add` | arithmetic of Apple silicon as on a PC (bit 2048) | a match, then ask the user about a draft |
+| `raid_trigger*` in `all-prs` | raid forgets a razed city and district | a log line that proves it, then a small draft on #70 |
+| `mac-script-numbers` (#71) | merged locally with `loyalty-list-first` and `wonder-numbers` (ee1dd58), not pushed | short match PC and Mac, push, one comment on #71 (allowed by the user, exactly one) |
+| `valuation-log` | `all-prs` + logging, testbed only | never a pull request |
+
+**Runs to do:** x16, the whole of x13 again with logging (value of religious units of player 5 differed from turn 70 in x13 only); takeovers of AI-only games at turns 60, 80, 100, 120 with host and clients varied; one match without any AI (`noai=1`).
+**Open leads:** a turn of an AI that never starts; the AI's plan after a load in the middle of a turn.
+
+## Before (2026-12-30, 10:00)
 
 **Merged:** BGE #53 to #56, #58 (30 December), and OzrielTheLost's #31, #32, #34 to #37, #40, #41 (their bit fixes are now on by default on Apple silicon, off on Intel). **Open:** BGE #67, #68, #69 (below), BBG #690 and Goaterino/BetterBalancedGame#4. `all-fixes` and the fork's `main` hold BGE `main` b8b5048 (0.18.0 in preparation); newest tested build `all-fixes-9`: 6 turns, 3 players, a trade and a restart, no desync, random numbers equal (1230-224717). Before it `all-fixes-8`: 7 turns, 3 players, trades and a restart, no desync, all bit fixes on by default (1229, `m3`).
 Merging main: `tools/merge_tables.py` joins the address tables of `patch.rs`, the only large conflict.
@@ -187,9 +204,9 @@ Starting Civ 6 for tests needs no question (user, 2026-12-27). Few repeats. The 
    - Congress: the synchronized random numbers part 4 to 9 turns before the congress in 4 of 4 matches without #690 (first on turns 92, 93, 93, 97), in 0 of 3 with it. The congress is only a late symptom. Nothing to add
      to #690. From now on every multiplayer run compares the random numbers each turn (`testbed-congress`, being built).
    - All gameplay scripts of the game, BBG and its helpers and BGE's own changes read (`testbed-causes`, `journal/causes.md` there): no second cause like the camp shuffle in Lua. Left, all from **one player loading alone**:
-     A1, **paused, cause found**: once a city is razed, the requirement "city razed" is always met, so the game drops it and the save lacks it; loading makes it new as "not met", and the AI opinion loses whom it is about. By the
-     code 5 effects can be lost (razed: seen; culture bombed, 3 for liberated cities: not seen). A fix as a test hook: 0 effects differ after a rejoin (1227-210313), the control had the fault. No desync from it seen. Missing:
-     product code on top of `testbed-sync-relays`, the other effects, Windows sites. Next command: `journal/congress.md` on `testbed-congress`, "21:15 A1".
+     A1, **fixed on 31 December for Mac and Windows** (branch `razed-city-after-load`, `journal/crossplay.md`), seen as a desync in a match of 129 turns: once a city is razed, the requirement "city razed" is always met, so the game drops it and the save lacks it; loading makes it new as "not met", and the AI opinion loses whom it is about. By the
+     code 5 effects can be lost (razed: seen; culture bombed, 3 for liberated cities: not seen). A fix as a test hook: 0 effects differ after a rejoin (1227-210313), the control had the fault. The other four effects
+     were not seen in a match.
    - **Fixes in test builds** (`testbed-sync-relays`, details `journal/sync.md` on `testbed-sync`), only active when every machine announces them. Windows: they compile, none was run, only the culture AI fix has its Windows sites.
      - Culture AI and remembered roads after a load: one game restarted on turn 90, first check 25 archives before (1227-185653), 0 now (1227-192158, 1227-203735). 3 seats with a rejoin: 0 after it (1227-192825).
      - The AI's rating of the Pyramids: parallel jobs read a number that another job renews at that moment; no reload needed. Fixed: 0 of 20 checks differ (1227-204702), before in 3 of 3 runs of that save. One run so far. Changes

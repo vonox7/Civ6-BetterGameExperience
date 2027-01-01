@@ -65,7 +65,7 @@ REPORTS = HOME / "Library/Logs/DiagnosticReports"
 PLAYERS = {"a": 0, "b": 10, "c": 20, "d": 30, "e": 40, "f": 50}  # name -> offset of its ports; a and b play each other, c and d are
                                                          # for bench, e for grow, f to test the testbed
 WINDOW = (1024, 768)
-GAME_NAME = "bge-testbed"
+GAME_NAME = "bge-testbed" + ("-beside" if os.environ.get("CIV_BESIDE") == "1" else "")  # Nobody else may join a game beside a match.
 # Both games log on to the same 2K account. At the same moment, one is refused (error 531 in
 # FiraxisLive.log), and HostGame then never completes, even on a LAN.
 STAGGER = 5
@@ -509,7 +509,8 @@ def launch(players=None):
                 if answer and answer != "nil":
                     print(f"{p.name}: the lobby did not start, asked again: {answer}", flush=True)
     began, nudged = time.monotonic(), [0]
-    need(wait(on_the_map, 150, 1), "everybody on the map")
+    # The first load after a start of the rented PC takes about 3 minutes.
+    need(wait(on_the_map, 300 if any(p.name == "w" for p in players) else 150, 1), "everybody on the map")
     speed = players[0].ask("InGame", "GameInfo.GameSpeeds[GameConfiguration.GetGameSpeedType()].GameSpeedType")
     if speed and speed != "GAMESPEED_ONLINE":
         sys.exit(f"failed: the match runs at {speed}, not GAMESPEED_ONLINE")
@@ -582,7 +583,7 @@ def resume(name, restart="none", dylibs=BASELINE):
     take_save(name, A.saves("Multi"))
     A.lua("MainMenu", LOAD_MATCH)
     join()
-    if name.startswith("pub_"):  # Cleaned with clean_save.py: nobody is recognized, so all sit one seat too far.
+    if name.startswith(("pub_", "ai")):  # Cleaned with clean_save.py, or played by AIs alone: nobody is recognized. Seats 0, 1, 2.
         time.sleep(1)
         need(all([take_seat(p, seat) for seat, p in enumerate(ALL)]), "everybody on the own seat")
         time.sleep(2)
@@ -646,6 +647,10 @@ def quiet(players):
     matches that must stay connected. They come out of it when their own run begins."""
     global LOCK
     own_bbg()  # Ends a run without the fix before it waits.
+    if os.environ.get("CIV_BESIDE") == "1":
+        for p in players:
+            if p.pid(): subprocess.run(["taskpolicy", "-b", "-p", str(p.pid())], check=True)
+        return  # Beside another run, for games whose times do not count (ai_game.py grow).
     if not LOCK:
         LOCK = open(BED / "measuring.lock", "a")
         fcntl.flock(LOCK, fcntl.LOCK_EX)
@@ -661,6 +666,7 @@ def quiet(players):
 def loud():
     """Lets another measured run go first."""
     global LOCK
+    if not LOCK: return
     LOCK.close()
     LOCK = None
     time.sleep(2)
@@ -861,16 +867,17 @@ def compare(run, state):
     differ = lambda answers: sorted({line for x in answers for line in set(x) ^ set(answers[0])})
     different = differ(states := ask(state))
     late = time.monotonic()  # One game may still be playing the turn of an AI: seen 3 s behind while other games used the cores (run 1227-122113).
-    while different and time.monotonic() - late < 20 and not all(line.startswith("plots ") for line in different):
+    while different and time.monotonic() - late < 20 and not all(line.startswith("plots ") or "at -9999,-9999 " in line for line in different):
         time.sleep(3)
         different = differ(states := ask(state))
         if not different: print(f"the games agree only after {time.monotonic() - late:.0f} s: one was behind", flush=True)
-    if different and all("at -9999,-9999 " in line for line in different):  # Units that are gone, still in the list of the interface (after a load, run 1227-190156).
+    gone, listed = lambda line: "at -9999,-9999 " in line, lambda lines: [line for line in lines if not gone(line)]
+    if any(map(gone, different)):  # Units that are gone, still in the list of the interface (after a load, run 1227-190156).
         units = ask(GONE, "GameCore_Tuner")
         if not differ(units):
-            print(f"only the interface of a game still lists {len(different)} units that are gone, the rules agree", flush=True)
-            return []
-        print("units off the map, as the rules know them:", *differ(units)[:20], sep="\n  ", flush=True)
+            print(f"only the interface of a game still lists {sum(map(gone, different))} units that are gone, the rules agree", flush=True)
+            different = listed(different)
+        else: print("units off the map, as the rules know them:", *differ(units)[:20], sep="\n  ", flush=True)
     if not different: return []
     began, shown = time.monotonic(), None
     while all(line.startswith("plots ") for line in different):
@@ -885,7 +892,8 @@ def compare(run, state):
             for p, x in zip(ALL, tiles): (run / f"{p.name}.plots").write_text("\n".join(x))
             break
         time.sleep(2)
-        different = differ(states := ask(state)) or different
+        again = differ(states := ask(state))
+        different = listed(again) or different
     for p, x in zip(ALL, states): (run / f"{p.name}.state").write_text("\n".join(x))
     return different
 

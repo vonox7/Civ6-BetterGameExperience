@@ -6,7 +6,9 @@
     seats=2|3         humans; the third is game d
     build=baseline    a folder of builds/. cfg=<lines,...> goes into the settings of BGE in all games, cfg_b instead of it into b, cfg_later into b when restart restarts it
     keep=<name>       keeps saves/<name>_t<turn> before each congress and every 25 turns
-    seed=1            of the bots and their votes
+    seed=1            of the bots and their votes, not of the map: mapseed=<n>, else a random map
+    set=<name>:<value>,... mapset=...   settings of a new match as the lobby writes them, script=<part of the name of a map script>
+    noai=1            a new match of the people alone: no AI, the city-states and barbarians stay
     poor=1            the bots only have the favor they earn, else each gets 150 before a congress, by the same cheat in every game
     blind=1           asks for the results only: to ask runs the scripts that make the lists of targets, for every player
     screens=1         leaves the screens of the congress to the game; a picture of each game after `before` and `results`
@@ -40,6 +42,7 @@
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
         city_a    only game a founds the city of `found`. city_b: only b does
+        twice=1 (an option of its own): a sync check at the start of each turn too, so a difference belongs to the AI phase or to the people's phase
         ask=<Lua expression> (an option of its own, not in do=): its value in every game on every turn
         lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them
         draws     from then on a gameplay listener in every game draws a random number at each change of production, new improvement and end of a player's turn
@@ -65,7 +68,21 @@ def trick(name, turn): return any(n == name and at in ("all", str(turn)) for n, 
 
 SETUP = """
     MapConfiguration.SetMapSize('%s')
-""" % opt.get("map", "MAPSIZE_SMALL")
+""" % opt.get("map", "MAPSIZE_SMALL") + "".join(f"{where}Configuration.SetValue('{k}', {v})\n" for where, name in (("Game", "set"), ("Map", "mapset")) for k, v in (x.split(":") for x in opt.get(name, "").split(",") if x))
+if "mapseed" in opt: SETUP += f"\nGameConfiguration.SetValue('GAME_SYNC_RANDOM_SEED', {opt['mapseed']}) MapConfiguration.SetValue('RANDOM_SEED', {opt['mapseed']})\n"
+if "script" in opt: SETUP += f"""
+    for _, m in ipairs(DB.ConfigurationQuery('SELECT DISTINCT File FROM Maps') or {{}}) do if m.File:lower():find('{opt['script'].lower()}', 1, true) then MapConfiguration.SetScript(m.File) break end end
+"""
+NO_AI = """
+    for _, i in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
+        local c = PlayerConfigurations[i]
+        local status = c:GetSlotStatus()
+        if c:GetCivilizationLevelTypeID() == CivilizationLevelTypes.CIVILIZATION_LEVEL_FULL_CIV and not Network.IsPlayerConnected(i) and status ~= SlotStatus.SS_CLOSED then
+            c:SetSlotStatus(SlotStatus.SS_CLOSED)
+            Network.BroadcastPlayerInfo(i)
+            print('@' .. i)
+        end
+    end"""
 EASY = """
     local id = Network.GetLocalPlayerID()
     PlayerConfigurations[id]:SetHandicapTypeID(DB.MakeHash('DIFFICULTY_SETTLER'))
@@ -227,6 +244,38 @@ DRAWS = """if not TB_draws then
         end
     end
     print('@draws so far ' .. TB_draws)"""
+def start_check(turn):
+    """twice=1: the game's own sync check at the start of the turn too, by the developers' command, asked by
+    every client (the one who asks is compared with the host; nothing is repaired). The AIs have played, the
+    people have not: what differs here came from the AI phase, what differs at the end of the turn from the people's."""
+    TEST = re.compile(r"Net RECV \(\d+\) :NetSyncSnapshot : (numDelta.*?) numPriorities.*testSync=1")
+    answers = lambda p: TEST.findall((p.logs / "net_message_debug.log").read_text(errors="replace"))
+    clients, bad = [p for p in ALL if p is not A], []
+    # The number of the turn goes up before the AIs have moved: a game that is a second behind would differ in all they did since.
+    IDLE = "(function() for _, p in ipairs(PlayerManager.GetAlive()) do if not p:IsHuman() and p:IsTurnActive() then return 'no' end end return tostring(Players[Game.GetLocalPlayer()]:IsTurnActive()) end)()"
+    if not wait(lambda: all(a == "true" for a in both(lambda p: p.ask("InGame", IDLE))), 30): bad.append("the AIs were still moving")
+    for p in clients:
+        for attempt in range(3):  # A real difference stays: the test repairs nothing.
+            if attempt: time.sleep(3)
+            before = len(answers(p))
+            p.lua("InGame", "Network.TriggerTestSync()")
+            said = answers(p)[-1] if wait(lambda: len(answers(p)) > before, 10) else "no answer"
+            if said != "no answer" and not re.search(r"=[1-9]", said): break
+        else: bad.append(f"{p.name}: {said}")
+    with open(run / "start_checks.csv", "a") as f: f.write(f"{turn},{time.time():.0f},{'; '.join(bad)}\n")
+    if bad: say(f"turn {turn}: DIFFERENT AFTER THE AI PHASE:", *bad)
+
+
+TOLD = set()
+def refused(turn):
+    """A fix that did not start in one game is a difference waiting to happen: its host still counts on it."""
+    for p in ALL:
+        for line in (p.bge / "RolloverProxy.log").read_text(errors="replace").splitlines():
+            if re.search(r"not installed|refusé|no hooks?\b|POL bits? .*lowered (to|for)|hooks removed", line) and not re.search(r"\(actif=off\)|=off\)", line):
+                line = line.split("] ", 1)[-1][:170]
+                if (p.name, line) not in TOLD: TOLD.add((p.name, line)); say(f"turn {turn}: FIX MISSING in {p.name}: {line}")
+
+
 def lists(turn):
     """The shared table of a LuaEvent holds one list per context, weakly. InGame's list goes, and only b collects the garbage before a third context adds its own."""
     name = f"TB_lists{turn}"
@@ -485,11 +534,12 @@ try:
     else:
         civ.start(build)
         host = A.lua
-        def lua(where, code, *more, **named): return host(where, code.replace("Network.HostGame", SETUP + "\nGameConfiguration.SetValue('GAME_REALISM', 0)\nNetwork.HostGame", 1), *more, **named)
+        def lua(where, code, *more, **named): return host(where, code.replace("Network.HostGame", SETUP + "\n" + ("" if "GAME_REALISM" in opt.get("set", "") else "GameConfiguration.SetValue('GAME_REALISM', 0)\n") + "Network.HostGame", 1), *more, **named)
         A.lua = lua
         try: civ.lobby()
         finally: del A.lua
         for p in ALL: p.lua("StagingRoom", EASY)
+        if "noai" in opt: say("seats closed:", *marked(A.lua("StagingRoom", NO_AI)))
         time.sleep(1); civ.launch(); time.sleep(3)
     civ.need(wait(lambda: all(both(lambda p: p.ask("InGame", "1"))), 30), "Lua in all games")
     prepare(ALL)
@@ -517,6 +567,8 @@ try:
             if trick("extra_" + p.name, turn): say(f"turn {turn}: only {p.name}:", marked(p.lua("GameCore_Tuner", EXTRA)))
         if trick("lists", turn): lists(turn)
         if trick("draws", turn): draws = True
+        refused(turn)
+        if "twice" in opt: start_check(turn)
         if "ask" in opt: say(f"turn {turn}: asked:", *[f"{p.name}: {p.ask('InGame', opt['ask'])}" for p in ALL])
         if draws: say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", DRAWS))))
         if trick("ban", turn): say(f"turn {turn}: ban on clearing", both(lambda q: marked(q.lua("GameCore_Tuner", "Players[0]:AttachModifierByID('WC_RES_DEFORESTATION_BAN') print('@done')"))))

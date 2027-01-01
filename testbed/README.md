@@ -29,7 +29,7 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **14 merged, 4 open** | BGE #44 to #56 and #58 merged; BGE #67, #68, #69 and BBG #690 (also as Goaterino/BetterBalancedGame#4) await review; #59 closed by the user, #65 and #66 closed because #67 contains them. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **14 merged, 6 open** | BGE #44 to #56 and #58 merged; BGE #67 to #71 and BBG #690 (also as Goaterino/BetterBalancedGame#4) await review; #59 closed by the user, #65 and #66 closed because #67 contains them. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
 
 ### Goal 5: everything Goaterino asked for runs on the Mac (user, 30 December 2026)
 
@@ -49,7 +49,7 @@ Goaterino's message of 30 December, part by part: `creation_sur_place` = 5a, `lo
 
 ### Goal 7: 0 desyncs between Mac and PC (user, 31 December 2026)
 
-Same rules as goal 6, with a PC (rented, 1.0.12.74) in the match. **State, 31 December: every row passes with the branch `all-prs`.** Needs, besides goal 6, the two drafts of the fork: [12](https://github.com/vonox7/Civ6-BetterGameExperience/pull/12) `windows-shared-fixes` (the three fixes of #68 and #69 for Windows) and [13](https://github.com/vonox7/Civ6-BetterGameExperience/pull/13) `mac-script-numbers` (different maps), waiting for the user's review. Details, and what works without Steam: [journal/crossplay.md](journal/crossplay.md).
+Same rules as goal 6, with a PC (rented, 1.0.12.74) in the match. **State, 31 December: every row passes with the branch `all-prs`.** Needs, besides goal 6, the BGE [#70](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/70) `windows-shared-fixes` (the three fixes of #68 and #69 for Windows) and [#71](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/71) `mac-script-numbers` (different maps), open on the main repository since 31 December. Merge order: #67, #68, #69, #70, #71. Details, and what works without Steam: [journal/crossplay.md](journal/crossplay.md).
 
 | goal | scenario | state |
 |---|---|---|
@@ -58,6 +58,9 @@ Same rules as goal 6, with a PC (rented, 1.0.12.74) in the match. **State, 31 De
 | 7c. | two Macs and a PC, Mac hosts, ban, trade, rejoin, restart | passed (`m2`) |
 | 7d. | two Macs and a PC, PC hosts, same | passed (`x5`) |
 | 7e. | same new map on Mac and PC | passed, 8 map types (1 seed each) |
+| 7f. | war, conquest, razed city, returns, turns 50 to 86 | passed (`x14`, `x15`) with the drafts vonox7#14 to #17 |
+| 7g. | AIs play alone to turn 60, 80, 100, 120, then people take over; host varied | to do |
+| 7h. | no AI at all | to do |
 
 ### Goal 6: 0 desyncs from Mac to Mac with our pull requests merged (user, 30 December 2026)
 

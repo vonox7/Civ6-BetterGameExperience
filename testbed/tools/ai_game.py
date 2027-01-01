@@ -2,7 +2,9 @@
 """A whole match that AIs play alone in game e, with a save of every turn, and its saves as scenarios for 1 or 2 players.
 
     python3 testbed/tools/ai_game.py grow <name> [until] [KEY=value ...]   goes on from the newest saves/<name>_t<turn>, or hosts a new match,
-                                          until a victory, `until` or an error it cannot get past. Keys of a new match: size, script, seed, majors (10)
+                                          until a victory, `until` or an error it cannot get past. Keys of a new match: size, script, seed, majors (10),
+                                          wonders=1 (natural ones), set=NAME:value,... and mapset=... as in congress.py. Names begin with ai: congress.py
+                                          save=<name>_t<turn> then puts the people into seats 0, 1, 2. CIV_BUILD: the build of BGE. CIV_BESIDE=1: beside other runs
     python3 testbed/tools/ai_game.py boot <save|scenario> <1|2> [turns] [seat of a] [seat of b]    STARTS GAME A (AND B)
     python3 testbed/tools/ai_game.py scenarios                             the list
     python3 testbed/tools/ai_game.py show <name> [every]                   the match so far, from saves/<name>.jsonl
@@ -128,9 +130,13 @@ def newest(name):
 
 # --- the match of the AIs
 
-def host_new(p, size="MAPSIZE_LARGE", script="Pangaea.lua", seed=None):
+def host_new(p, size="MAPSIZE_LARGE", script="Pangaea.lua", seed=None, wonders=None, set="", mapset=""):
     lua = p.lua
-    more = SETUP + f"MapConfiguration.SetScript('{script}') MapConfiguration.SetMapSize(DB.MakeHash('{size}'))\n"
+    more = f"""
+        for _, m in ipairs(DB.ConfigurationQuery('SELECT DISTINCT File FROM Maps') or {{}}) do if m.File:lower():find('{script.lower()}', 1, true) then MapConfiguration.SetScript(m.File) break end end
+        MapConfiguration.SetMapSize(DB.MakeHash('{size}'))
+    """
+    more = ("" if wonders else SETUP) + more + "".join(f"{where}Configuration.SetValue('{k}', {v})\n" for where, list in (("Game", set), ("Map", mapset)) for k, v in (x.split(":") for x in list.split(",") if x))
     if seed: more += f"MapConfiguration.SetValue('RANDOM_SEED', {int(seed)}) GameConfiguration.SetValue('GAME_SYNC_RANDOM_SEED', {int(seed) + 1})\n"
     # Between the defaults and the hosting, as in mp_options.py.
     p.lua = lambda state, code, *rest: lua(state, code.replace("Network.HostGame", more + "Network.HostGame", 1), *rest)
@@ -142,8 +148,9 @@ def begin(p, name, settings):
     """Game e in the match, from its newest save or in a new one."""
     p.stop()
     civ.build_shim(), civ.steam(), civ.keep_preference()
-    p.start(civ.BASELINE)
-    civ.menu(p, civ.BASELINE)
+    build = civ.BED / "builds" / os.environ["CIV_BUILD"] if os.environ.get("CIV_BUILD") else civ.BASELINE
+    p.start(build)
+    civ.menu(p, build)
     last = newest(name)
     majors = settings.get("majors", 10)
     if last is None: host_new(p, **{k: v for k, v in settings.items() if k != "majors"})
@@ -162,7 +169,7 @@ def begin(p, name, settings):
         facts = marked(p.lua("InGame", FACTS, 30))
         (SAVES / f"{name}.txt").write_text("\n".join([f"Game {name}, by ai_game.py grow, {time.strftime('%F %H:%M')}, {p.dylibs()}"] + facts) + "\n")
         print("\n  ".join(facts), flush=True)
-        if f"majors {majors} " not in " ".join(facts) or "GAMESPEED_ONLINE" not in facts[0] or not any("natural wonder plots 0 " in f for f in facts): sys.exit("wrong setup")
+        if f"majors {majors} " not in " ".join(facts) or "GAMESPEED_ONLINE" not in facts[0] or "wonders" not in settings and not any("natural wonder plots 0 " in f for f in facts): sys.exit("wrong setup")
 
 
 # Saves and counts at every start of a turn, inside the game, while autoplay goes on. It used to run one turn at a time: then the AI of the seat on
@@ -240,6 +247,7 @@ def session(p, name, until, settings, times):
     if newest(name) is None: civ.save(f"{name}_t{turn}", p)
     say(f"in the match, turn {turn}")
     p.lua("InGame", EVERY_TURN)
+    if os.environ.get("CIV_BESIDE") == "1": civ.quiet([p])
     turns_of(p, max(until - turn, 1))
     since = moved = time.monotonic()
     stats, saved, ended, paces = {}, turn, 0, []
@@ -266,7 +274,7 @@ def session(p, name, until, settings, times):
             if ended > 5: return f"FAILED at turn {turn}: autoplay ends again and again"
             turns_of(p, max(until - turn, 1))
         # Time spent frozen is not in `took`.
-        if len(paces) == 5 and min(paces) > (20 if turn < 100 else 45): return f"TOO SLOW at turn {turn}: {paces} s for the last 5 turns"
+        if os.environ.get("CIV_BESIDE") != "1" and len(paces) == 5 and min(paces) > (20 if turn < 100 else 45): return f"TOO SLOW at turn {turn}: {paces} s for the last 5 turns"
         if time.monotonic() - moved > 90: say(f"turn {turn}: slow", *marked(p.lua("InGame", civ.VOTE))); time.sleep(15)
         if time.monotonic() - moved > 300: raise TunerError(f"turn {turn} does not end")
         if time.monotonic() - since > YIELD:  # Others first, with this game frozen: it has no other player who would notice.
