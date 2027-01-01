@@ -102,6 +102,8 @@ mod arithmetic;
 mod conversion_probe;
 #[path = "on_improvement_mac.rs"]
 mod on_improvement;
+#[path = "leftover_plans_mac.rs"]
+mod leftover_plans;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -498,7 +500,7 @@ unsafe fn poser_essais(base: usize) {
         log(&format!("fixes with a bit: {poses} of {} installed (clearing_ban=off, or macos_essai=off on an Intel Mac)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 11] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 12] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -518,6 +520,8 @@ unsafe fn poser_essais(base: usize) {
         ("shared sight", version::POL_BIT_SHARED_SIGHT, shared_sight::install),
 
         ("on improvement", version::POL_BIT_ON_IMPROVEMENT, on_improvement::install),
+
+        ("leftover plans", version::POL_BIT_LEFTOVER_PLANS, leftover_plans::install),
 
         // Last: the others compare code of the game with what they know.
         ("arithmetic", version::POL_BIT_ARITHMETIC, arithmetic::install),
