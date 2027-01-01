@@ -3,6 +3,7 @@
 //! lisent, et le corps des relais que posent les deux. Les décalages (`Disposition`) et les fonctions
 //! du jeu (`Jeu`) sont ceux de chaque GameCore. Voir l'en-tête d'analyse_villes.rs.
 
+use super::religious_targets_rules as religious_targets;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
@@ -431,6 +432,7 @@ pub(crate) struct DebutTour {
 pub(crate) unsafe fn relever(j: &Jeu, g: usize) -> Option<DebutTour> {
     if !(j.actif)() {
         RELEVES.lock().unwrap_or_else(|e| e.into_inner()).vider();
+        religious_targets::forget();
         return None;
     }
     let d = j.d;
@@ -452,6 +454,9 @@ pub(crate) unsafe fn relever(j: &Jeu, g: usize) -> Option<DebutTour> {
     }
     if villes.is_empty() {
         return None;
+    }
+    for &joueur in controles.keys() {
+        religious_targets::turn_start((j.joueur_de)(joueur));
     }
     let releves = RELEVES.lock().unwrap_or_else(|e| e.into_inner()).relever(&villes, &tenues, fiches);
     let remises = REMISES.fetch_add(1, Ordering::Relaxed) + 1;
@@ -510,10 +515,16 @@ pub(crate) unsafe fn travail(j: &Jeu, tache: usize, journal: impl FnOnce(&Bilan)
     r
 }
 
+/// Does this thread rate a city of a recorded player?
+pub(crate) fn in_a_job() -> bool {
+    EN_COURS.with(|c| c.borrow().is_some())
+}
+
 /// Nouvelle partie : les relevés de la précédente ne valent plus, et le saut de la fiche refait les
 /// écritures du jeu jusqu'à la première tâche.
 pub(crate) fn reset() {
     *RELEVES.lock().unwrap_or_else(|e| e.into_inner()) = Releves::new();
+    religious_targets::forget();
     ECRIRE_51.store(0, Ordering::Relaxed);
     HORS_TABLEAU_SIGNALE.store(false, Ordering::Relaxed);
     REMISES.store(0, Ordering::Relaxed);

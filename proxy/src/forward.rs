@@ -131,6 +131,9 @@ pub(crate) fn real_module() -> usize {
         if bits & crate::version::POL_BIT_FREE_CITIES_RAID != 0 {
             crate::free_cities_raid::on_gamecore_loaded(h);
         }
+        if bits & crate::version::POL_BIT_RELIGIOUS_TARGETS != 0 {
+            crate::religious_targets::on_gamecore_loaded(h);
+        }
         if bits & crate::version::POL_BIT_SHARED_SIGHT != 0 {
             crate::shared_sight::on_gamecore_loaded(h);
         }
