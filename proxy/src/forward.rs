@@ -131,6 +131,7 @@ pub(crate) fn real_module() -> usize {
         if bits & crate::version::POL_BIT_SHARED_SIGHT != 0 {
             crate::shared_sight::on_gamecore_loaded(h);
         }
+        crate::trade_window_windows::on_gamecore_loaded(h);
         h
     })
 }
