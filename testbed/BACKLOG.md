@@ -2,23 +2,25 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2027-01-01, 19:40): fix by impact, then the finish line
+## Now (2027-01-01, 22:00): fix by impact, then the finish line
 
 The user changed the rule: we fix what reaches a game and write down the rest (HANDOVER, "Fix by impact"). Target: README, goal 8. Results: [journal/finish_line.md](journal/finish_line.md).
 
-**Open on the main repository, no reviews yet:** #67 to #71, #72 wonder numbers, #73 razed city, #74 free-city pressure, #75 shared sight at war, #76 raid, #77 arithmetic, #78 unit on an improvement; BBG #690. Merge #67 to #71 in this order. No new ones for now.
+**All our pull requests up to #78 are merged** (1 January); all branches below have upstream `a85e7a1` merged in. Still open: BBG #690.
 
-1. **Turn time** of all fixes against BGE `main`. Limit: 10 %.
-2. **20 long matches** with the build `finish-line`.
+1. **20 long matches** with the branch `finish-line` (build `fl4`), Mac only for now.
+2. **The PC does not start** since 21:46: Amazon refuses (`StartInstances`, service control policy), probably the spend limit of the project. Only the user can change it. Matches with w wait.
 3. **A repair in `k5`** (two Macs, AI game taken over at 100, return on 103): contract `1-66-1632` of the seat an AI had before ended as 6 on the joined Mac and 7 on the host, repaired on 106. It belongs to the plans an AI leaves in a human's seat:
    after the return in mid-turn `Move Unit` failed on one side only (103), two plans of player 1 ended on that turn. Real matches: a player drops, an AI takes the seat, the player returns. If it comes back in the long matches, do not add
    a third missing value: first try the whole class, no leftover plan goes on in a human's seat (the call at the end of a human's turn, arm64 `0xa5acc4` to `0x3dbcb8`; not known yet what else it does for a human, e.g. advice).
 
 | branch | what | next |
 |---|---|---|
-| `finish-line` | `all-prs` + Windows trade window, nothing unproven, no test logging | build for goal 8 |
-| `windows-trade-window` | the trade window teaches an AI nothing, on Windows (shown: `k2` without, `k2w` with) | waits until the open pull requests are reviewed |
+| `finish-line` | upstream + the five branches below, no test logging | build for goal 8 |
+| `windows-trade-window` | the trade window teaches an AI nothing, on Windows (shown: `k2` without, `k2w` with) | draft first, if the user says so |
 | `free-cities-raid` | the free cities' raid starts alike after a return (shown: `r5` without, `r6` with). A real desync, also between two PCs | tell the user; a draft first |
+| `religious-targets` | missionaries are rated alike (on `free-cities-raid`) | show it with the PC |
+| `unanswered-offer` | an offer nobody answered (on `religious-targets`) | `f1` again |
 | `leftover-ai-plans` | groups of a leftover plan count their units (shown: `p1` without, `q5` with) | same |
 | `valuation-log` | logging, testbed only | never a pull request, not for goal 8 |
 
@@ -26,8 +28,7 @@ The user changed the rule: we fix what reaches a game and write down the rest (H
 
 - **`Move Unit` after a return:** a plan an AI left in a human's seat fails once on the computer that joined in the middle of the turn (`k2n`, `k2x`, `k4`, `k5`). Random numbers equal; probably the start of the repair in `k5`, see 3 above. Two guesses were built and removed: making the
   list of reachable tiles again, and the AI's influence map. Neither helped (`k2n` had both).
-- **City ratings of one AI, Mac against PC** (`aicont`, player 5, turns 69 to 71): missionary and guru 20 higher on the Mac. Traced to one term: the value of "cannot attack" (arm64 `0x6a4028`) counts only when the AI has at least half as many
-  religious targets (`AI::Targets`, player `+0x6a0`, list `+0x258`) as known cities of other religions (list `+0x280`). So one of these two lists differs during the turn. Not found: which. Tools: `stages_mac.rs` in `valuation-log`.
+- **City ratings of one AI, Mac against PC**: solved, branch `religious-targets`.
 - **Pyramids rating** 20 apart between two Macs once (`k2m`, turn 80).
 - 21 effects more after a city was taken (`x16`); 18 conditions of effects that can answer "never".
 - An AI turn that never starts (`k1`, PC host, turn 71) **is** on the "fix" list if it comes back: letting the held event go after 12 s helped twice, the cause is not known.

@@ -19,6 +19,9 @@ Not measured: Windows, more than two people, turns right after a return.
 | no. | run | host, others | start | turns | returns | result |
 |---|---|---|---|---|---|---|
 | - | `f2` 0101-201850 | PC, Mac | `aicont`, turn 60 | 60 to 107, stopped | 75, 100 | **desync** on 101, build `fl1`: the free cities' raid, below. Fixed, the count starts at 0 with build `fl2` |
+| - | `f2` 0101-210444 | PC, Mac | `aicont`, turn 60 | 60 to 110 | 75, 100 | no desync, random numbers equal, but **2 repairs** (69, 76), build `fl2`: rating of missionaries, below |
+| - | `f1` 0101-212204 | Mac, Mac | `aipang`, turn 60 | 60 to 110 | 70, restart 90 | no desync, random numbers equal, but **8 repairs** (81 to 88), build `fl2`: an offer nobody answered, below |
+| 1 | `f5` 0101-213430 | Mac, Mac | new, no AIs, tiny map | 1 to 54 | 20, restart 40 | **clean**: 54 checks, 0 repairs (build `fl2`; the two fixes after it only touch AIs) |
 
 Order and options (`congress.py <until> twice=1 go=1 ...`, `CIV_SEATS` = seats, host first, w = the PC):
 
@@ -57,5 +60,20 @@ f20 a,b 201 save=ai10_t150 do=rejoin@160+conquer@170
   these. With the return on 100 (`r3`) or none (`r4`) both start it: the Mac then had a turn of the free cities in between, as the cause says.
 - The other places that start an operation without a second try (`0xe100`, `0xe320`, `0x5aae4`, `0x3469e4`, `0x81f870`) were not looked at.
 - **Left over in `r5` and `r6`:** a return on the turn of the congress (101): 7 archives repaired, all AI data of the two seats people took over (`AI::CultureAi.m_resolutionAnalyzers` and what follows from it: 408 on the Mac, 0 on the PC). No effect on a game seen.
+
+### Rating of missionaries, PC against Mac (21:22 to 21:29)
+
+- The old "city ratings of one AI" of the backlog. In `f2` it reached the price of an order (`m_extraPresentValue` 111 and 90) and was repaired twice, so it is on the "fix" list.
+- **Cause:** a worker thread rates the units of a city and reads two lists of `AI::Targets` (targets, known cities); the main thread empties and refills them during the turn (arm64 `0xb2ccc8`; readers `0x6a4028`). Who is faster decides.
+- **Fix:** branch `religious-targets` (bit 32768): the ratings read a copy from the start of the turn, as BGE's own city analysis does for buildings. macOS (both), Windows; unit tests pass on the PC against the game's file.
+- **Not shown yet:** needs a match with the PC (`f2` again), which Amazon does not start at the moment.
+
+### An offer nobody answered (21:31 to 21:36)
+
+- The `DesiredActions` of 31 December again (journal/sync.md), but this time not our script's fault. Turn 76: an AI offers a trade, both computers keep a notice. Turn 80: the player opens a talk with that AI, only the player's computer takes the notice away. From then on the AI may deal
+  with that player there and not on the host: wishes, next offer and savings differ at every check, 53 to 168 KB each time. The repair does not hold.
+- A real player gets there: do not answer an AI's offer, later open the trade screen with the same leader.
+- **Fix:** branch `unanswered-offer` (bit 65536): while an AI asks what it may do (`0x922384`), notices of trades do not count, all others do. What people may do stays as it is. Side effect: an AI may make a new offer although the last one is still unanswered.
+- `p2` (without the return on 70) is no proof: the AI made no offer there. Proof: `f1` again with build `fl4`.
 
 Traps: an autosave only starts a lobby for the computer that hosted that match. `winx.s` is the Windows library inside the Mac app, not the one played on Windows: read `pcgc/gc.s` (copied from the PC), and run `cargo test installed_gamecore` there before a match.
