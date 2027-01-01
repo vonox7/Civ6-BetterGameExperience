@@ -4,7 +4,15 @@ Rules: README, goal 8. One row per match of 50 turns or more with the build `fin
 
 ## Turn time, all fixes against BGE main
 
-Not measured yet.
+**Passed on the Mac: not slower.** Match of two Macs on one machine, AIs in the other seats, builds `main18` (BGE `main`, 0.18.0) and `fl1` (`finish-line`, 5095cfa) in turn, 3 matches each, 9 turns a match, 1 January, 19:30 to 20:18.
+From "End of Game Turn" to "Player 0 set TurnActive 1" in the host's network log (whole seconds, so differences below about 0.3 s mean nothing).
+
+| save | BGE `main` | all fixes | turns |
+|---|---|---|---|
+| `aipang`, turn 100, 6 majors | 2.2 s | 2.0 s | 28 and 27 |
+| `ai10`, turn 180, 10 majors | 5.3 s | 4.9 s | 27 and 27 |
+
+Not measured: Windows, more than two people, turns right after a return.
 
 ## Matches
 
