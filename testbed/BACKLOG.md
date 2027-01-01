@@ -9,7 +9,7 @@ The user changed the rule: we fix what reaches a game and write down the rest (H
 **All our pull requests up to #78 are merged** (1 January); all branches below have upstream `a85e7a1` merged in. Still open: BBG #690.
 
 1. **20 long matches** with the branch `finish-line` (build `fl4`), Mac only for now.
-2. **The PC does not start** since 21:46: Amazon refuses (`StartInstances`, service control policy), probably the spend limit of the project. Only the user can change it. Matches with w wait.
+2. **The PC does not start** since 21:46: Amazon refuses (`StartInstances`, service control policy). Its e-mail: spent $0.68, **forecast** $96.94, limit $20; the forecast alone blocks new starts. Only the user can raise the limit (AWS Settings). Matches with w wait.
 3. **A repair in `k5`** (two Macs, AI game taken over at 100, return on 103): contract `1-66-1632` of the seat an AI had before ended as 6 on the joined Mac and 7 on the host, repaired on 106. It belongs to the plans an AI leaves in a human's seat:
    after the return in mid-turn `Move Unit` failed on one side only (103), two plans of player 1 ended on that turn. Real matches: a player drops, an AI takes the seat, the player returns. If it comes back in the long matches, do not add
    a third missing value: first try the whole class, no leftover plan goes on in a human's seat (the call at the end of a human's turn, arm64 `0xa5acc4` to `0x3dbcb8`; not known yet what else it does for a human, e.g. advice).

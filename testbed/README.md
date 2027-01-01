@@ -4,7 +4,7 @@ How to run games. Rules and goals: [HANDOVER.md](HANDOVER.md). Where things stan
 
 ## Goals and how far we are
 
-As of 2026-12-30, evening (goals 5 and 6 new, first priority). **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
+As of 2027-01-01, 22:00 (goal 8 first). **Reached** is the orchestrator's estimate based on completed runs. "Reachable" is a
 judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKLOG.md).
 
 | goal | reachable? | reached | what we know |
@@ -29,23 +29,23 @@ judgement too. Brought up to date at every review; details in [BACKLOG.md](BACKL
 | 3b. Failures found within seconds, with a reason | yes | ~50 % | Watcher sees all three worktrees and the rejoin driver. Simulated crash detected on the first poll. Shutdown failures can still be missed |
 | 3c. Runs beside each other instead of a queue | yes, except speed runs | ~40 % | unfinished in `wip/` |
 | 3d. Own saves up to the late game | yes | ~50 % | single player to turn 136 (`late_*`), multiplayer without wonders to turn 101 and more (`mp_calm_*`, `cong*`); a finished game of 10 AIs, 225 turns, one save a turn (`ai10_*`) |
-| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **14 merged, 6 open** | BGE #44 to #56 and #58 merged; BGE #67 to #71 and BBG #690 (also as Goaterino/BetterBalancedGame#4) await review; #59 closed by the user, #65 and #66 closed because #67 contains them. New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
+| **4. One pull request for each distinct fix** (very closely related ones together) | yes | **all on BGE merged** | the last ones, BGE #67 to #78, on 1 January; BBG #690 awaits review. Five more fixes wait as branches (BACKLOG). New ones start as a draft in the user's fork (HANDOVER.md, "From an idea to a pull request") |
 
 ### Goal 5: everything Goaterino asked for runs on the Mac (user, 30 December 2026)
 
 Reached for a row means all four: code there, passed on an Apple silicon Mac, passed in a match of Mac **and** PC, merged. All of it is in our
-open BGE #67 (branch `mac-sync-parts`): both commits of OzrielTheLost's #60, unchanged, plus our fix for coastal cities. #65 and #66 are closed since 31 December, #67 contains both. Runs: [journal/sync.md](journal/sync.md), 30 December.
+BGE #67, merged on 1 January (branch `mac-sync-parts`): both commits of OzrielTheLost's #60, unchanged, plus our fix for coastal cities. #65 and #66 are closed since 31 December, #67 contains both. Runs: [journal/sync.md](journal/sync.md), 30 December.
 
 Goaterino's message of 30 December, part by part: `creation_sur_place` = 5a, `loyaute` = 5b, `relecture` = 5c, compact check, compressed repairs and `index_synchro` = 5d, `controles_perimes` = 5e, `baisse_bits` = 5f; the promised match of Mac and PC = column "Mac and PC", 31 December: [journal/crossplay.md](journal/crossplay.md).
 
 | goal | code | Mac to Mac | Mac and PC | merged |
 |---|---|---|---|---|
-| 5a. Objects on one side only are created or removed in place (`creation_sur_place`) | #67 | passed (unit, city, district; the coastal city without ships was a fault of #60, also on Windows, fixed) | not exercised: no match needed it | no |
-| 5b. City loyalty in the check (`loyaute`) | #67 | passed: reported, created with the city, every one resent and equal again | passed | no |
-| 5c. All 14 re-read fixes (`relecture`) | 3 in `main`, 11 in #67 | passed: every object of the match resent (4,095 at turn 84, 4,929 at turn 123), equal at the next check | only after a real difference (`x3`: repaired, equal afterwards) | no |
-| 5d. Compact check, compressed repairs, `index_synchro` | #67 | passed | passed | no |
-| 5e. Checks of a match that was left (`controles_perimes`) | #67 | passed, both | passed: rejoin and restart, both hosts | no |
-| 5f. A player with fewer fixes joins a Mac host (`baisse_bits`) | #67 | passed, both (Intel Mac imitated) | passed: PC with 5 fixes joins a Mac with 7, 5 on for both (`x1`) | no |
+| 5a. Objects on one side only are created or removed in place (`creation_sur_place`) | #67 | passed (unit, city, district; the coastal city without ships was a fault of #60, also on Windows, fixed) | not exercised: no match needed it | yes |
+| 5b. City loyalty in the check (`loyaute`) | #67 | passed: reported, created with the city, every one resent and equal again | passed | yes |
+| 5c. All 14 re-read fixes (`relecture`) | 3 in `main`, 11 in #67 | passed: every object of the match resent (4,095 at turn 84, 4,929 at turn 123), equal at the next check | only after a real difference (`x3`: repaired, equal afterwards) | yes |
+| 5d. Compact check, compressed repairs, `index_synchro` | #67 | passed | passed | yes |
+| 5e. Checks of a match that was left (`controles_perimes`) | #67 | passed, both | passed: rejoin and restart, both hosts | yes |
+| 5f. A player with fewer fixes joins a Mac host (`baisse_bits`) | #67 | passed, both (Intel Mac imitated) | passed: PC with 5 fixes joins a Mac with 7, 5 on for both (`x1`) | yes |
 
 ### Goal 8: the finish line (user, 1 January 2027, evening)
 
