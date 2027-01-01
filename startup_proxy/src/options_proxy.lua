@@ -54,6 +54,7 @@ local PROXY_CACHE = {
 -- derrière le bouton « Afficher les options avancées », comme les options vidéo avancées du jeu.
 -- Restent visibles le confort et l'interface. `diag` : outil d'analyse, seulement dans les builds
 -- locaux (feature `diag` des proxys) ; la release ne le compile pas et l'onglet ne le montre pas.
+-- `windows`: nothing reads it on a Mac, so the tab does not show it there.
 -- `nouveaute_ui` : ajout d'interface, coupé s'il manque au fichier quand `ui_nouveautes` vaut off
 -- (NOUVEAUTES_UI, proxy/src/lib.rs, même liste) ; sa valeur « off » est le jeu sans l'ajout.
 local PROXY_REGLAGES = {
@@ -63,7 +64,7 @@ local PROXY_REGLAGES = {
 	-- options de partie grisées) : son changement demande donc toujours le redémarrage.
 	{ cle = "actif", defaut = "on", general = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "verif_maj", defaut = "on", libre = true, demarrage = true,
+	{ cle = "verif_maj", defaut = "on", windows = true, libre = true, demarrage = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "sauter_logos", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
@@ -86,46 +87,46 @@ local PROXY_REGLAGES = {
 		choix = PROXY_CACHE },
 	-- Chargement des parties (analyses/chargement/README.md) : les neuf premiers sont lus par ce
 	-- proxy au lancement du jeu, les deux derniers par celui de GameCore à chaque partie.
-	{ cle = "cache_assets", defaut = "on", demarrage = true,
+	{ cle = "cache_assets", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "gc_en_lot", defaut = "on", demarrage = true,
+	{ cle = "gc_en_lot", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "bdd_gardee", defaut = "on", demarrage = true,
+	{ cle = "bdd_gardee", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "textes_gardes", defaut = "on", demarrage = true,
+	{ cle = "textes_gardes", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "vsync_chargement", defaut = "on", demarrage = true,
+	{ cle = "vsync_chargement", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
 	-- Vitesse des rechargements : lus par le proxy de démarrage.
-	{ cle = "config_gardee", defaut = "on", demarrage = true,
+	{ cle = "config_gardee", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "mods_lecture", defaut = "on", demarrage = true,
+	{ cle = "mods_lecture", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "textes_directs", defaut = "on", demarrage = true,
+	{ cle = "textes_directs", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "sqlite_sans_stats", defaut = "on", demarrage = true,
+	{ cle = "sqlite_sans_stats", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "pause_fin_chargement", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "remap_leger", defaut = "on", demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "pool_cessions", defaut = "16", demarrage = true,
+	{ cle = "pool_cessions", defaut = "16", windows = true, demarrage = true,
 		choix = {
 			{ "100", "LOC_BGD_OPT_CHOIX_DESACTIVE" },
 			{ "16", "16" },
 			{ "8", "8" },
 			{ "4", "4" },
 		} },
-	{ cle = "pool_pauses", defaut = "0", demarrage = true,
+	{ cle = "pool_pauses", defaut = "0", windows = true, demarrage = true,
 		choix = {
 			{ "0", "LOC_BGD_OPT_CHOIX_DESACTIVE" },
 			{ "8", "8" },
 			{ "4", "4" },
 			{ "2", "2" },
 		} },
-	{ cle = "pool_attente_fin", defaut = "on", demarrage = true,
+	{ cle = "pool_attente_fin", defaut = "on", windows = true, demarrage = true,
 		choix = PROXY_ON_OFF },
-	{ cle = "journal_chokepoints", defaut = "off",
+	{ cle = "journal_chokepoints", defaut = "off", windows = true,
 		choix = PROXY_ON_OFF },
 	{ cle = "delaunay_rapide", defaut = "on",
 		choix = {

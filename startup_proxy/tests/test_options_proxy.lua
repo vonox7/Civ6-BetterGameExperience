@@ -445,6 +445,19 @@ do
 end
 
 do
+	-- On a Mac: the settings that only Windows reads are not shown, the others are, and a reset still removes all keys.
+	local label = "Garder la configuration inchangée aux rechargements";
+	local pc, mac = NewScreen("", 1, 1), NewScreen("", 1, 1, nil, nil, true);
+	Check("Windows: loading setting shown", pc.Row(label) ~= nil);
+	Check("Mac: loading setting hidden", mac.Row(label) == nil);
+	Check("Mac: other settings shown", mac.Row("Accélération de l'animation des armes nucléaires") ~= nil);
+	mac.cfg = "config_gardee=off\r\n# note\r\n";
+	mac.env.Controls.ProxyResetButton.callbacks.LClick();
+	mac.Answer("LOC_OPTIONS_RESET_OPTIONS_POPUP_YES");
+	Check("Mac: reset removes hidden keys too", mac.cfg == "# note");
+end
+
+do
 	-- Fichier déjà par défaut : pas de message de redémarrage.
 	local m = NewScreen("ui_boutons=on\r\n", 1, 1);
 	m.env.Controls.ProxyResetButton.callbacks.LClick();
