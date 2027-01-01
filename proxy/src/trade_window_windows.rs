@@ -23,11 +23,11 @@ const ITEMS: &str = "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 50
 const PROCESS: &str = "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 8B FA 49 63 D8 8B F1 83 F9 08";
 /// Whole instructions, none relative, at the start of all three.
 const PROLOGUE: usize = 16;
-/// In the function that adds a city: a list of the entry it copied is freed (`mov rcx, [rsp+F0h] ; mov [rdi+10h], eax ;
+/// In the two functions that add a city: a list of the entry it copied is freed (`mov rcx, [rsp+F0h] ; mov [rdi+10h], eax ;
 /// add rbx, [rdi] ; call`).
 const FREES: &str = "48 8B 8C 24 F0 00 00 00 89 47 10 48 03 1F E8";
-const FREES_CALL: u32 = 14;
-/// Two small functions that take the lock: `mov rcx, [engine] ; mov esi, r8d ; mov edi, edx ; mov rax, [rcx] ; call [rax+40h]`.
+const FREES_CALL: usize = 14;
+/// In two small functions that take the lock: `mov rcx, [engine] ; mov esi, r8d ; mov edi, edx ; mov rax, [rcx] ; call [rax+40h]`.
 const LOCKS: &str = "48 8B 0D ?? ?? ?? ?? 41 8B F0 8B FA 48 8B 01 FF 50 40 32 DB 83 FF FF 74 18 E8";
 const TAKE: usize = 0x40;
 const GIVE_BACK: usize = 0x38;
@@ -151,21 +151,24 @@ struct Places {
 }
 
 fn find(image: &pe::Image) -> Result<Places, String> {
-    let frees = detours::unique(image, "list of an entry freed", FREES)? + FREES_CALL;
     let text = image.section(".text").ok_or("no .text")?;
     let code = image.data(&text);
-    let mut engines: Vec<u32> = pe::find_pattern(code, &pe::pattern(LOCKS))
-        .iter()
-        .map(|i| text.rva.wrapping_add(*i as u32 + 7).wrapping_add(u32::from_le_bytes(code[i + 3..i + 7].try_into().unwrap())))
-        .collect();
-    engines.dedup();
-    let [engine] = engines[..] else { return Err(format!("lock of the game: {} objects instead of one", engines.len())) };
+    // What every place with these bytes points to, `offset` bytes in: the same everywhere.
+    let target = |what: &str, pattern: &str, offset: usize| {
+        let mut all: Vec<u32> = pe::find_pattern(code, &pe::pattern(pattern))
+            .iter()
+            .map(|i| i + offset)
+            .map(|i| text.rva.wrapping_add(i as u32 + 4).wrapping_add(u32::from_le_bytes(code[i..i + 4].try_into().unwrap())))
+            .collect();
+        all.dedup();
+        if let [one] = all[..] { Ok(one) } else { Err(format!("{what}: {} found instead of one", all.len())) }
+    };
     Ok(Places {
         learn: detours::unique(image, "city an AI learns", LEARN)?,
         items: detours::unique(image, "list of items", ITEMS)?,
         process: detours::unique(image, "deal", PROCESS)?,
-        free: image.rel32_target(frees).ok_or("function that frees not found")?,
-        engine,
+        free: target("function that frees", FREES, FREES_CALL + 1)?,
+        engine: target("lock of the game", LOCKS, 3)?,
     })
 }
 
