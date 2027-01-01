@@ -21,6 +21,8 @@ extern "C" {
     #[cfg(target_arch = "aarch64")]
     fn mmap(addr: *mut c_void, len: usize, prot: c_int, flags: c_int, fd: c_int, off: i64) -> *mut c_void;
     #[cfg(target_arch = "aarch64")]
+    fn memcpy(to: *mut c_void, from: *const c_void, len: usize) -> *mut c_void;
+    #[cfg(target_arch = "aarch64")]
     fn munmap(addr: *mut c_void, len: usize) -> c_int;
     #[cfg(target_arch = "aarch64")]
     fn pthread_jit_write_protect_np(enabled: c_int);
@@ -68,9 +70,12 @@ pub unsafe fn write_code(addr: usize, bytes: &[u8]) -> Result<&'static str, Stri
     if copie as isize == -1 {
         return Err(format!("mmap MAP_JIT : {}", std::io::Error::last_os_error()));
     }
+    let place = (copie as *mut u8).wrapping_add(addr - debut);
+    // `memcpy`, not Rust's own copy: in a debug build that is a function with checks, and if it is on a page
+    // replaced before (only in the tests), it cannot run while this thread may write such pages.
     pthread_jit_write_protect_np(0);
-    std::ptr::copy_nonoverlapping(debut as *const u8, copie as *mut u8, len);
-    std::ptr::copy_nonoverlapping(bytes.as_ptr(), (copie as *mut u8).add(addr - debut), bytes.len());
+    memcpy(copie, debut as *const c_void, len);
+    memcpy(place as *mut c_void, bytes.as_ptr() as *const c_void, bytes.len());
     pthread_jit_write_protect_np(1);
     let (mut dest, mut cur, mut max) = (debut as u64, 0, 0);
     let kr = mach_vm_remap(
