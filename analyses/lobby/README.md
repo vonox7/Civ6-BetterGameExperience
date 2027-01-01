@@ -16,6 +16,9 @@ Analyse statique du 2026-11-04 :
 - journaux réels d'un salon du 2026-11-03 à 21:33 : hôte theflowgate, sauvegarde chargée, MPH preset
   9, 4 joueurs dont un swap de l'hôte. Copie dans `runs/20261103-lobby/` (non versionné).
 
+Les conclusions 3 et 4, L3 et « Pendant une arrivée » sont corrigées d'après une relecture statique de l'exe
+1.0.12.58 le 2027-01-01, pas essayée en jeu.
+
 Rien n'a encore été vérifié en jeu au-delà de ces journaux : voir [Protocole de test](#protocole-de-test).
 GameCore n'intervient pas : tout le salon est dans l'exe et dans le Lua du front-end.
 
@@ -44,16 +47,18 @@ GameCore n'intervient pas : tout le salon est dans l'exe et dans le Lua du front
 3. **Un swap est une demande, que l'hôte exécute à sa prochaine mise à jour.**
    - `NetRequestChangePlayerID` part à tout le monde ; chaque machine note la demande dans
      `FNetPlayer+0x20`.
-   - L'hôte l'accepte seulement si l'emplacement visé n'a pas de joueur réseau (ouvert, IA, fermé),
-     ou si son occupant a demandé l'inverse (swap mutuel).
+   - L'hôte l'accepte seulement si l'emplacement visé n'a pas de joueur réseau et est ouvert ou tenu par
+     une IA, ou si son occupant a demandé l'inverse (swap mutuel). Un emplacement **fermé ou
+     verrouillé est refusé** : même filtre que pour les nouveaux venus (`140270400` en .58).
    - Il diffuse alors `NetChangePlayerId`, et **chaque machine** échange de son côté `NETWORK_NAME`,
      `READY_STATUS`, `MOD_READY_STATUS` et `SLOT_STATUS` des deux emplacements.
    - Une demande refusée **reste en attente sans limite**. Aucun événement Lua n'en signale l'échec.
 4. **Swap pendant une arrivée : deux courses possibles** (à confirmer par le protocole) :
-   - le nouveau venu reçoit la config complète de l'hôte à son enregistrement. Si l'hôte a déjà
-     diffusé un `NetChangePlayerId` mais ne l'a pas encore appliqué chez lui (il le traite comme un
-     message reçu, à la passe suivante), le nouveau venu reçoit la config **d'avant** le swap sans
-     jamais recevoir le swap : il voit les deux emplacements inversés ;
+   - l'hôte diffuse `NetChangePlayerId`, mais ne se l'applique qu'à la mise à jour réseau suivante. Un
+     joueur dont la **connexion** est traitée entre les deux ne reçoit jamais le swap : `NetWelcome` lui
+     donne les identifiants d'avant, le sien et celui de l'hôte, alors que la config qu'il reçoit ensuite
+     est celle d'après. Ce sont ses identifiants qui sont faux, pas sa config : il peut se croire à la
+     place de l'hôte. Détail et variante dans [Swap de joueurs](#swap-de-joueurs--chaîne-complète) ;
    - un `NetPlayerInfo` émis avec l'ancien identifiant et arrivé après le swap est écrit dans le
      **mauvais emplacement**. Il y laisse le nom réseau et le statut `TAKEN` du joueur parti :
      emplacement fantôme.
@@ -231,10 +236,11 @@ effet réel une fois connue la règle de l'exe.
   ne change pas. Voir [startup_proxy/README.md](../../startup_proxy/README.md#presets-de-multiplayer-helper).
 
 **L3. Demande de swap orpheline.**
-- **Cause.** Une demande refusée (emplacement pris par un humain qui n'a rien demandé) reste dans
+- **Cause.** Une demande refusée (emplacement pris par un humain qui n'a rien demandé, fermé ou
+  verrouillé) reste dans
   `FNetPlayer+0x20`. Elle n'est effacée que par une nouvelle demande ou par l'exécution du swap
   (`140814000` remet -1 des deux côtés).
-- **Effet.** Si l'occupant part plus tard, l'hôte exécute le swap à sa mise à jour suivante. Le
+- **Effet.** Si l'occupant part ou si l'emplacement rouvre plus tard, l'hôte exécute le swap à sa mise à jour suivante. Le
   joueur change d'emplacement sans l'avoir redemandé.
 - **Ce qui rend la demande invisible :**
   - un joueur arrivé après la demande ne la connaît pas : `GetChangePlayerID` y renvoie -1 ;
@@ -304,7 +310,7 @@ réseau           NetRequestChangePlayerID(cur, desired) → tous, soi compris
 chaque machine   Process 140810ae0 : FNetPlayer(cur)+0x20 = desired ; rappel de session +0x88
 hôte, à chaque   140847260 → 140813f10 → 140814000 (pour chaque FNetPlayer) :
 mise à jour        hôte ? demande ≠ -1 ?
-                   cible sans FNetPlayer, ou cible.+0x20 == demandeur (swap mutuel) ?
+                   cible sans FNetPlayer et ni fermée ni verrouillée, ou cible.+0x20 == demandeur (swap mutuel) ?
                    rappels de session +0x50 (autorisé ?) pour les deux ids, +0x38 (validation)
                    → +0x20 = -1 des deux côtés, NetChangePlayerId(de, vers) → tous
 chaque machine   Process 14080f6a0 → 140812ca0(de, vers) :
@@ -332,12 +338,23 @@ d'emplacement, l'emplacement garde ses réglages.
 Ici l'ordre est sain : config, puis swap. Le joueur suivant (21:33:46) reçoit `m_iHostID=2`.
 
 **Pendant une arrivée, ce qui peut mal tourner :**
-1. **Config d'avant le swap, swap jamais reçu** (conclusion 4) :
-   - l'hôte diffuse `NetChangePlayerId` aux joueurs présents ;
-   - un joueur s'enregistre avant que l'hôte n'ait traité son propre exemplaire ;
-   - `1402893f0` lui envoie la config telle qu'elle est encore chez l'hôte ;
-   - le nouveau venu ne reçoit pas le swap, parti avant lui : il voit les deux emplacements
-     inversés jusqu'aux prochains `NetPlayerInfo` des intéressés.
+1. **Swap jamais reçu, identifiants faux** (conclusion 4). La fenêtre dure une mise à jour réseau :
+   - l'hôte diffuse `NetChangePlayerId` aux joueurs présents ; son propre exemplaire attend dans la file
+     locale, lue après les messages distants ;
+   - à la mise à jour suivante, la connexion d'un joueur est donc traitée avant : `NetWelcome` lui donne
+     les identifiants d'avant le swap ;
+   - l'hôte s'applique le swap, puis envoie au nouveau venu, à son enregistrement, la config d'après.
+     Rien ne corrige ensuite ses identifiants : il doit quitter le salon et le rejoindre.
+
+   Variante : joueur déjà connecté, dont le `NetRegister` est traité dans la même passe que la décision
+   de l'hôte. Il reçoit le swap, puis une config d'avant le swap. Dès que son `FNetPlayer` existe, les
+   diffusions lui parviennent.
+
+   **Attribution de l'emplacement** : d'après la config locale de l'hôte à cet instant, emplacements 0 à
+   21, un ouvert de préférence, jamais un fermé ; tous fermés : refus `KICK_NO_ROOM`.
+
+   **Côté BGE** : pas de swap automatique pendant une arrivée, joueur concerné prévenu, annonces
+   limitées ([startup_proxy/README.md](../../startup_proxy/README.md#presets-de-multiplayer-helper)).
 2. **Message d'avant le swap appliqué après** (L4).
 3. **Emplacement visé attribué au nouveau venu.** La demande reste orpheline (L3).
 4. **Version MPH sous l'ancien identifiant.** MPH envoie sa version (`SendVersion`) dans
@@ -464,8 +481,10 @@ l'on regarde la liste chez B.
 3. Chez B, comparer `recu_change_id` et `hote_config_au_nouveau` (frida.log de H), ainsi que la photo
    des emplacements de A et B après stabilisation, contre celle de H.
 
-Si un essai donne un B sans `recu_change_id` et une config reçue où A est encore à son ancien
-emplacement, c'est la course 1.
+Si un essai donne un B sans `recu_change_id`, dont l'identifiant local ou celui de l'hôte ne correspond pas
+à la config reçue (d'après le swap), c'est la course 1. Un B avec `recu_change_id` puis une config où
+A est encore à son ancien emplacement, c'est sa variante. Pour se croire à la place de l'hôte, c'est H
+qui doit demander le swap.
 
 **T3, demande orpheline (L3).**
 1. A demande l'emplacement de B, humain, qui ne répond pas. Le hook de H doit écrire

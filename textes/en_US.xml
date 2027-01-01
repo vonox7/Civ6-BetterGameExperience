@@ -914,6 +914,9 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_VOLUME" Language="en_US">
 			<Text>{1} received {2} archives ({3} KB) of repairs at the end of the turn: the host reloaded everyone's game so that {1} stops falling out of sync.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_SWAP_ARRIVEE" Language="en_US">
+			<Text>{1} connected while the host was changing slots and may see players in the wrong slots. {1}, please leave the lobby and join it again before the game starts.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="en_US">
 			<Text>{1} still receives {2} archives ({3} KB) of repairs after the reload of everyone: no automatic reload before turn {4}.</Text>
 		</Row>

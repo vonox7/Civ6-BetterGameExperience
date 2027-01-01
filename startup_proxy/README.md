@@ -427,7 +427,20 @@ Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
   reste.
 - **Hôte au 2e emplacement** (même réglage) pour PPL Duel et PPL Team : dans le salon, l'hôte
   demande le swap vers l'emplacement 1 (`Network.RequestPlayerIDChange`), une fois par choix du
-  preset, si cet emplacement est ouvert ou tenu par une IA. Les spectateurs de Better Spectator Mod
+  preset, si cet emplacement est ouvert ou tenu par une IA.
+  - Emplacement 1 pris par un humain : abandon pour ce choix du preset. Fermé ou verrouillé : l'hôte
+    attend, le jeu refuserait le swap et garderait la demande.
+  - Pas de demande pendant une arrivée (joueur connecté, emplacement pas encore pris) : un joueur dont
+    la connexion est traitée entre la diffusion du swap et son application chez l'hôte ne le reçoit
+    jamais, et se croit à la place de l'hôte ([analyses/lobby](../analyses/lobby/README.md)).
+  - Demande en cours et emplacement 1 pris, fermé ou verrouillé, ou preset changé : elle est annulée,
+    sans nouvel essai pour ce choix du preset. Une demande faite à la main vers un autre emplacement
+    n'est jamais annulée.
+  - Swap fait : un joueur connecté depuis la demande a pu le manquer. L'hôte le nomme dans le chat, en
+    rouge, et lui demande de quitter le salon et de le rejoindre (`LuaEvents.BGD_SwapArrivee`, écouté par
+    `salon.lua` ; le message attend que son emplacement soit pris, 12 tics au plus).
+
+  Les spectateurs de Better Spectator Mod
   (`LEADER_SPECTATOR`) sont hors du motif : un 2v2 avec deux spectateurs garde 1-2-2-1 sur les
   quatre autres.
 
@@ -480,6 +493,14 @@ ne s'activent que si tous les humains ont BetterGameExperience à la même versi
   <version>@<jeton de l'hôte>#<son jeton>~<son identité>`, puis la diffuse
   (`Network.BroadcastPlayerInfo`, sans effet sur le statut « prêt »). Une annonce qui ne porte pas le
   jeton actuel de l'hôte ne compte pas.
+- **Le débit des annonces.** Deux machines qui se croient au même emplacement (swap de l'hôte manqué)
+  se réécrivent sans fin, et les autres suivent. Chaque machine limite donc ses propres diffusions :
+  une réserve de 10, qui en regagne une tous les 4 tics du minuteur (environ 2 s). L'intervalle double
+  chaque fois que la réserve se vide (8 tics après la première rafale, 32 au plus) et revient à 4 quand
+  elle est pleine. Les valeurs sont toujours écrites
+  tout de suite sur la machine ; ce qui n'a pas pu partir part en une seule diffusion au crédit
+  suivant. Au compte à rebours, et dès que le salon se cache, elle part sans égard au débit. Sans le minuteur, pas de limite. Le
+  journal : `salon : announcement broadcasts throttled: one every <n> ticks`.
 - **L'identité.** C'est l'identifiant Steam du joueur, lu dans le nom réseau de son emplacement
   (`NETWORK_NAME = <nom>@<identifiant>`, sinon `GetNetworkIdentifer`). Un swap d'emplacements
   n'échange que le nom réseau et l'état « prêt » : l'emplacement garde ses autres valeurs, annonce
@@ -1697,6 +1718,13 @@ cd startup_proxy && cargo build --release
 
   ```bash
   lua startup_proxy/tests/test_salon.lua
+  ```
+- Le débit des annonces, dans un salon asynchrone où chaque machine a sa propre idée de son
+  emplacement : tous d'accord, joueur qui se croit à la place de l'hôte, annonce retenue puis envoyée,
+  lancement sans crédit, onze arrivées d'un coup.
+
+  ```bash
+  lua startup_proxy/tests/test_salon_conflit.lua
   ```
 - Le bloc de la notification, dans un menu principal simulé : vérification en cours, nouvelle
   version, à jour, autre popup ouvert, Mettre à jour, Plus tard, installeur absent, anglais, erreur.

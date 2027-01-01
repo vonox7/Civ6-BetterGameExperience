@@ -914,6 +914,9 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_VOLUME" Language="zh_Hans_CN">
 			<Text>{1} 在回合结束时收到了 {2} 个存档（{3} KB）的修复：主机已让所有人重新加载游戏，以免 {1} 继续不同步。</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_SWAP_ARRIVEE" Language="zh_Hans_CN">
+			<Text>{1} 在主机更换槽位时连接，看到的玩家槽位可能有误。{1}，请在游戏开始前退出大厅并重新加入。</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="zh_Hans_CN">
 			<Text>所有人重新加载后，{1} 仍收到 {2} 个存档（{3} KB）的修复：第 {4} 回合之前不再自动重新加载。</Text>
 		</Row>

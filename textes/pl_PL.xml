@@ -914,6 +914,9 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_VOLUME" Language="pl_PL">
 			<Text>Gra {1} otrzymała na koniec tury {2} archiwów ({3} KB) napraw: host wczytał ponownie grę u wszystkich, aby gra {1} przestała tracić synchronizację.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_SWAP_ARRIVEE" Language="pl_PL">
+			<Text>Gracz {1} połączył się, gdy host zmieniał miejsce, i może widzieć graczy na niewłaściwych miejscach. {1}, opuść poczekalnię i dołącz ponownie przed rozpoczęciem gry.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="pl_PL">
 			<Text>Gra {1} nadal otrzymuje {2} archiwów ({3} KB) napraw po ponownym wczytaniu u wszystkich: brak automatycznego wczytania przed turą {4}.</Text>
 		</Row>

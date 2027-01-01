@@ -914,6 +914,9 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_VOLUME" Language="es_ES">
 			<Text>{1} recibió {2} archivos ({3} KB) de reparaciones al final del turno: el anfitrión hizo recargar la partida a todos para que {1} deje de desincronizarse.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_SWAP_ARRIVEE" Language="es_ES">
+			<Text>{1} se conectó mientras el anfitrión cambiaba de ranura y puede ver a jugadores en ranuras equivocadas. {1}, sal de la sala y vuelve a unirte antes de que empiece la partida.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="es_ES">
 			<Text>{1} sigue recibiendo {2} archivos ({3} KB) de reparaciones tras la recarga de todos: no habrá recarga automática antes del turno {4}.</Text>
 		</Row>

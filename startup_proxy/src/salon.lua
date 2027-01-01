@@ -99,6 +99,12 @@
 -- player joining a game in progress says nothing about the host: that game's state is decided.
 -- After the countdown and until the game is loaded, a hidden lobby still follows the host's
 -- verdict, towards "on" only.
+-- Two machines that believe they hold the same slot overwrite each other's announcement without end,
+-- and the others follow: every machine limits its own broadcasts (BGD.DEBIT_*, below). What is not
+-- sent at once goes out in one broadcast when a credit comes back.
+-- The host's move to slot 1 (presets_equipes.lua) can be missed by a player connecting at that moment:
+-- LuaEvents.BGD_SwapArrivee(id) tells this block, and the host asks that player, in the chat, to join
+-- again.
 -- Les messages partent en anglais (BGD_TxtAnglais), lisibles par ceux qui n'ont pas BetterGameDLLs ;
 -- chaque machine équipée les affiche dans sa langue (BGD_TxtChat, enveloppe d'OnChat en fin de bloc).
 -- On ne s'appuie que sur les événements du jeu et sur StartLaunchCountdown, présents dans
@@ -133,6 +139,23 @@ local BGD = {
 	avis = nil,        -- timer ticks left before the countdown line is said
 };
 local BGD_AVIS_TICS = 4;
+
+-- Broadcast throttle: a bucket of credits, one per broadcast, one back every `debitTics` timer ticks.
+-- That interval doubles each time the bucket runs empty, and is back to its minimum once it is full.
+-- Without the timer nothing would refill it: no throttle.
+BGD.DEBIT_CAPACITE = 10;
+BGD.DEBIT_TICS = 4;       -- about 2 s
+BGD.DEBIT_TICS_MAX = 32;
+BGD.ARRIVEE_TICS = 12;    -- ticks before a player still joining is named anyway (BGD.SwapArrivee)
+BGD.arrivees = {};        -- host: { id, tics } of the players who may have missed its swap
+
+function BGD.DebitOuverture()
+	BGD.credits = BGD.DEBIT_CAPACITE;
+	BGD.debitTics = BGD.DEBIT_TICS;
+	BGD.debitAttente = 0;
+	BGD.aDiffuser = false;  -- values written here, not broadcast yet
+end
+BGD.DebitOuverture();
 
 local BGD_CHECK_DEMANDE = ".bgd_check ";
 local BGD_CHECK_REPONSE = ".bgd_version ";
@@ -422,9 +445,45 @@ local function BGD_ActualiserOptions()
 	end
 end
 
+-- Takes a broadcast credit; false when there is none left.
+function BGD.DebitPrendre()
+	if Controls == nil or Controls.BGD_SalonMinuteur == nil then return true; end
+	if BGD.credits <= 0 then return false; end
+	BGD.credits = BGD.credits - 1;
+	if BGD.credits == 0 then
+		BGD.debitTics = math.min(BGD.debitTics * 2, BGD.DEBIT_TICS_MAX);
+		BGD_Journal("announcement broadcasts throttled: one every " .. BGD.debitTics .. " ticks");
+	end
+	return true;
+end
+
+-- One timer tick of the throttle.
+function BGD.DebitTic()
+	if BGD.credits >= BGD.DEBIT_CAPACITE then return; end
+	BGD.debitAttente = BGD.debitAttente + 1;
+	if BGD.debitAttente < BGD.debitTics then return; end
+	BGD.debitAttente = 0;
+	BGD.credits = BGD.credits + 1;
+	if BGD.credits >= BGD.DEBIT_CAPACITE then
+		BGD.debitTics = BGD.DEBIT_TICS;
+	end
+end
+
+-- The lobby hides (the game is launching): values held back are already applied here and must not stay
+-- here alone. Sent once, as they are, without credit: the verdict is not worked out again once hidden.
+-- Called when it hides, then by PlayerInfoChanged and the timer, which may not run while hidden.
+function BGD.EnvoyerRetenue()
+	if not BGD.aDiffuser then return; end
+	BGD.aDiffuser = false;
+	if BGD_Concerne() and (Network.IsInSession == nil or Network.IsInSession()) then
+		Network.BroadcastPlayerInfo();
+	end
+end
+
 -- Écrit notre annonce, et pour l'hôte le verdict, dans notre configuration de joueur ; ne la
--- diffuse que si elle a changé, sinon chaque PlayerInfoChanged en relancerait un.
-local function BGD_Publier()
+-- diffuse que si elle a changé (ou si un changement attend encore de partir), sinon chaque
+-- PlayerInfoChanged en relancerait un. `force` (true) : sans égard au débit, et sans y compter.
+local function BGD_Publier(force)
 	if not BGD_Concerne() then return; end
 	local cfg = PlayerConfigurations[Network.GetLocalPlayerID()];
 	if cfg == nil then return; end
@@ -436,7 +495,7 @@ local function BGD_Publier()
 	BGD.perso = BGD.persoJeton .. "~" .. BGD_Identite(Network.GetLocalPlayerID());
 	local jetonHote = BGD_JetonDeLHote();
 	local annonce = BGD.version .. "@" .. jetonHote .. "#" .. BGD.perso;
-	local change = false;
+	local change = BGD.aDiffuser;
 	if cfg:GetValue(BGD_CLE_VERSION) ~= annonce then
 		cfg:SetValue(BGD_CLE_VERSION, annonce);
 		change = true;
@@ -509,7 +568,10 @@ local function BGD_Publier()
 			end
 		end
 	end
-	if change then
+	if change and force ~= true and not BGD.DebitPrendre() then
+		BGD.aDiffuser = true;  -- BGD_Tic sends it
+	elseif change then
+		BGD.aDiffuser = false;  -- before the broadcast, which can raise PlayerInfoChanged here at once
 		Network.BroadcastPlayerInfo();
 		BGD_Journal("annonce " .. annonce .. (Network.IsGameHost() and (", verdict " .. tostring(cfg:GetValue(BGD_CLE_VERDICT))
 			.. ", drop verdict " .. tostring(cfg:GetValue(BGD_CLE_VERDICT_DEPARTS))
@@ -576,7 +638,7 @@ end
 -- conclusion locale au journal.
 local function BGD_AvantLancement()
 	if not BGD_Concerne() then return; end
-	BGD_Publier();
+	BGD_Publier(true);
 	local doute;
 	if Network.IsGameHost() then
 		local sans, autres = BGD_Bilan();
@@ -620,6 +682,37 @@ end
 local function BGD_Nom(id)
 	local cfg = PlayerConfigurations[id];
 	return cfg and Locale.Lookup(cfg:GetPlayerName()) or ("#" .. tostring(id));
+end
+
+-- Host: players who connected while it was changing slots (LuaEvents.BGD_SwapArrivee, raised by
+-- presets_equipes.lua) may have missed the swap. Named to everyone once they are in the lobby, so that
+-- they read it too.
+function BGD.SwapArriveeDire(id)
+	BGD_Envoyer("[COLOR_RED]BGE - " .. BGD_TxtAnglais("LOC_BGD_CHAT_SWAP_ARRIVEE", BGD_Nom(id)) .. "[ENDCOLOR]");
+end
+
+function BGD.SwapArrivee(id)
+	if not BGD.ouvert or not Network.IsGameHost() then return; end
+	if Controls == nil or Controls.BGD_SalonMinuteur == nil then
+		BGD.SwapArriveeDire(id);
+		return;
+	end
+	table.insert(BGD.arrivees, { id = id, tics = 0 });
+end
+
+function BGD.ArriveesTic()
+	for i = #BGD.arrivees, 1, -1 do
+		local a = BGD.arrivees[i];
+		local cfg = PlayerConfigurations[a.id];
+		a.tics = a.tics + 1;
+		if not Network.IsGameHost() or not Network.IsPlayerConnected(a.id) then
+			table.remove(BGD.arrivees, i);
+		elseif a.tics >= BGD.ARRIVEE_TICS
+			or (cfg ~= nil and cfg:IsHuman() and cfg:GetSlotStatus() == SlotStatus.SS_TAKEN) then
+			table.remove(BGD.arrivees, i);
+			BGD.SwapArriveeDire(a.id);
+		end
+	end
 end
 
 -- Annonce d'arrivée : cette machine a BetterGameExperience actif, à telle version.
@@ -817,9 +910,15 @@ function BGD.MiseEnPage()
 	if RealizeGridSize ~= nil then RealizeGridSize(); end
 end
 
--- Un tic du minuteur (environ 0,5 s), tant que le salon est ouvert : annonce différée, bouton,
--- délai du BGE Check.
+-- Un tic du minuteur (environ 0,5 s), tant que le salon est ouvert : débit des diffusions, annonce
+-- différée, bouton, délai du BGE Check.
 local function BGD_Tic()
+	BGD.DebitTic();
+	if ContextPtr:IsHidden() then
+		BGD.EnvoyerRetenue();
+	elseif BGD.aDiffuser and BGD.credits > 0 then
+		BGD_Publier();
+	end
 	BGD_ActualiserOptions();
 	if BGD.annonce then
 		BGD_Annoncer();
@@ -827,7 +926,7 @@ local function BGD_Tic()
 	if BGD.avis ~= nil then
 		BGD.avis = BGD.avis - 1;
 		if BGD.avis <= 0 then
-			BGD_Publier();
+			BGD_Publier(true);
 			BGD_MessageDuLancement();
 		end
 	end
@@ -838,6 +937,7 @@ local function BGD_Tic()
 			BGD_CheckBilan();
 		end
 	end
+	BGD.ArriveesTic();
 	if BGD.ConfigTic ~= nil then
 		BGD.ConfigTic();
 	end
@@ -906,6 +1006,10 @@ local function BGD_Ouverture(migration)
 	BGD.avis = nil;
 	BGD.optionsPol, BGD.optionsPings = nil, nil;
 	BGD.annonce = (migration ~= true);
+	BGD.DebitOuverture();
+	if migration ~= true then
+		BGD.arrivees = {};
+	end
 	if BGD_Concerne() then
 		for _, id in ipairs(GameConfiguration.GetMultiplayerPlayerIDs()) do
 			BGD.instantane[id] = BGD_Valeur(id, BGD_CLE_VERSION);
@@ -1416,7 +1520,13 @@ else
 	-- A verdict that arrives after this lobby is hidden is handled at load (chargement.lua).
 	Events.LoadScreenContentReady.Add(fermeture);
 	Events.LeaveGameComplete.Add(fermeture);
-	Events.MultiplayerPlayerConnected.Add(BGD_Protege(BGD_Publier));
+	-- Without the event's arguments: BGD_Publier's is `force`. No throttle once the lobby is hidden.
+	Events.MultiplayerPlayerConnected.Add(BGD_Protege(function() BGD_Publier(ContextPtr:IsHidden()); end));
+	LuaEvents.BGD_SwapArrivee.Add(BGD_Protege(BGD.SwapArrivee));
+	-- Neither the game's StagingRoom.lua nor MPH's sets a hide handler.
+	if ContextPtr.SetHideHandler ~= nil then
+		ContextPtr:SetHideHandler(BGD_Protege(BGD.EnvoyerRetenue));
+	end
 	-- Salon visible seulement, comme PlayerInfoChanged : après le compte à rebours, le salon est
 	-- caché mais encore ouvert jusqu'à l'écran de chargement, et les données de lancement sont
 	-- parties avec le verdict d'alors. Un bilan refait ici (déconnexion pendant le lancement)
@@ -1433,6 +1543,7 @@ else
 		if not ContextPtr:IsHidden() then
 			BGD_Publier();
 		else
+			BGD.EnvoyerRetenue();
 			if BGD_PolActifs() then
 				Civ6Proxy_FixerPol(1, "host verdict after the countdown");
 			end

@@ -23,12 +23,16 @@ local SS = { SS_TAKEN = 1, SS_COMPUTER = 2, SS_OPEN = 3, SS_CLOSED = 4, SS_OBSER
 -- Salon simulé : `n` emplacements majeurs, réglage actif, hôte en session.
 local function NewSalon(n)
 	local config, joueurs, ecoutes, diffuses, journal = { MPH_PRESET = 0 }, {}, {}, {}, {};
-	local reglage, hote, session, moi, demandes = 1, true, true, 0, {};
+	local reglage, hote, session, moi = 1, true, true, 0;
+	-- `demandes` : tous les RequestPlayerIDChange ; `attente` : la demande en cours ; `reseau` : les
+	-- joueurs connectés ; `arrivees` : les LuaEvents.BGD_SwapArrivee.
+	local demandes, attente, reseau, arrivees = {}, -1, { [0] = true }, {};
 	local function Joueur(id)
 		local p = { team = -1, statut = id == 0 and SS.SS_TAKEN or SS.SS_OPEN, niveau = 1 };
 		function p:GetCivilizationLevelTypeID() return self.niveau; end
 		function p:GetLeaderTypeName() return self.leader or "LEADER_RANDOM"; end
 		function p:GetSlotStatus() return self.statut; end
+		function p:IsLocked() return self.verrou == true; end
 		function p:GetTeam() return self.team; end
 		function p:SetTeam(t) self.team = t; for _, f in ipairs(ecoutes.info or {}) do f(id); end end
 		return p;
@@ -55,16 +59,27 @@ local function NewSalon(n)
 		Network = {
 			IsInSession = function() return session; end,
 			GetLocalPlayerID = function() return moi; end,
-			GetChangePlayerID = function() return demandes[#demandes] or -1; end,
-			RequestPlayerIDChange = function(id) demandes[#demandes + 1] = id; end,
+			GetChangePlayerID = function() return attente; end,
+			RequestPlayerIDChange = function(id) demandes[#demandes + 1] = id; attente = id; end,
+			IsPlayerConnected = function(id) return reseau[id] == true; end,
 			IsGameHost = function() return hote; end,
 			BroadcastPlayerInfo = function(id) diffuses[#diffuses + 1] = id; end,
 		},
+		NetPlayerTypes = { INVALID_PLAYERID = -1 },
+		LuaEvents = { BGD_SwapArrivee = function(id) arrivees[#arrivees + 1] = id; end },
 		Civ6Proxy_EquipesPresets = function() return reglage; end,
 		Civ6Proxy_Journal = function(t) journal[#journal + 1] = t; end,
 	};
 	assert(load(EQUIPES, "@presets_equipes.lua", "t", env))();
+	local function Info(id) for _, f in ipairs(ecoutes.info) do f(id); end end
 	local s = {
+		info = Info,
+		-- Un joueur se connecte (emplacement pas encore pris), puis son emplacement change d'état.
+		connecter = function(id) reseau[id] = true; end,
+		partir = function(id) reseau[id] = nil; joueurs[id].statut = SS.SS_OPEN; Info(id); end,
+		statut = function(id, v) joueurs[id].statut = v; Info(id); end,
+		manuel = function(id) attente = id; end,
+		arrivees = arrivees,
 		joueurs = joueurs, diffuses = diffuses, journal = journal,
 		preset = function(p) config.MPH_PRESET = p; for _, f in ipairs(ecoutes.config) do f(); end end,
 		taille = function(k) participants = k; for _, f in ipairs(ecoutes.config) do f(); end end,
@@ -72,7 +87,14 @@ local function NewSalon(n)
 		client = function() hote = false; end,
 		demandes = demandes,
 		session = function(v) session = v; end,
-		swap = function() moi = 1; demandes[#demandes + 1] = -1; end,
+		-- Le swap de l'hôte vers le 1, comme le jeu : joueurs réseau et statuts échangés.
+		swap = function()
+			moi, attente = 1, -1;
+			reseau[0], reseau[1] = reseau[1], reseau[0];
+			joueurs[0].statut, joueurs[1].statut = joueurs[1].statut, joueurs[0].statut;
+			Info(0);
+			Info(1);
+		end,
 		equipes = function()
 			local t = {};
 			for id = 0, participants - 1 do t[#t + 1] = joueurs[id].team + 1; end
@@ -138,10 +160,10 @@ do
 	Check("pas de nouvelle demande au rafraîchissement suivant", #s.demandes == 1);
 	s.swap();
 	s.preset(9);
-	Check("déjà au 2e emplacement : rien", #s.demandes == 2);
+	Check("déjà au 2e emplacement : rien", #s.demandes == 1);
 	s.preset(0);
 	s.preset(9);
-	Check("hôte déjà au 2e emplacement après un nouveau choix : rien", #s.demandes == 2);
+	Check("hôte déjà au 2e emplacement après un nouveau choix : rien", #s.demandes == 1 and #s.arrivees == 0);
 
 	s = NewSalon(4);
 	s.joueurs[1].statut = SS.SS_COMPUTER;
@@ -165,6 +187,117 @@ do
 	s.reglage(0);
 	s.preset(8);
 	Check("réglage coupé : pas de demande", #s.demandes == 0);
+end
+
+-- Arrivées pendant la demande, demandes qui ne peuvent plus aboutir.
+do
+	local s = NewSalon(4);
+	s.connecter(2);
+	s.preset(9);
+	Check("arrivée en cours : pas de demande", #s.demandes == 0);
+	s.statut(2, SS.SS_TAKEN);
+	Check("arrivée finie : demande", #s.demandes == 1 and s.demandes[1] == 1);
+	s.swap();
+	Check("joueur présent avant la demande : pas signalé", #s.arrivees == 0);
+
+	s = NewSalon(4);
+	s.connecter(3);
+	s.joueurs[3].statut = SS.SS_OBSERVER;
+	s.preset(9);
+	Check("observateur connecté : pas une arrivée en cours", #s.demandes == 1);
+
+	s = NewSalon(4);
+	s.connecter(1);
+	s.joueurs[1].statut = SS.SS_TAKEN;
+	s.preset(9);
+	s.partir(1);
+	s.taille(4);
+	Check("2e emplacement libéré par un humain : jamais demandé", #s.demandes == 0);
+	s.preset(8);
+	Check("nouveau choix du preset : demande", #s.demandes == 1);
+
+	s = NewSalon(4);
+	s.joueurs[1].statut = SS.SS_CLOSED;
+	s.preset(9);
+	Check("2e emplacement fermé : pas de demande", #s.demandes == 0);
+	s.joueurs[1].verrou = true;
+	s.statut(1, SS.SS_OPEN);
+	Check("2e emplacement verrouillé : pas de demande", #s.demandes == 0);
+	s.joueurs[1].verrou = false;
+	s.info(1);
+	Check("rouvert : demande", #s.demandes == 1);
+
+	s = NewSalon(4);
+	s.preset(9);
+	s.connecter(1);
+	s.statut(1, SS.SS_TAKEN);
+	Check("emplacement pris après la demande : annulée", #s.demandes == 2 and s.demandes[2] == -1);
+	s.partir(1);
+	s.taille(4);
+	Check("annulée : ni redemandée ni réannulée", #s.demandes == 2);
+
+	s = NewSalon(4);
+	s.preset(9);
+	s.statut(1, SS.SS_CLOSED);
+	Check("emplacement fermé après la demande : annulée", #s.demandes == 2 and s.demandes[2] == -1);
+	s.statut(1, SS.SS_OPEN);
+	Check("rouvert ensuite : pas redemandée", #s.demandes == 2);
+
+	s = NewSalon(4);
+	s.preset(9);
+	s.manuel(3);
+	s.statut(1, SS.SS_CLOSED);
+	Check("demande faite à la main vers un autre emplacement : gardée", #s.demandes == 1);
+	s = NewSalon(4);
+	s.preset(9);
+	s.manuel(3);
+	s.preset(0);
+	Check("preset changé, demande à la main vers un autre emplacement : gardée", #s.demandes == 1);
+
+	s = NewSalon(4);
+	s.connecter(2);
+	s.joueurs[2].statut = SS.SS_TAKEN;
+	s.preset(9);
+	s.connecter(3);
+	s.swap();
+	Check("arrivé pendant la demande : signalé, lui seul", #s.arrivees == 1 and s.arrivees[1] == 3);
+	s.statut(3, SS.SS_TAKEN);
+	Check("signalé une seule fois", #s.arrivees == 1);
+
+	-- Le nouveau venu a reçu l'emplacement 1, notre annulation arrive trop tard : échangé au 0.
+	s = NewSalon(4);
+	s.preset(9);
+	s.connecter(1);
+	s.info(1);
+	Check("connecté au 2e emplacement après la demande : annulée", s.demandes[2] == -1);
+	s.swap();
+	Check("swap fait malgré l'annulation : le joueur échangé au 0 est signalé", #s.arrivees == 1 and s.arrivees[1] == 0);
+
+	-- Annulée, puis swap à la main bien plus tard : les joueurs arrivés normalement ne sont pas signalés.
+	s = NewSalon(4);
+	s.preset(9);
+	s.connecter(1);
+	s.statut(1, SS.SS_TAKEN);
+	s.connecter(2);
+	s.statut(2, SS.SS_TAKEN);
+	s.swap();
+	Check("swap à la main après l'annulation : personne n'est signalé", #s.demandes == 2 and #s.arrivees == 0);
+
+	s = NewSalon(4);
+	s.preset(9);
+	s.preset(0);
+	Check("preset changé pendant la demande : annulée", #s.demandes == 2 and s.demandes[2] == -1);
+	s = NewSalon(4);
+	s.preset(9);
+	s.session(false);
+	s.preset(0);
+	Check("hors session : pas d'annulation", #s.demandes == 1);
+	s = NewSalon(4);
+	s.preset(8);
+	s.preset(9);
+	Check("de PPL Duel à PPL Team pendant la demande : gardée", #s.demandes == 1);
+	s.statut(1, SS.SS_CLOSED);
+	Check("puis emplacement fermé : annulée", #s.demandes == 2 and s.demandes[2] == -1);
 end
 
 -- Taille de carte : bornes Duel 0-6 (défaut 3), Small 0-14 (défaut 9), Standard 0-18 (défaut 12).

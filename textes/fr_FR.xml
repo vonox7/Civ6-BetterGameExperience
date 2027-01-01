@@ -914,6 +914,9 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_VOLUME" Language="fr_FR">
 			<Text>{1} a reçu {2} archives ({3} Ko) de réparations à la fin du tour : l'hôte a fait recharger la partie à tout le monde pour que {1} ne se désynchronise plus.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_SWAP_ARRIVEE" Language="fr_FR">
+			<Text>{1} s'est connecté pendant le changement d'emplacement de l'hôte et peut voir des joueurs au mauvais emplacement. {1}, quitte le salon et rejoins-le avant le lancement de la partie.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="fr_FR">
 			<Text>{1} reçoit encore {2} archives ({3} Ko) de réparations après le rechargement de tout le monde : pas de rechargement automatique avant le tour {4}.</Text>
 		</Row>

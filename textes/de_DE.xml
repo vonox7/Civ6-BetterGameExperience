@@ -914,6 +914,9 @@
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_VOLUME" Language="de_DE">
 			<Text>{1} hat am Rundenende {2} Archive ({3} KB) an Reparaturen erhalten: Der Host hat das Spiel für alle neu geladen, damit {1} nicht mehr desynchronisiert.</Text>
 		</Row>
+		<Row Tag="LOC_BGD_CHAT_SWAP_ARRIVEE" Language="de_DE">
+			<Text>{1} hat sich verbunden, während der Host den Platz wechselte, und sieht Spieler möglicherweise auf falschen Plätzen. {1}, bitte verlasse die Lobby und tritt ihr vor dem Spielstart erneut bei.</Text>
+		</Row>
 		<Row Tag="LOC_BGD_CHAT_SYNC_RELOAD_PAUSE" Language="de_DE">
 			<Text>{1} erhält nach dem Neuladen für alle weiterhin {2} Archive ({3} KB) an Reparaturen: kein automatisches Neuladen vor Runde {4}.</Text>
 		</Row>
