@@ -18,6 +18,7 @@ The user changed the rule: we fix what reaches a game and write down the rest (H
 |---|---|---|
 | `finish-line` | `all-prs` + Windows trade window, nothing unproven, no test logging | build for goal 8 |
 | `windows-trade-window` | the trade window teaches an AI nothing, on Windows (shown: `k2` without, `k2w` with) | waits until the open pull requests are reviewed |
+| `free-cities-raid` | the free cities' raid starts alike after a return (shown: `r5` without, `r6` with). A real desync, also between two PCs | tell the user; a draft first |
 | `leftover-ai-plans` | groups of a leftover plan count their units (shown: `p1` without, `q5` with) | same |
 | `valuation-log` | logging, testbed only | never a pull request, not for goal 8 |
 
