@@ -172,6 +172,14 @@ fn remplacement(site: usize, page: usize) -> Option<[u8; REMPLACEES]> {
     Some(o)
 }
 
+/// Where the relay of this site starts in the page: the one for `w9` comes second. By the site, never by
+/// the address of `SUITE_W9`: a constant has none of its own, the compiler may keep it once or twice. Twice,
+/// the site got the relay for `w8`, and each natural wonder of several tiles the number below its own.
+#[cfg(any(target_arch = "aarch64", test))]
+fn relay_of(site: usize, second: usize) -> usize {
+    if site == SITE_W9 { second } else { 0 }
+}
+
 #[cfg(any(target_arch = "x86_64", test))]
 mod x86 {
     use super::patch;
@@ -308,7 +316,7 @@ unsafe fn preparer(base: usize) -> Result<Vec<(usize, [u8; REMPLACEES])>, String
     sauts.extend(patch::jump(relais_w9 as *const () as usize));
     let page = patch::executable_near(&sauts, base + (SITES_W8[0] + SITES_W8[SITES_W8.len() - 1]) / 2, 120 << 20)?;
     suites
-        .map(|(s, suite)| remplacement(base + s, if std::ptr::eq(suite, &SUITE_W9) { page + page_w9 } else { page }).map(|o| (s, o)))
+        .map(|(s, _)| remplacement(base + s, page + relay_of(s, page_w9)).map(|o| (s, o)))
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| "relais hors de portée, aucun détour".into())
 }
@@ -354,6 +362,13 @@ mod tests {
         let p = std::path::Path::new(&home)
             .join("Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/MacOS/GameCore_XP2.dll");
         std::fs::read(p).ok()
+    }
+
+    /// The site that counts in `w9` gets the second relay, the fourteen others the first.
+    #[test]
+    fn relay_by_site() {
+        assert_eq!(relay_of(SITE_W9, 16), 16);
+        assert!(SITES_W8.iter().all(|&s| relay_of(s, 16) == 0));
     }
 
     #[test]
