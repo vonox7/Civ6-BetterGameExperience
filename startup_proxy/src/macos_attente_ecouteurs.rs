@@ -264,6 +264,19 @@ unsafe fn watch(manager: usize) {
     match *held {
         Some((since, s, said)) if s == swaps => {
             let secs = now.duration_since(since).as_secs() as u32;
+            if secs >= 12 {
+                // Experiment: what if nobody held it?
+                let buffer = queue + (!swaps & 1) as usize * 0x18;
+                let (start, used) = (std::ptr::read_unaligned(buffer as *const usize), rd(buffer + 0x10) as usize);
+                let mut i = 0;
+                while start != 0 && i + 0x50 <= used {
+                    ((start + i + 0x44) as *mut u32).write_unaligned(0);
+                    i += (rd(start + i) as usize).max(0x50);
+                }
+                *held = None;
+                log(&format!("events held for {secs} s: let go"));
+                return;
+            }
             if secs >= 8 && secs >= said * 4 {
                 *held = Some((since, s, secs.max(4)));
                 log(&format!("events held for {secs} s: queue {active} swaps {swaps}, the game says no: {}, asked {asked}{text}", GAME_SAYS_NO.load(Ordering::Relaxed)));
