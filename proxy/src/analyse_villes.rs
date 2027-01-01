@@ -253,6 +253,23 @@ unsafe fn rd<T: Copy>(at: usize) -> T {
     std::ptr::read_unaligned(at as *const T)
 }
 
+static VALUATION: regle::Valuation = regle::Valuation {
+    ai: 0x670,
+    other: 0x680,
+    counted: [(0x428, 0x438), (0x448, 0x458)],
+    plain: 0x348,
+    plain_other: 0x438,
+    eras: 0x250,
+};
+
+/// Testbed: the game's eras (XP2 1.0.12.9).
+unsafe fn eras_now() -> usize {
+    let base = GC_BASE.load(Ordering::Relaxed);
+    let f: unsafe extern "system-unwind" fn() -> usize = std::mem::transmute(base + 0x1e5460);
+    f()
+}
+static GC_BASE: AtomicUsize = AtomicUsize::new(0);
+
 fn actif() -> bool {
     pol::bit(crate::version::POL_BIT_ANALYSE_VILLES) && pol::partie_reseau()
 }
@@ -319,6 +336,9 @@ unsafe extern "system-unwind" fn raz(g: usize, a2: usize, a3: usize, a4: usize) 
             "city analysis: turn start {}: {} cities recorded, {} reserved plots, {} district views copied, {} outside the array",
             d.remises, d.villes, d.reservees, d.vues, d.hors
         ));
+    }
+    for line in regle::valuation(&JEU, g, &VALUATION, eras_now()) {
+        log(&line);
     }
     let f: Originale = std::mem::transmute(RAZ_ORIG.load(Ordering::Relaxed));
     f(g, a2, a3, a4)
@@ -591,6 +611,7 @@ unsafe fn defaire(poses: &mut Vec<(usize, Vec<u8>)>) {
 }
 
 pub unsafe fn on_gamecore_loaded(base: usize) {
+    GC_BASE.store(base, Ordering::Relaxed);
     match poser(base) {
         Ok(m) => log(&m),
         Err(e) => {

@@ -301,6 +301,67 @@ unsafe fn rd<T: Copy>(at: usize) -> T {
     std::ptr::read_unaligned(at as *const T)
 }
 
+/// Testbed: where one GameCore keeps the parts of an AI's pseudo-yield valuation.
+pub(crate) struct Valuation {
+    /// Player: its AI, its leader's AI preferences; AI: the four tables (two with a count).
+    pub ai: usize,
+    pub other: usize,
+    pub counted: [(usize, usize); 2],
+    pub plain: usize,
+    pub plain_other: usize,
+    /// Game eras: entries of 0x78 bytes, one per player.
+    pub eras: usize,
+}
+
+/// Testbed: one line per player of the manager `g`, the same text on Windows and macOS when equal.
+pub(crate) unsafe fn valuation(j: &Jeu, g: usize, v: &Valuation, eras: usize) -> Vec<String> {
+    let mut players: Vec<i32> = Vec::new();
+    let mut n = rd::<usize>(g + j.d.liste);
+    while n != 0 && players.len() < 64 {
+        if let Some((p, _)) = ville_de(j.d, rd::<usize>(n)) {
+            if !players.contains(&p) {
+                players.push(p);
+            }
+        }
+        n = rd::<usize>(n + j.d.suivant);
+    }
+    players.sort();
+    let mut out = Vec::new();
+    for p in players {
+        let player = (j.joueur_de)(p);
+        if player == 0 {
+            continue;
+        }
+        let (ai, other) = (rd::<usize>(player + v.ai), rd::<usize>(player + v.other));
+        if ai == 0 || other == 0 {
+            continue;
+        }
+        let count = rd::<u32>(ai + v.counted[1].1).min(200) as usize;
+        let table = |at: usize, n: usize| -> String {
+            if at == 0 {
+                return "none".into();
+            }
+            (0..n)
+                .map(|k| (k, unsafe { rd::<i32>(at + 4 * k) }))
+                .filter(|x| x.1 != 0)
+                .map(|(k, x)| format!("{k}:{x}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let first = rd::<u32>(ai + v.counted[0].1).min(200) as usize;
+        let era = if eras == 0 { 0 } else { rd::<usize>(eras + v.eras) + 0x78 * p as usize };
+        out.push(format!(
+            "valuation {p}: A[{}] B[{}] C[{}] D[{}] era[{}]",
+            table(rd::<usize>(ai + v.counted[0].0), first),
+            table(rd::<usize>(ai + v.counted[1].0), count),
+            table(rd::<usize>(ai + v.plain), count),
+            table(rd::<usize>(other + v.plain_other), count),
+            if era == 0 { String::new() } else { table(era + 0x50, 8) }
+        ));
+    }
+    out
+}
+
 /// Joueur et identifiant de la ville de l'IA de ville `ia`.
 unsafe fn ville_de(d: &Disposition, ia: usize) -> Option<(i32, i32)> {
     let ville = rd::<usize>(ia + d.ville);

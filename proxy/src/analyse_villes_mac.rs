@@ -381,6 +381,21 @@ unsafe fn rd<T: Copy>(at: usize) -> T {
     std::ptr::read_unaligned(at as *const T)
 }
 
+static VALUATION: regle::Valuation = regle::Valuation {
+    ai: 0x678,
+    other: 0x688,
+    counted: [(0x430, 0x440), (0x450, 0x460)],
+    plain: 0x350,
+    plain_other: 0x440,
+    eras: 0x258,
+};
+
+/// Testbed: the game's eras (arm64 only).
+unsafe fn eras_now() -> usize {
+    let f: unsafe extern "C" fn() -> usize = std::mem::transmute(gc(0x5a2568));
+    f()
+}
+
 fn actif() -> bool {
     pol::bit(super::version::POL_BIT_ANALYSE_VILLES) && absent_reactivation::partie_reseau()
 }
@@ -470,6 +485,9 @@ unsafe extern "C" fn raz(g: usize, a2: usize, a3: usize, a4: usize) -> usize {
              copiées, {} hors du tableau",
             d.remises, d.villes, d.reservees, d.vues, d.hors
         ));
+    }
+    for line in regle::valuation(&JEU, g, &VALUATION, eras_now()) {
+        log(&line);
     }
     originale(&T_RAZ)(g, a2, a3, a4)
 }
