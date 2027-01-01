@@ -150,13 +150,16 @@ def congresses(turn, when):
     return different
 
 def modifiers(turn, when):
-    """With modifiers=1: whom each effect applies to, in every game."""
-    if "modifiers" not in opt: return
+    """With modifiers=<first turn>: whom each effect applies to, in every game."""
+    if "modifiers" not in opt or turn < int(opt["modifiers"]): return
     code = (HERE.parent / "modifiers.lua").read_text()
     answers = both(lambda p: marked(p.lua("InGame", code, 60)))
     for p, x in zip(ALL, answers): (run / f"{turn}-{when}-modifiers.{p.name}").write_text("\n".join(x))
     for p, x in zip(ALL[1:], answers[1:]):
-        only = [f"{q.name}: {l[:220]}" for q, m, o in ((A, answers[0], x), (p, x, answers[0])) for l in m if l not in set(o)]
+        # A tile is no object of its own: what the script finds under its number is another object, or "- - -".
+        tiles = {l.split(" active ")[0] for m in (answers[0], x) for l in m if "- - -" in l}
+        plain = [[re.sub(r"( for \d+:).*", r"\1", l) if l.split(" active ")[0] in tiles else l for l in m] for m in (answers[0], x)]
+        only = [f"{q.name}: {l[:220]}" for q, m, o in ((A, plain[0], set(plain[1])), (p, plain[1], set(plain[0]))) for l in m if l not in o]
         say(f"turn {turn} ({when}): {len(answers[0])} modifiers of a, {len(x)} of {p.name}, {len(only)} lines differ"); [say("   ", l) for l in only[:12]]
 
 def seg(p):

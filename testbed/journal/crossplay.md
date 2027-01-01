@@ -110,6 +110,27 @@ Every kind of difference two compilers and two systems can make, for GameCore:
 
 AI-only games: `aipang` turns 44 and 61, `aiseas` 92 and 105, `aicont` never. The turn of the next player is switched on, its AI writes no line. The last message of the interface to the game (`EXECUTE_SCRIPT`, sent at every end of a turn) is sent and never received, the game thread is idle. 2 s later BGE: "événements encore gardés par une animation ou une fenêtre après 2000 ms". No talk, no unit, no open window. After a restart from the last save it goes on. Build `val6` and later log "events held for N s" with the events that hold the queue.
 
+### 1 January, evening: matches that go on from a game of AIs
+
+Humans take two or three seats of a game that AIs played to turn 60, 80, 100 or 120 (`aicont`, `aipang`, `aiseas`, `aiprim`, `aihigh`), leave, return, take and raze cities. `congress.py modifiers=<turn>` compares every effect of all games from that turn on (names of tile subjects are ignored, they only looked different).
+
+| Run | Seats | Save, turns | Result |
+|---|---|---|---|
+| m5 | a,b,d | no AI, 1 to 40, two returns, a trade | clean: 78 checks, effects equal |
+| m1, p1, q1, q2 | a,b | `aicont` 60 on, return on 64 | the same difference on 64 every time: operation, tree and one unit of a seat an AI had before |
+| m3, p2 | a,b,d | `aiseas` 100 to 112, returns on 103 and 109, razing on 106 | differences only on the two turns of the returns, same kind; effects equal |
+| **q5** | a,b | as q1, with the count below | **0 differences, turns 60 to 67** |
+
+- **Cause:** every group of units in an AI's plan counts how many units of each kind it has (group `+0x30`). The count is not in the save. After a load it is empty, the group seems to have nobody and takes one more unit; the running game does not. Found by writing the whole group of both games to the log just before the decision (`recruit_probe_mac.rs`, `valuation-log`).
+- **Fix** (`leftover-ai-plans`, bit 8192): the game's own count (`0x880d4c`, Intel `0x8606b0`, Windows `1804e1bf0`) also runs before a group looks for units (one call, `0x889888`, `0x86a264`, `1804db3bf`). Places found and unique on the PC (`cargo test installed_gamecore`).
+- The same branch makes the planning's list of reachable tiles again at the end of a human's turn. That was the first guess; it did not remove the difference above (p1). Meant for `Move Unit` (28 December, `sync.md`); **not shown there yet**.
+- **Extra sight on a city-state's improvement** (`unit-on-improvement`, bit 4096): seen in h4 on turn 60, PC and running Mac without it, freshly loaded Mac with it. The test "stands on improvement" answered "never" instead of "not now" when the unit's civilization cannot build it. Fixed on both systems; not yet compared with and without in a match. 18 more conditions can answer "never", not checked.
+- **An AI's turn that never starts** (above): in `aiseas2` twice. `valuation-log` lets an event go that is held for 12 s (type 112, a unit whose death is delayed), the game went on both times, to turn 122. Who holds it is unknown. Idea for players, not proposed yet.
+- Open: 21 effects more on one machine after a city was taken (x16, turn 70). Not seen again in m1, m3, p2.
+- Only `a` can host among Macs on one machine (the client connects to the standard port).
+- **The Mac slept during runs** (17:12 to 17:36): a match looks stuck then, and goes on by itself. Check `pmset -g log` before stopping anything.
+- The PC now starts with quick moves and quick combat, no unit cycling, no cap of 60 frames (`windows.py`). BGE's settings are the same on both.
+
 ### How to see a difference early
 
 - `twice=1` (`tools/congress.py`): each client runs a test check at the start of the turn, before anyone moves. `start_checks.csv`; "DIFFERENT AFTER THE AI PHASE" splits what the AIs did from what the players did.

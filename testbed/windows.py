@@ -118,9 +118,11 @@ def player(civ):
             (self.bge / "dylib/source").write_text("windows"); self.sizes.clear()
             for f in self.mirror.glob("*"): f.is_file() and f.unlink()
             (self.bge / "RolloverProxy.log").unlink(missing_ok=True)
-            no = {"LookAtPlayerTurnCombat": 0, "LookAtPlayerOffTurnCombat": 0, "PlayHistoricMomentAnimation": 0}
+            quick = {"LookAtPlayerTurnCombat": 0, "LookAtPlayerOffTurnCombat": 0, "PlayHistoricMomentAnimation": 0,
+                     "QuickCombat": 1, "QuickMovement": 1, "AutoUnitCycle": 0, "AutoProdQueue": 1, "TutorialLevel": -1, "HasChosenTutorialLevel": 1,
+                     "HasSeenXP2FeaturesScreen": 1, "HideXP2FeaturesScreen": 1}  # as on the Macs
             print("w:", call("start", clear=[("bge", "RolloverProxy.log"), ("logs", "FiraxisLive.log"), ("logs", "RandCalls.csv")], options={
-                "UserOptions.txt": no, "AppOptions.txt": {"EnableTuner": 1, "FullScreen": 0, "RenderWidth": 1024, "RenderHeight": 768, "EnableAudio": 0,
+                "UserOptions.txt": quick, "GraphicsOptions.txt": {"VSync": 0}, "AppOptions.txt": {"UserSawCloudNew": 1, "EnableTuner": 1, "FullScreen": 0, "RenderWidth": 1024, "RenderHeight": 768, "EnableAudio": 0,
                 "EnableBugCollection": 0, "SuppressInfoPopups": 1, "PlayIntroVideo": 0, **LOGGED}}), flush=True)
             log = lambda: (self.logs, (self.bge / "RolloverProxy.log").exists() and (self.bge / "RolloverProxy.log").read_text(errors="replace"))[1]
             print("w:", civ.wait(lambda: re.findall(r"BetterGameExperience [\w.-]+", log() or ""), 20), flush=True)

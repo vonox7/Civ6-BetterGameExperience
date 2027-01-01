@@ -2,7 +2,7 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2027-01-01, 15:30): Mac and PC, differences at their source
+## Now (2027-01-01, 18:00): Mac and PC, differences at their source
 
 Goal of the user (1 January): remove every difference where it starts, also those the sync check heals. Facts and runs: [journal/crossplay.md](journal/crossplay.md).
 
@@ -10,14 +10,17 @@ Goal of the user (1 January): remove every difference where it starts, also thos
 
 | branch | what | next |
 |---|---|---|
-| `all-prs` | everything above together, plus the two below | build for every match |
-| `mac-multiply-add` | arithmetic of Apple silicon as on a PC (bit 2048) | a match, then ask the user about a draft |
-| `raid_trigger*` in `all-prs` | raid forgets a razed city and district | a log line that proves it, then a small draft on #70 |
-| `mac-script-numbers` (#71) | merged locally with `loyalty-list-first` and `wonder-numbers` (ee1dd58), not pushed | short match PC and Mac, push, one comment on #71 (allowed by the user, exactly one) |
+| `all-prs` | everything above together, plus all below | build for every match |
+| `mac-multiply-add` | arithmetic of Apple silicon as on a PC (bit 2048) | draft vonox7#19, waits for the user |
+| `raid-forgets-razed-city` | raid forgets a razed city and district | draft vonox7#18, waits for the user |
+| `unit-on-improvement` | extra sight on a city-state's improvement (bit 4096) | draft vonox7#20; play the case again with and without |
+| `leftover-ai-plans` | plans left in a seat an AI had before (bit 8192) | q5 clean; matches with the PC (k1 to k4), the `Move Unit` case (`cong3_t81`, `do=conquer@84+trade@86+reboot@88`), then a draft |
+| `mac-script-numbers` (#71) | merged locally with `loyalty-list-first` and `wonder-numbers` (ee1dd58), not pushed | short match PC and Mac (`C:\\bge-71`, build `pr71b`), push, one comment on #71 (allowed by the user, exactly one) |
 | `valuation-log` | `all-prs` + logging, testbed only | never a pull request |
 
-**Runs to do:** x16, the whole of x13 again with logging (value of religious units of player 5 differed from turn 70 in x13 only); takeovers of AI-only games at turns 60, 80, 100, 120 with host and clients varied; one match without any AI (`noai=1`).
-**Open leads:** a turn of an AI that never starts; the AI's plan after a load in the middle of a turn.
+**No stack of pull requests** (user, 1 January): GitHub allows none across forks, and only the maintainers can write to the main repository.
+**Runs:** `takeovers.sh` k1 to k5, n1 (Mac and PC, hosts varied, AI-only games taken over at 60, 80, 100, 120, one match without AI).
+**Open leads:** who holds an AI's turn back (letting the event go after 12 s helped twice); 21 effects more after a city was taken (x16); 18 conditions of effects that can answer "never".
 
 ## Before (2026-12-30, 10:00)
 
