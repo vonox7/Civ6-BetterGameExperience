@@ -223,11 +223,59 @@ unsafe extern "C" fn sans_tache() -> u32 {
         return 1;
     }
     let origine: Condition = std::mem::transmute::<usize, Condition>(image(JEU.condition.adresse));
-    origine()
+    let r = origine();
+    GAME_SAYS_NO.store(r & 0xff, Ordering::Relaxed);
+    ASKED.fetch_add(1, Ordering::Relaxed);
+    r
+}
+
+// TESTBED ONLY: what holds the events when nothing moves any more.
+static GAME_SAYS_NO: AtomicU32 = AtomicU32::new(9);
+static ASKED: AtomicU32 = AtomicU32::new(0);
+static HELD: Mutex<Option<(Instant, u32, u32)>> = Mutex::new(None);
+
+unsafe fn watch(manager: usize) {
+    let rd = |a: usize| std::ptr::read_unaligned(a as *const u32);
+    let active = rd(manager + 4) as usize;
+    let queue = manager + 0x20 + active * 0x90;
+    let swaps = rd(queue + 0x30);
+    let mut text = String::new();
+    let mut guards = 0;
+    for b in 0..2usize {
+        let buffer = queue + b * 0x18;
+        let (start, used) = (std::ptr::read_unaligned(buffer as *const usize), rd(buffer + 0x10) as usize);
+        text += &format!(" | {} {used}:", if b == (!swaps & 1) as usize { "current" } else { "next" });
+        let (mut i, mut n) = (0, 0);
+        while start != 0 && i + 0x50 <= used && n < 8 {
+            let guard = rd(start + i + 0x44);
+            guards += (b == (!swaps & 1) as usize) as u32 * guard;
+            text += &format!(" ({})", (0..0x60).step_by(4).map(|o| format!("{:x}", rd(start + i + o))).collect::<Vec<_>>().join(" "));
+            i += (rd(start + i) as usize).max(0x50);
+            n += 1;
+        }
+    }
+    let mut held = HELD.lock().unwrap_or_else(|p| p.into_inner());
+    let asked = ASKED.load(Ordering::Relaxed);
+    if guards == 0 {
+        *held = None;
+        return;
+    }
+    let now = Instant::now();
+    match *held {
+        Some((since, s, said)) if s == swaps => {
+            let secs = now.duration_since(since).as_secs() as u32;
+            if secs >= 8 && secs >= said * 4 {
+                *held = Some((since, s, secs.max(4)));
+                log(&format!("events held for {secs} s: queue {active} swaps {swaps}, the game says no: {}, asked {asked}{text}", GAME_SAYS_NO.load(Ordering::Relaxed)));
+            }
+        }
+        _ => *held = Some((now, swaps, 0)),
+    }
 }
 
 /// Remplace, sur le fil de l'application, l'appel qui vide la file des événements.
 unsafe extern "C-unwind" fn vider(gestionnaire: usize) {
+    watch(gestionnaire);
     if ATTENTE.avant_de_vider(gestionnaire, Instant::now()) == Passage::Debut {
         BILAN.lock().unwrap_or_else(|p| p.into_inner()).passage();
         log_limite(&format!("événements encore gardés par une animation ou une fenêtre après {DELAI_MS} ms, la file se vide sans l'attendre"));
