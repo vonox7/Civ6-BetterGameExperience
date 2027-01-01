@@ -316,6 +316,8 @@ fn texte_seul(cfg: &str, nom: &str, src: &[u8], lu: Lectures) -> Option<(Vec<u8>
             let mut blocs = Vec::new();
             debordement(lu, &mut blocs, &mut notes, "");
             Some(ui_texte::append_blocks(t.as_deref().unwrap_or(src), &blocs))
+        } else if nom == "diplomacyactionview.lua" {
+            appliquer(fichier, ui_texte::patch_delegations(t.as_deref().unwrap_or(src)), ui_texte::DELEGATIONS_DONE, &mut notes).or(t)
         } else {
             t
         }
@@ -414,6 +416,20 @@ mod tests {
         assert!(patch("ui_epingles=off\nui_nouveautes=off").is_none());
         let (t, _) = patch("ui_epingles=off\nui_nouveautes=off\nui_epingles_touches=on").unwrap();
         assert!(t.ends_with(ui_texte::TOUCHES_BLOCK.as_bytes()));
+    }
+
+    #[test]
+    fn delegations_of_teammates() {
+        let src = b"local ms_bIsViewInitialized\nfunction OnOpenDiplomacyActionView(a) end\nfunction Close() end\nfunction OnDiplomacyStatement(a) end\n";
+        let (t, notes) = texte_seul("", "diplomacyactionview.lua", src, Lectures::default()).unwrap();
+        let t = String::from_utf8(t).unwrap();
+        // Both fixes of the file, in the order of Windows.
+        assert!(t.find("src/ui_diplomatie.lua").unwrap() < t.find("src/ui_delegations.lua").unwrap());
+        assert_eq!(notes, [ui_texte::DIPLOMATIE_DONE, ui_texte::DELEGATIONS_DONE]);
+        // An unknown version of the file: each fix for itself.
+        let (t, notes) = texte_seul("", "diplomacyactionview.lua", b"\nfunction OnDiplomacyStatement(a) end\n", Lectures::default()).unwrap();
+        assert!(String::from_utf8(t).unwrap().contains("src/ui_delegations.lua"));
+        assert_eq!(notes, [ui_texte::DELEGATIONS_DONE]);
     }
 
     #[test]

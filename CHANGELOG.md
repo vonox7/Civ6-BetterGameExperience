@@ -20,7 +20,7 @@ mixes 0.17.0 and 0.18.0 turns them off.
   from 5 to 20 turns at online speed. By default, the value of the game or of its mods is kept. Not
   yet tried in a real game.
 - **Accept teammates' delegations (BGE)**, off by default: in team games, a delegation from a human
-  teammate is accepted at once, without opening the leader screen. No effect for Mac players yet.
+  teammate is accepted at once, without opening the leader screen.
   Contributed by KiWidaSmil3r.
 
 ### Multiplayer fixes [all players]
