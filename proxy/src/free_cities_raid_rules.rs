@@ -25,14 +25,14 @@ pub type Call = unsafe extern "system" fn(usize);
 /// The operation begun, or 0.
 pub unsafe fn start(at: &Offsets, game: Start, targets: Call, wait: Call, jobs: usize, operations: usize, kind: i32, place: *const i32, event: u32) -> usize {
     // The game writes into the place.
-    let first = [*place, *place.add(1)];
+    let mut first = [*place, *place.add(1)];
     let begun = game(operations, kind, place, event);
     if begun != 0 || *((operations + at.busy) as *const u8) != 0 {
         return begun;
     }
     targets(operations);
     wait(*((*(jobs as *const usize) + at.jobs) as *const usize));
-    game(operations, kind, first.as_ptr(), event)
+    game(operations, kind, first.as_mut_ptr(), event)
 }
 
 #[cfg(test)]
