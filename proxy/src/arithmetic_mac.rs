@@ -19,21 +19,37 @@ use super::version::POL_BIT_ARITHMETIC;
 use std::ffi::{c_char, c_void};
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
-/// Where the code is, as address in the image, and its size. The number of these instructions, and FNV-1a 64
-/// of their places and words.
-const CODE: (usize, usize) = (0xcb8, 0xfc_86f0);
+/// Where these instructions are, and FNV-1a 64 of their places and words. A list and no search: in memory the
+/// other fixes have put addresses into the code, and a part of an address can look like one.
 const COUNT: usize = 115;
+#[rustfmt::skip]
+const PLACES: [u32; COUNT] = [
+    0xfcd24, 0x2aba74, 0x2abbb0, 0x2ac014, 0x2ac504, 0x2ac780, 0x34b000, 0x50a6b4, 0x55f7b8, 0x57c628,
+    0x5beb00, 0x5e0718, 0x699d28, 0x6a193c, 0x6a1978, 0x6b39f0, 0x6b3e80, 0x6b3ebc, 0x71a384, 0x839f54,
+    0x83a0ec, 0x83a0fc, 0x83a108, 0x83a5c8, 0x83a5d8, 0x83a5e4, 0x83b5ac, 0x83b5c4, 0x83b5d0, 0x83b5e0,
+    0x83b5f0, 0x83b600, 0x83b610, 0x83b620, 0x83b63c, 0x83b648, 0x83b65c, 0x83b670, 0x83b684, 0x83bbb8,
+    0x83bbc8, 0x83bed8, 0x83befc, 0x83bf00, 0x83bf08, 0x83bf34, 0x83bf3c, 0x83bf88, 0x83bf90, 0x83c004,
+    0x83c014, 0x83c088, 0x83c0b4, 0x83c0c4, 0x83c148, 0x83c178, 0x83c188, 0x83ce58, 0x83ce60, 0x83ce6c,
+    0x83cf98, 0x83cfc4, 0x83cff0, 0x83d104, 0x83d138, 0x83d1f4, 0x83d204, 0x83d22c, 0x83d23c, 0x83d254,
+    0x83d25c, 0x83d2ac, 0x83d2c4, 0x83d388, 0x83d38c, 0x83d39c, 0x83d4c8, 0x83d4f4, 0x83d520, 0x83d634,
+    0x83d668, 0x83d724, 0x83d734, 0x83d75c, 0x83d76c, 0x83d784, 0x83d78c, 0x83d7dc, 0x83d7f4, 0x83dd90,
+    0x83dda0, 0x83e2f8, 0x83e330, 0x83e360, 0x83e3bc, 0x83e410, 0x83e470, 0x884d5c, 0x884d70, 0x884e64,
+    0x884e74, 0x884f10, 0x884f20, 0x95d080, 0x95d140, 0xc003cc, 0xc003e4, 0xc045e8, 0xc0b1d0, 0xc0ce80,
+    0xc14330, 0xc14414, 0xc1467c, 0xc147ec, 0xc147f4,
+];
 const HASH: u64 = 0x42aa_7677_363b_459d;
 /// Words of a piece.
 const PIECE: usize = 12;
 
 /// `fmadd`, `fmsub`, `fnmadd`, `fnmsub`, of one or two words' width.
+#[cfg(test)]
 fn fused(word: u32) -> bool {
     word & 0xff80_0000 == 0x1f00_0000
 }
 
-fn places(code: &[u32]) -> Vec<(usize, u32)> {
-    code.iter().enumerate().filter(|(_, w)| fused(**w)).map(|(i, w)| (CODE.0 + 4 * i, *w)).collect()
+/// The places, with the words that stand there.
+fn places(read: impl Fn(usize) -> u32) -> Vec<(usize, u32)> {
+    PLACES.iter().map(|&at| (at as usize, read(at as usize))).collect()
 }
 
 fn hash(places: &[(usize, u32)]) -> u64 {
@@ -132,9 +148,9 @@ pub unsafe fn install(base: usize) -> Result<String, String> {
         return Err("the loader does not say where the active fixes are, not installed".into());
     }
     let flags = std::mem::transmute::<*mut c_void, extern "C" fn() -> usize>(address)();
-    let places = places(std::slice::from_raw_parts((base + CODE.0) as *const u32, CODE.1 / 4));
-    if places.len() != COUNT || hash(&places) != HASH {
-        return Err(format!("unexpected GameCore ({} instructions), not installed", places.len()));
+    let places = places(|at| std::ptr::read((base + at) as *const u32));
+    if hash(&places) != HASH {
+        return Err("unexpected GameCore, not installed".into());
     }
     for (at, words, _) in &FUNCTIONS {
         if std::ptr::read((base + at) as *const [u32; 3]) != *words {
@@ -143,7 +159,7 @@ pub unsafe fn install(base: usize) -> Result<String, String> {
     }
     ACTIVE.store(flags, Ordering::Relaxed);
     // The page is filled once its address is known: the pieces jump relative to it.
-    let page = patch::executable_near(&vec![0; 8 + (COUNT * PIECE + FUNCTIONS.len() * FAR) * 4], base + CODE.0 + CODE.1 / 2, 100 << 20)?;
+    let page = patch::executable_near(&vec![0; 8 + (COUNT * PIECE + FUNCTIONS.len() * FAR) * 4], base + PLACES[COUNT / 2] as usize, 100 << 20)?;
     let mut bytes = (flags as u64).to_le_bytes().to_vec();
     let mut jumps = Vec::new();
     for (i, (place, word)) in places.iter().enumerate() {
@@ -174,9 +190,11 @@ mod tests {
         let p = std::path::Path::new(&home).join("Library/Application Support/Steam/steamapps/common/Sid Meier's Civilization VI/Civ6.app/Contents/MacOS/GameCore_XP2.dll");
         let Ok(b) = std::fs::read(p) else { return };
         let arm = super::super::macho::tranche_arm64(&b).expect("arm64");
-        let code: Vec<u32> = arm[CODE.0..CODE.0 + CODE.1].chunks_exact(4).map(|w| u32::from_le_bytes(w.try_into().unwrap())).collect();
-        let places = places(&code);
-        assert_eq!((places.len(), hash(&places)), (COUNT, HASH), "{:#x}", hash(&places));
+        let word = |at: usize| u32::from_le_bytes(arm[at..at + 4].try_into().unwrap());
+        // All of them: the code of the image, searched.
+        let found: Vec<_> = (0xcb8..0xfc_93a8).step_by(4).map(|at| (at, word(at))).filter(|(_, w)| fused(*w)).collect();
+        assert_eq!(found, places(word));
+        assert_eq!(hash(&found), HASH, "{:#x}", hash(&found));
         for (at, words, _) in &FUNCTIONS {
             let found = [0, 4, 8].map(|i| u32::from_le_bytes(arm[at + i..at + i + 4].try_into().unwrap()));
             assert_eq!(found, *words, "{at:#x}");
