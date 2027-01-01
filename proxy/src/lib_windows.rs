@@ -13,6 +13,7 @@ mod congres;
 mod congres_regle;
 mod congres_texte;
 mod conversions;
+mod shared_sight;
 mod ui_texte;
 mod mods_texte;
 mod debordement;

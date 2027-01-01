@@ -122,6 +122,9 @@ pub(crate) fn real_module() -> usize {
         if bits & crate::version::POL_BIT_FREE_CITY_PRESSURE != 0 {
             crate::free_city_pressure::on_gamecore_loaded(h);
         }
+        if bits & crate::version::POL_BIT_SHARED_SIGHT != 0 {
+            crate::shared_sight::on_gamecore_loaded(h);
+        }
         h
     })
 }
