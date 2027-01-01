@@ -327,6 +327,25 @@ pub(crate) unsafe fn valuation(j: &Jeu, g: usize, v: &Valuation, eras: usize) ->
     }
     players.sort();
     let mut out = Vec::new();
+    // The ratings of every city: buildings, districts, units (the last check says which ones differ, not by how much).
+    let mut n = rd::<usize>(g + j.d.liste);
+    for _ in 0..400 {
+        if n == 0 {
+            break;
+        }
+        let ai = rd::<usize>(n);
+        if let Some((p, id)) = ville_de(j.d, ai) {
+            let list = |data: usize| {
+                let (at, n) = (rd::<usize>(ai + data), rd::<u32>(ai + data + 0x10).min(400) as usize);
+                if at == 0 {
+                    return String::new();
+                }
+                (0..n).map(|k| (k, unsafe { rd::<i32>(at + 4 * k) })).filter(|x| x.1 != 0).map(|(k, x)| format!("{k}:{x}")).collect::<Vec<_>>().join(" ")
+            };
+            out.push(format!("ratings {p}/{id}: B[{}] D[{}] U[{}]", list(j.d.quartiers - 0x28), list(j.d.quartiers), list(j.d.quartiers + 0x50)));
+        }
+        n = rd::<usize>(n + j.d.suivant);
+    }
     for p in players {
         let player = (j.joueur_de)(p);
         if player == 0 {
