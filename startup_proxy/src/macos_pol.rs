@@ -99,6 +99,21 @@ pub(crate) fn poses() -> u32 {
     *POSES.get_or_init(|| lire().map_or(bits_mac_poses(false), |cfg| bits_mac_poses(essai(&cfg)) & without_ban_fix(&cfg)))
 }
 
+/// The same as `BgdPolBits`, for code in assembly.
+static ACTIVE: AtomicU32 = AtomicU32::new(0);
+
+/// Read once by the GameCore proxy: where `ACTIVE` is (multiply_add_mac.rs).
+#[no_mangle]
+pub extern "C" fn BgdPolBitsAddress() -> *const AtomicU32 {
+    &ACTIVE
+}
+
+/// After each change of the active fixes.
+fn update() {
+    ACTIVE.store(BgdPolBits(), Ordering::Relaxed);
+    super::lua_numbers::update();
+}
+
 /// Lu par le proxy de GameCore avant de poser ses correctifs à bit (`poser_essais`,
 /// proxy/src/macos.rs) : ceux que ce Mac pose et annonce (`poses`).
 #[no_mangle]
@@ -161,7 +176,7 @@ pub(crate) unsafe extern "C-unwind" fn fixer_pol(l: *mut c_void) -> c_int {
     if !actif {
         super::debit::pol_off();
     }
-    super::lua_numbers::update();
+    update();
     0
 }
 
@@ -184,7 +199,7 @@ pub(crate) unsafe extern "C-unwind" fn fixer_pol_bits(l: *mut c_void) -> c_int {
         let raison = argument_n(l, 2);
         log(&format!("pol : bits des correctifs POL {bits} sur {POL_BITS} ({raison})"));
     }
-    super::lua_numbers::update();
+    update();
     0
 }
 
@@ -336,7 +351,7 @@ mod tests {
         for t in ["", "x", "-1", "inf", "1e20"] {
             assert_eq!(bits_du_texte(t, 31), 0, "{t}");
         }
-        assert_eq!(POL_BITS & !2047, 0, "bits connus de version.rs");
+        assert_eq!(POL_BITS & !4095, 0, "bits connus de version.rs");
     }
 
     #[test]
