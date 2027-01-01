@@ -2,25 +2,34 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2027-01-01, 18:00): Mac and PC, differences at their source
+## Now (2027-01-01, 19:40): fix by impact, then the finish line
 
-Goal of the user (1 January): remove every difference where it starts, also those the sync check heals. Facts and runs: [journal/crossplay.md](journal/crossplay.md).
+The user changed the rule: we fix what reaches a game and write down the rest (HANDOVER, "Fix by impact"). Target: README, goal 8. Results: [journal/finish_line.md](journal/finish_line.md).
 
-**Open on the main repository:** #67, #68, #69, #70, #71 (merge in this order), BBG #690. **Drafts in the fork, waiting for the user's review:** vonox7#14 razed city, #15 free-city pressure, #16 natural wonders (the same commit goes into #71), #17 shared sight at war.
+**Open on the main repository, no reviews yet:** #67 to #71, #72 wonder numbers, #73 razed city, #74 free-city pressure, #75 shared sight at war, #76 raid, #77 arithmetic, #78 unit on an improvement; BBG #690. Merge #67 to #71 in this order. No new ones for now.
+
+1. **Turn time** of all fixes against BGE `main`. Limit: 10 %.
+2. **20 long matches** with the build `finish-line`.
+3. **A repair in `k5`** (two Macs, AI game taken over at 100, return on 103): contract `1-66-1632` of the seat an AI had before ended as 6 on the joined Mac and 7 on the host, repaired on 106. It belongs to the plans an AI leaves in a human's seat:
+   after the return in mid-turn `Move Unit` failed on one side only (103), two plans of player 1 ended on that turn. Real matches: a player drops, an AI takes the seat, the player returns. If it comes back in the long matches, do not add
+   a third missing value: first try the whole class, no leftover plan goes on in a human's seat (the call at the end of a human's turn, arm64 `0xa5acc4` to `0x3dbcb8`; not known yet what else it does for a human, e.g. advice).
 
 | branch | what | next |
 |---|---|---|
-| `all-prs` | everything above together, plus all below | build for every match |
-| `mac-multiply-add` | arithmetic of Apple silicon as on a PC (bit 2048) | draft vonox7#19, waits for the user |
-| `raid-forgets-razed-city` | raid forgets a razed city and district | draft vonox7#18, waits for the user |
-| `unit-on-improvement` | extra sight on a city-state's improvement (bit 4096) | draft vonox7#20; play the case again with and without |
-| `leftover-ai-plans` | plans left in a seat an AI had before (bit 8192) | q5 clean; matches with the PC (k1 to k4), the `Move Unit` case (`cong3_t81`, `do=conquer@84+trade@86+reboot@88`), then a draft |
-| `mac-script-numbers` (#71) | merged locally with `loyalty-list-first` and `wonder-numbers` (ee1dd58), not pushed | short match PC and Mac (`C:\\bge-71`, build `pr71b`), push, one comment on #71 (allowed by the user, exactly one) |
-| `valuation-log` | `all-prs` + logging, testbed only | never a pull request |
+| `finish-line` | `all-prs` + Windows trade window, nothing unproven, no test logging | build for goal 8 |
+| `windows-trade-window` | the trade window teaches an AI nothing, on Windows (shown: `k2` without, `k2w` with) | waits until the open pull requests are reviewed |
+| `leftover-ai-plans` | groups of a leftover plan count their units (shown: `p1` without, `q5` with) | same |
+| `valuation-log` | logging, testbed only | never a pull request, not for goal 8 |
 
-**No stack of pull requests** (user, 1 January): GitHub allows none across forks, and only the maintainers can write to the main repository.
-**Runs:** `takeovers.sh` k1 to k5, n1 (Mac and PC, hosts varied, AI-only games taken over at 60, 80, 100, 120, one match without AI).
-**Open leads:** who holds an AI's turn back (letting the event go after 12 s helped twice); 21 effects more after a city was taken (x16); 18 conditions of effects that can answer "never".
+### Written down, not worked on (no effect on a game seen)
+
+- **`Move Unit` after a return:** a plan an AI left in a human's seat fails once on the computer that joined in the middle of the turn (`k2n`, `k2x`, `k4`, `k5`). Random numbers equal; probably the start of the repair in `k5`, see 3 above. Two guesses were built and removed: making the
+  list of reachable tiles again, and the AI's influence map. Neither helped (`k2n` had both).
+- **City ratings of one AI, Mac against PC** (`aicont`, player 5, turns 69 to 71): missionary and guru 20 higher on the Mac. Traced to one term: the value of "cannot attack" (arm64 `0x6a4028`) counts only when the AI has at least half as many
+  religious targets (`AI::Targets`, player `+0x6a0`, list `+0x258`) as known cities of other religions (list `+0x280`). So one of these two lists differs during the turn. Not found: which. Tools: `stages_mac.rs` in `valuation-log`.
+- **Pyramids rating** 20 apart between two Macs once (`k2m`, turn 80).
+- 21 effects more after a city was taken (`x16`); 18 conditions of effects that can answer "never".
+- An AI turn that never starts (`k1`, PC host, turn 71) **is** on the "fix" list if it comes back: letting the held event go after 12 s helped twice, the cause is not known.
 
 ## Before (2026-12-30, 10:00)
 

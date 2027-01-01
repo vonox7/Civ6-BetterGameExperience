@@ -467,15 +467,20 @@ def join():
         end""")))
 
 
-def find_and_join(name, player=B):
+def find_and_join(name, player=B, skip=0):
+    """`skip`: entries of that name to pass over. On a LAN with a third computer a client shows the match too, and joining there never answers."""
     player.lua("Lobby", f"""
         if TB_update then Events.MultiplayerGameListUpdated.Remove(TB_update) end
-        TB_joined = false
+        TB_joined, TB_seen = false, {{}}
         function TB_update(action, id)
             local game = Matchmaking.GetGameListEntry(id)
-            if not TB_joined and game and game[1] and game[1].serverName == [==[{name}]==] then
-                TB_joined = true
-                Network.JoinGame(game[1].serverID)
+            if not TB_joined and game and game[1] and game[1].serverName == [==[{name}]==] and not TB_seen[id] then
+                TB_seen[id] = true
+                TB_seen.n = (TB_seen.n or 0) + 1
+                if TB_seen.n > {skip} then
+                    TB_joined = true
+                    Network.JoinGame(game[1].serverID)
+                end
             end
         end
         Events.MultiplayerGameListUpdated.Add(TB_update)
@@ -618,7 +623,16 @@ def rejoin(restart="none", away=0, dylibs=BASELINE, alone=None):
         A.lua("InGame", "UI.RequestAction(ActionTypes.ACTION_ENDTURN)")
         need(wait(lambda: (A.turn() or 0) > turn, 90), "a: next turn, alone")
     find_and_join(name)
+    asked, tries = time.monotonic(), 0
     def on_the_map():
+        nonlocal asked, tries
+        if time.monotonic() - asked > 40 and B.ask("JoiningRoom", "not ContextPtr:IsHidden()") == "true":
+            tries += 1
+            print(f"{B.name}: no answer after 40 s, tries the next entry of the list", flush=True)
+            B.lua("JoiningRoom", "Network.LeaveGame()")
+            time.sleep(3)
+            find_and_join(name, skip=tries % 2)
+            asked = time.monotonic()
         if B.ask("StagingRoom", "not ContextPtr:IsHidden() and not PlayerConfigurations[Network.GetLocalPlayerID()]:GetReady()") == "true":
             B.lua("StagingRoom", "SetLocalReady(true)")
         return B.turn()

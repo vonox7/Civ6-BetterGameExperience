@@ -154,3 +154,19 @@ See `sync.md`, 28 December 19:05. Only where a human sits in a seat an AI had be
 ### Not tried
 
 An Intel Mac; a Steam lobby of Mac and PC; a network drop; more than three people; other game versions on Windows than 1.0.12.74.
+
+## 1 January 2027, evening: games of AIs taken over, hosts varied (build `val16`, BBG #690)
+
+| Run | Seats, host first | Save, turns | Result |
+|---|---|---|---|
+| k2n | a,b | `aipang` 80 to 86, trade and return on 84 | random numbers equal, no repair in 6 checks; on 84 one unit and one behavior tree differ |
+| k2x | a,w | same | same |
+| k3 | w,a,b | `aiseas` 100 on | our script failed at the return on 103 (below); equal until then |
+| k4 | a,w | `aicont` 120 to 132, returns on 123 and 129, conquest on 126 | random numbers equal, no repair in 12 checks; the same small difference after each return |
+| k5 | a,b | `aipang` 100 to 112, return on 103, conquest on 106 | random numbers equal, **one repair** in 12 checks (contract of a leftover plan, BACKLOG) |
+| n1 | w,a,b | new, no AI, 39 turns, returns on 12 and 30, trade on 20 | **no difference at all** |
+
+- **Match list with three computers:** a Mac that hosts nothing still shows the match it plays in to others on the network, and joining that entry never answers. `civ.py rejoin` now tries the next entry when the join screen is still there after 40 s.
+- **Who holds which value:** `net_message_debug.log` prints local and remote values of a variable that differs; that is enough to tell the kinds apart without a special build.
+- **Turn time from `turns.csv` holds the script's own key presses** (now and then 12.7 s too much, in every build). Compare builds with the game's network log: "End of Game Turn" to "Player 0 set TurnActive 1".
+

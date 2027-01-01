@@ -51,7 +51,7 @@
         weak_a    a loses all its units (weak_a@all: every turn), for its neighbours to take its cities. weak_b: b
 
 Logs one folder in runs/: congress.log has every vote, <turn>-<when>.<game> what each game answered (tools `congress.lua`)."""
-import os, re, signal, sys, threading, time
+import os, re, shutil, signal, sys, threading, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -477,6 +477,9 @@ def one_turn(turn):
         def alone():
             if trick("leave", turn):
                 A.lua("InGame", END); finish(turn, [A])
+        if trick("reboot", turn):  # A new game starts its logs again: keep these.
+            old = BED / "before_restart" / time.strftime("%m%d-%H%M%S-") / B.name
+            shutil.copytree(B.logs, old / "Logs"); shutil.copy(B.bge / "RolloverProxy.log", old); say("   logs before the restart:", old)
         civ.rejoin("b" if trick("reboot", turn) else "none", 0, BED / "builds" / opt["then"] if "then" in opt else build, alone); prepare([B]); draws and B.lua("GameCore_Tuner", DRAWS); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
         modifiers(turn, "rejoined")
         if trick("leave", turn): return True

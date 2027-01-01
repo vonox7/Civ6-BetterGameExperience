@@ -60,8 +60,15 @@ The user decided these on 2026-12-26.
 - Test on own games, with only the mods installed here.
 - **Every fix is written for macOS and Windows** (user, 2026-12-27), Windows is tested on the rented machine (journal/crossplay.md): the rule in shared code, Windows sites by pattern as in the rest of BGE, unit tests and a cross build
   (`cargo check` for the Windows target) at least. Commit and journal say what ran on Windows, or "Windows: not run". A fix that changes the simulation is active only when all players have it (POL).
-- **Root causes, not repairs** (user, 2026-12-27): the goal is a match without any difference between players by design, also no "harmless" ones. Every run uses BBG with #690 (`builds/bbg-pr690`, the
-  default), so any difference left is a new cause: keep both logs and the save before it, find it, fix it at its source. No more runs with `CIV_BBG=none`. Repair and reload features never count as a fix.
+- **Fix by impact** (user, 2027-01-01, evening; replaces "remove every difference by design"). We do not spend time on things that may never affect a game.
+  - **Fix:** a desync, a reload, a hang, a crash, a repair by the sync check, different random numbers, different orders, a different saved game.
+  - **Only write down:** everything else, such as an AI rating that differs for a moment and changes nothing. One entry in the backlog with what is known. Fix it only if the cause is already found and the fix is small.
+  - **Stop rule:** a trace that has not found its cause after about an hour goes to the backlog, unless the difference is on the "fix" list.
+  - **Whole classes before single places:** one rule in one place (like the arithmetic of Apple silicon) beats patches at many addresses.
+  - **Proof:** no fix goes in, also not into our own builds, without a match that shows the difference without it and not with it. A fix that does not remove what it was written for is taken out the same day.
+  - **Speed:** all fixes together may not make the turn rollover 10 % slower (README, goal 8).
+  - **No new pull requests on the main repository** until the maintainers have reviewed some of the twelve open ones (#67 to #78). Exception: a new desync, after asking the user.
+  - Still true: fix the cause, not the symptom; a repair or reload never counts as a fix. Every run uses BBG with #690 (`builds/bbg-pr690`, the default), none with `CIV_BBG=none`. Keep both logs and the save before a difference.
 - While a game runs in GeForce NOW it holds the Steam login (its helper process alone, seen at any time, does not): never open, restart or sign in to Steam. Single player still works with `CIV_OFFLINE=1`, two players do not.
 - macOS crash messages stay on; they block nothing.
 - Fixes may go into BGE, BBG, or the game through BGE. **Every distinct fix ends as one pull request of its own; only fixes that relate very closely (same cause, same kind of change) may share one**, in the repository where it

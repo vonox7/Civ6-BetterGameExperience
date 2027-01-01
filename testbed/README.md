@@ -47,6 +47,19 @@ Goaterino's message of 30 December, part by part: `creation_sur_place` = 5a, `lo
 | 5e. Checks of a match that was left (`controles_perimes`) | #67 | passed, both | passed: rejoin and restart, both hosts | no |
 | 5f. A player with fewer fixes joins a Mac host (`baisse_bits`) | #67 | passed, both (Intel Mac imitated) | passed: PC with 5 fixes joins a Mac with 7, 5 on for both (`x1`) | no |
 
+### Goal 8: the finish line (user, 1 January 2027, evening)
+
+The desync work is done when both hold for one build of all fixes, without test logging (branch `finish-line`). What gets fixed until then: HANDOVER, "Fix by impact".
+
+1. **20 matches of 50 turns or more, in a row with the same build:** no desync, no reload, no repair by the sync check, equal random numbers on every turn, no hang, no crash. Hosts (Mac, PC), number of computers (2, 3), maps, start
+   (new, taken over from AIs at 60 to 120, no AI) and returns (rejoin, restart) vary. A fault of our scripts does not count, the match is played again. A changed fix starts the count again for what it touches. Differences that the
+   notes show but nothing repairs are listed, they do not fail a match.
+2. **Turn rollover at most 10 % slower** with all fixes than with BGE `main` (0.18.0), measured on a middle and a late save, alternating, in a match of two and not only in single player.
+
+**State:** see the table in [journal/finish_line.md](journal/finish_line.md).
+
+Not covered, and to be said with every result: Steam lobby, network drops, Intel Macs, two PCs.
+
 ### Goal 7: 0 desyncs between Mac and PC (user, 31 December 2026)
 
 Same rules as goal 6, with a PC (rented, 1.0.12.74) in the match. **State, 31 December: every row passes with the branch `all-prs`.** Needs, besides goal 6, the BGE [#70](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/70) `windows-shared-fixes` (the three fixes of #68 and #69 for Windows) and [#71](https://github.com/Goaterino/Civ6-BetterGameExperience/pull/71) `mac-script-numbers` (different maps), open on the main repository since 31 December. Merge order: #67, #68, #69, #70, #71. Details, and what works without Steam: [journal/crossplay.md](journal/crossplay.md).
@@ -59,8 +72,8 @@ Same rules as goal 6, with a PC (rented, 1.0.12.74) in the match. **State, 31 De
 | 7d. | two Macs and a PC, PC hosts, same | passed (`x5`) |
 | 7e. | same new map on Mac and PC | passed, 8 map types (1 seed each) |
 | 7f. | war, conquest, razed city, returns, turns 50 to 86 | passed (`x14`, `x15`) with the drafts vonox7#14 to #17 |
-| 7g. | AIs play alone to turn 60, 80, 100, 120, then people take over; host varied | to do |
-| 7h. | no AI at all | to do |
+| 7g. | AIs play alone to turn 60, 80, 100, 120, then people take over; host varied | short matches (6 to 14 turns): random numbers equal in all, 1 repair in `k5` (Mac to Mac, turn 105). Long ones: goal 8 |
+| 7h. | no AI at all | passed: PC and two Macs, 39 turns, two returns, a trade, no difference (`n1`) |
 
 ### Goal 6: 0 desyncs from Mac to Mac with our pull requests merged (user, 30 December 2026)
 
