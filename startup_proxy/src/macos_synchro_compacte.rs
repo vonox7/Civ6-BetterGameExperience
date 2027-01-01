@@ -809,12 +809,17 @@ unsafe fn trame_hote(a: &Adresses, session: usize, joueur: i32, t: Trame) {
     let (id, nom) = (t.id(), t.nom());
     // None : rien en cours pour cette trame. Terminé : table prête ou échange abandonné, le contrôle en
     // file peut en sortir.
-    let Some(Reponse { demande, note, termine }) = etat(|e| e.recevoir(joueur, t)) else {
+    let Some(Reponse { demande, note, termine, differences }) = etat(|e| e.recevoir(joueur, t)) else {
         journal(&format!("compact sync: {nom} from player {joueur} for an unknown check {id:016x}"));
         return;
     };
     if let Some(n) = note {
         journal(&format!("compact sync: player {joueur}, check {id:016x}: {n}"));
+    }
+    if !differences.is_empty() {
+        let mgr = rd::<usize>(a.global_synchro);
+        let name = |key| (mgr != 0).then(|| super::archives::inscrite(mgr, key)).flatten().and_then(|x| super::archives::type_de(x));
+        journal(&format!("compact sync: player {joueur}, check {id:016x}: differs in {}", echange::named(&differences, name)));
     }
     if let Some(d) = demande {
         if matches!(d, Trame::DemandeComplete { .. }) {
@@ -992,6 +997,7 @@ unsafe fn comparer(mgr: usize, msg: usize, suite: unsafe fn(usize, usize) -> u64
             }
         }
         Suite::Comparer => {
+            super::loyaute::before_digest(mgr, joueur);
             let Some(hote) = paires_hote(a, mgr) else {
                 journal("compact sync: host archives not readable, full table requested");
                 let id = etat(|e| e.recues.remove(&local).map(|r| r.id)).unwrap_or(0);

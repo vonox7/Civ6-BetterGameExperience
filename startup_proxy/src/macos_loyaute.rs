@@ -52,7 +52,7 @@ use std::sync::Mutex;
 #[path = "loyaute_regle.rs"]
 mod regle;
 // `instantane`, `apres_instantane`, `creer` et `sans_cle` : pour `creation_sur_place`.
-pub use regle::{apres_instantane, client_au_niveau, creer, instantane, nouvelle_partie, oublier_refus, refusees_par, sans_cle, NOM};
+pub use regle::{apres_instantane, before_digest, client_au_niveau, creer, instantane, nouvelle_partie, oublier_refus, refusees_par, sans_cle, NOM};
 use regle::{avant_construction, enabled, log_limited, Fn2, Place, AJOUTER, INSTALLED};
 
 // ------------------------------------------------------------------ exe

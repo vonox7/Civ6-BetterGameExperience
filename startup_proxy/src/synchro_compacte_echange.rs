@@ -135,12 +135,56 @@ pub enum Suite {
     Delai(u64),
 }
 
+/// An archive that differs between the client and the host: its key, and who has it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Difference {
+    pub key: u64,
+    pub client: bool,
+    pub host: bool,
+}
+
+/// The rows that only one side has; a key on both sides is an archive with two values.
+fn differences(client: &[(u64, u32)], host: &[(u64, u32)]) -> Vec<Difference> {
+    let mut keys = std::collections::BTreeMap::new();
+    for p in client {
+        keys.entry(p.0).or_insert((false, false)).0 = true;
+    }
+    for p in host {
+        keys.entry(p.0).or_insert((false, false)).1 = true;
+    }
+    keys.into_iter().map(|(key, (client, host))| Difference { key, client, host }).collect()
+}
+
+/// Most differences written for one check.
+const MAX_NAMED: usize = 12;
+
+/// For the log: the differing archives as the game writes them, "City 3-2-196610" (player, kind, number).
+/// `name`: the type of an archive this host has.
+pub fn named(d: &[Difference], name: impl Fn(u64) -> Option<String>) -> String {
+    let one = |x: &Difference| {
+        let (player, kind, number) = (x.key & 0xffff, x.key >> 16 & 0xffff, x.key >> 32);
+        let side = match (x.client, x.host) {
+            (true, true) => "other value",
+            (true, false) => "client only",
+            _ => "host only",
+        };
+        format!("{} {player}-{kind}-{number} ({side})", name(x.key).unwrap_or_else(|| "?".into()))
+    };
+    let mut out: Vec<String> = d.iter().take(MAX_NAMED).map(one).collect();
+    if d.len() > MAX_NAMED {
+        out.push(format!("{} more", d.len() - MAX_NAMED));
+    }
+    out.join(", ")
+}
+
 /// Ce que l'hôte fait d'une réponse d'un client.
 pub struct Reponse {
     pub demande: Option<Trame>,
     pub note: Option<String>,
     /// Table prête ou échange abandonné : le contrôle en file peut en sortir.
     pub termine: bool,
+    /// The sketch is decoded: what differs at this moment.
+    pub differences: Vec<Difference>,
 }
 
 impl Etat {
@@ -201,9 +245,10 @@ impl Etat {
     /// trame.
     pub fn recevoir(&mut self, joueur: i32, t: Trame) -> Option<Reponse> {
         let id = t.id();
-        let sans_suite = Some(Reponse { demande: None, note: None, termine: false });
+        let sans_suite = Some(Reponse { demande: None, note: None, termine: false, differences: Vec::new() });
         let r = self.recues.values_mut().find(|r| r.joueur == joueur && r.id == id)?;
         let mut note = None;
+        let mut differ = Vec::new();
         let demande = match (std::mem::replace(&mut r.etape, Etape::Echec), t) {
             // Abandonnée, ou déjà reconstruite : une réponse en retard ne change rien.
             (Etape::Echec, _) => return sans_suite,
@@ -219,6 +264,7 @@ impl Etat {
                 regle::soustraire(&mut d, &regle::esquisse(&hote, 0, recues.len()));
                 match regle::eplucher(d) {
                     Some((client_seuls, hote_seuls)) => {
+                        differ = differences(&client_seuls, &hote_seuls);
                         let mut cles: Vec<u64> = client_seuls.iter().map(|p| p.0).collect();
                         cles.sort_unstable();
                         cles.dedup();
@@ -277,7 +323,7 @@ impl Etat {
         };
         r.depuis = Instant::now();
         let termine = matches!(r.etape, Etape::Prete(_) | Etape::Echec);
-        Some(Reponse { demande, note, termine })
+        Some(Reponse { demande, note, termine, differences: differ })
     }
 
     /// Hôte : ce que devient, au moment de la comparaison, le contrôle de `joueur` dont la ligne
@@ -349,6 +395,16 @@ impl Etat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn differing_archives_are_named() {
+        let key = |kind: u64, number: u64| number << 32 | kind << 16 | 3;
+        let d = differences(&[(key(2, 7), 1), (key(0x2b, 7), 5)], &[(key(2, 7), 2), (key(1, 9), 4)]);
+        let name = |k: u64| (k >> 16 & 0xffff == 2).then(|| "City".to_string());
+        assert_eq!(named(&d, name), "City 3-2-7 (other value), ? 3-43-7 (client only), ? 3-1-9 (host only)");
+        let many: Vec<(u64, u32)> = (0..MAX_NAMED as u64 + 3).map(|n| (key(2, n), 0)).collect();
+        assert!(named(&differences(&many, &[]), name).ends_with("City 3-2-11 (client only), 3 more"));
+    }
 
     /// Le même état comparé deux fois pour un joueur est reconnu ; un autre état ou un autre joueur non.
     #[test]
