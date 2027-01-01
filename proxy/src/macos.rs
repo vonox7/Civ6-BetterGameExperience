@@ -98,6 +98,8 @@ mod razed_city;
 mod shared_sight;
 #[path = "arithmetic_mac.rs"]
 mod arithmetic;
+#[path = "conversion_probe_mac.rs"]
+mod conversion_probe;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -435,6 +437,11 @@ unsafe fn poser_correctifs() {
     match avancement::installer(base) {
         Ok(m) => log(&format!("avancement : {m}")),
         Err(e) => log(&format!("avancement : {e}")),
+    }
+    // Testbed.
+    match conversion_probe::install(base) {
+        Ok(m) => log(&format!("conversion probe: {m}")),
+        Err(e) => log(&format!("conversion probe: {e}, not installed")),
     }
     // Diagnostic, hors correctifs POL : seulement sur demande.
     if diag_settle::demande(&cfg) {

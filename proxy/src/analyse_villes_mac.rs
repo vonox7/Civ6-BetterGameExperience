@@ -486,6 +486,9 @@ unsafe extern "C" fn raz(g: usize, a2: usize, a3: usize, a4: usize) -> usize {
             d.remises, d.villes, d.reservees, d.vues, d.hors
         ));
     }
+    if let Some(t) = super::conversion_probe::report() {
+        log(&t);
+    }
     for line in regle::valuation(&JEU, g, &VALUATION, eras_now()) {
         log(&line);
     }
