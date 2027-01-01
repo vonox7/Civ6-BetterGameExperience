@@ -262,10 +262,10 @@ static VALUATION: regle::Valuation = regle::Valuation {
     eras: 0x250,
 };
 
-/// Testbed: the game's eras (XP2 1.0.12.9).
+/// Testbed: the game's eras (XP2 1.0.12.74).
 unsafe fn eras_now() -> usize {
     let base = GC_BASE.load(Ordering::Relaxed);
-    let f: unsafe extern "system-unwind" fn() -> usize = std::mem::transmute(base + 0x1e5460);
+    let f: unsafe extern "system-unwind" fn() -> usize = std::mem::transmute(base + 0x1e5b20);
     f()
 }
 static GC_BASE: AtomicUsize = AtomicUsize::new(0);
