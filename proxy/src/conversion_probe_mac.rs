@@ -32,7 +32,8 @@ fn piece(site: usize, word: u32, at: usize, table: usize, i: usize) -> Option<[u
         ordered | n << 16 | n << 5 | t,                             // fcmeq: all ones for a number
         0x9e66_0000 | t << 5 | 17,                                  // fmov x17, d<t>
         0xb500_0000 | 2 << 5 | 16,                                  // cbnz x16, two on
-        0xb500_0000 | 5 << 5 | 17,                                  // cbnz x17, five on
+        // cbnz x17, five on. Always on for `fcvtms`: the game then shifts by 8 bits, and "no number" gives 0 on both.
+        if word & 0xffff_fc00 == 0x1e30_0000 { 0x1400_0005 } else { 0xb500_0000 | 5 << 5 | 17 },
         load,
         0xb940_0000 | (i as u32) << 10 | 17 << 5 | 16,
         0x1100_0610,
@@ -117,6 +118,7 @@ mod tests {
         }
         assert_eq!((floor(-1.5), floor(3.9), count(2000), count(2001)), (-2, 3, 0, 0));
         assert_eq!((wide(f64::NAN), wide(3e9), wide(-3e9), wide(f64::INFINITY)), (0, i32::MAX, i32::MIN, i32::MAX));
-        assert_eq!((floor(f32::NAN), count(2000), count(2001)), (0, 4, 1));
+        assert_eq!((floor(f32::NAN), count(2000), count(2001)), (0, 4, 0));
+        assert_eq!((floor(3e9), count(2001)), (i32::MAX, 1));
     }
 }
