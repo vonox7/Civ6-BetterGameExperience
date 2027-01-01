@@ -190,6 +190,9 @@ unsafe extern "system" fn sans_tache() -> u32 {
 /// Remplace, sur le fil de l'application, l'appel qui vide la file des événements (une fois par image,
 /// sans tâche de GameCore en cours).
 unsafe extern "system" fn vider(gestionnaire: usize) {
+    if let Some(t) = super::attente_ecouteurs_regle::watch(gestionnaire) {
+        log(&t);
+    }
     if ATTENTE.avant_de_vider(gestionnaire, Instant::now()) == Passage::Debut {
         BILAN.lock().unwrap_or_else(|p| p.into_inner()).passage();
         log_limited(&format!("events still held by an animation or a window after {DELAI_MS} ms, the queue runs without waiting for it"));

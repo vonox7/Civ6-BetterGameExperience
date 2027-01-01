@@ -249,6 +249,60 @@ impl Bilan {
     }
 }
 
+// TESTBED ONLY: what holds the events when nothing moves any more.
+static HELD: std::sync::Mutex<Option<(std::time::Instant, u32, u32)>> = std::sync::Mutex::new(None);
+
+pub unsafe fn watch(manager: usize) -> Option<String> {
+    let rd = |a: usize| std::ptr::read_unaligned(a as *const u32);
+    let active = rd(manager + 4) as usize;
+    let queue = manager + 0x20 + active * 0x90;
+    let swaps = rd(queue + 0x30);
+    let mut text = String::new();
+    let mut guards = 0;
+    for b in 0..2usize {
+        let buffer = queue + b * 0x18;
+        let (start, used) = (std::ptr::read_unaligned(buffer as *const usize), rd(buffer + 0x10) as usize);
+        text += &format!(" | {} {used}:", if b == (!swaps & 1) as usize { "current" } else { "next" });
+        let (mut i, mut n) = (0, 0);
+        while start != 0 && i + 0x50 <= used && n < 8 {
+            let guard = rd(start + i + 0x44);
+            guards += (b == (!swaps & 1) as usize) as u32 * guard;
+            text += &format!(" ({})", (0..0x60).step_by(4).map(|o| format!("{:x}", rd(start + i + o))).collect::<Vec<_>>().join(" "));
+            i += (rd(start + i) as usize).max(0x50);
+            n += 1;
+        }
+    }
+    let mut held = HELD.lock().unwrap_or_else(|p| p.into_inner());
+    if guards == 0 {
+        *held = None;
+        return None;
+    }
+    let now = std::time::Instant::now();
+    match *held {
+        Some((since, s, said)) if s == swaps => {
+            let secs = now.duration_since(since).as_secs() as u32;
+            if secs >= 12 {
+                // Experiment: what if nobody held it?
+                let buffer = queue + (!swaps & 1) as usize * 0x18;
+                let (start, used) = (std::ptr::read_unaligned(buffer as *const usize), rd(buffer + 0x10) as usize);
+                let mut i = 0;
+                while start != 0 && i + 0x50 <= used {
+                    ((start + i + 0x44) as *mut u32).write_unaligned(0);
+                    i += (rd(start + i) as usize).max(0x50);
+                }
+                *held = None;
+                return Some(format!("events held for {secs} s: let go"));
+            }
+            if secs >= 8 && secs >= said * 4 {
+                *held = Some((since, s, secs.max(4)));
+                return Some(format!("events held for {secs} s: queue {active} swaps {swaps}{text}"));
+            }
+        }
+        _ => *held = Some((now, swaps, 0)),
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
