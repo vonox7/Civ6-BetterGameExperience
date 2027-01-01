@@ -3,52 +3,12 @@
 //!
 //! When a human takes the seat of an AI, as after a drop or in a match that goes on from a game of AIs,
 //! the plans the AI had begun ("settle a city") stay and go on at the end of each of the human's turns.
-//! They ask the AI's planning which tiles the units can reach. That list is made when a turn starts and
-//! is not in the save. So whoever joins or loads in the middle of the turn has none, and there the
-//! plans choose other units or fail: units, operations and trees of that seat differ at the next check.
 //!
-//! With this fix every machine makes the list again just before those plans go on. The running game
-//! and the loaded one then ask the same list.
-//!
-//! The same with the groups of units in a plan. Each group counts how many units of every kind it has;
-//! the count is not in the save either. So after loading a group seems empty and takes a unit it does
-//! not need, which the running game leaves alone. The game counts again once a group took a unit; with
-//! this fix it also does before it looks for one.
-
-use std::sync::atomic::{AtomicBool, Ordering};
-
-static SEEN: AtomicBool = AtomicBool::new(false);
-
-/// Where the game keeps things, in bytes.
-pub struct Offsets {
-    /// Of a player's AI: the player.
-    pub player: usize,
-    /// Of the player: the AI's planning.
-    pub planning: usize,
-    /// Of the planning: the priority its two functions expect.
-    pub priority: usize,
-}
-
-/// `priority` and a flag neither of the two looks at.
-pub type Start = unsafe extern "C" fn(usize, i32, u32);
-pub type End = unsafe extern "C" fn(usize, i32);
-
-/// The list of the player with this AI, made again; a line for the log, once.
-pub unsafe fn renew(at: &Offsets, ai: usize, end: End, start: Start) -> Option<String> {
-    let read = |address: usize| std::ptr::read_unaligned(address as *const usize);
-    if ai == 0 || read(ai + at.player) == 0 {
-        return None;
-    }
-    let planning = read(read(ai + at.player) + at.planning);
-    if planning == 0 {
-        return None;
-    }
-    let began = std::time::Instant::now();
-    let priority = std::ptr::read_unaligned((planning + at.priority) as *const i32);
-    end(planning, priority);
-    start(planning, priority, 0);
-    (!SEEN.swap(true, Ordering::Relaxed)).then(|| format!("leftover plans: reach of the units made again before they go on, {} us (first time)", began.elapsed().as_micros()))
-}
+//! Each group of units in such a plan counts how many units of every kind it has; the count is not in
+//! the save. So for whoever joins or loads in the middle of the turn a group seems empty and takes a unit
+//! it does not need, which the running game leaves alone: units and operations of that seat differ at the
+//! next check. The game counts again once a group took a unit; with this fix it also does before it looks
+//! for one.
 
 /// Group, operation (-1: drop no unit), strength wanted, target, looking for units, start over.
 pub type Count = unsafe extern "system" fn(usize, i32, *const i32, usize, u32, u32) -> i32;
@@ -66,7 +26,9 @@ pub unsafe fn count(group: usize, strength: *const i32, target: usize, game: Cou
 mod tests {
     use super::*;
 
-    static COUNTED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static COUNTED: AtomicUsize = AtomicUsize::new(0);
     unsafe extern "system" fn counts(group: usize, operation: i32, strength: *const i32, target: usize, looking: u32, over: u32) -> i32 {
         assert_eq!((operation, *strength, target, looking, over), (-1, 7, 9, 1, 0));
         COUNTED.store(group, Ordering::Relaxed);
@@ -82,30 +44,5 @@ mod tests {
             count(group.as_ptr() as usize, &7, 9, counts);
         }
         assert_eq!(COUNTED.load(Ordering::Relaxed), group.as_ptr() as usize);
-    }
-
-    static mut CALLS: Vec<(usize, i32)> = Vec::new();
-    unsafe extern "C" fn start(p: usize, n: i32, _: u32) {
-        (*std::ptr::addr_of_mut!(CALLS)).push((p, n));
-    }
-    unsafe extern "C" fn end(p: usize, n: i32) {
-        (*std::ptr::addr_of_mut!(CALLS)).push((p, -n));
-    }
-
-    #[test]
-    fn ended_then_started() {
-        let at = Offsets { player: 8, planning: 16, priority: 24 };
-        let planning = [0usize, 0, 0, 3];
-        let player = [0usize, 0, planning.as_ptr() as usize];
-        let ai = [0usize, player.as_ptr() as usize];
-        let none = [0usize, 0];
-        unsafe {
-            assert_eq!(renew(&at, 0, end, start), None);
-            assert_eq!(renew(&at, none.as_ptr() as usize, end, start), None);
-            assert!(renew(&at, ai.as_ptr() as usize, end, start).is_some());
-            assert_eq!(renew(&at, ai.as_ptr() as usize, end, start), None);
-            let p = planning.as_ptr() as usize;
-            assert_eq!(*std::ptr::addr_of!(CALLS), [(p, -3), (p, 3), (p, -3), (p, 3)]);
-        }
     }
 }
