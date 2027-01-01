@@ -27,19 +27,56 @@ pub const POL_BIT_ECOUTEURS_LUA: u32 = 1 << 2; // startup_proxy/src/ecouteurs_lu
 /// startup_proxy/src/attente_ecouteurs.rs, et proxy/src/messages_retenus.rs qui suit son choix.
 pub const POL_BIT_ATTENTE_ECOUTEURS: u32 = 1 << 3;
 pub const POL_BIT_ANALYSE_VILLES: u32 = 1 << 4; // proxy/src/analyse_villes.rs
-/// proxy/src/interdiction_recolte_mac.rs. Not ported to Windows: with a PC in the game it is off for everyone.
-#[allow(dead_code)]
-pub const POL_BIT_INTERDICTION_RECOLTE: u32 = 1 << 5;
+pub const POL_BIT_CLEARING_BAN: u32 = 1 << 5; // proxy/src/clearing_ban.rs, clearing_ban_mac.rs
+/// proxy/src/remembered_map.rs and raid_trigger.rs (macOS: `*_mac.rs`): a loaded game holds what the running one holds.
+pub const POL_BIT_LOADED_GAME: u32 = 1 << 6;
+/// startup_proxy/src/macos_lua_numbers.rs: the Mac answers as Windows, which needs nothing for it.
+pub const POL_BIT_LUA_NUMBERS: u32 = 1 << 7;
+/// proxy/src/razed_city.rs, razed_city_mac.rs: a loaded game still knows that a city was razed.
+pub const POL_BIT_RAZED_CITY: u32 = 1 << 8;
+/// proxy/src/free_city_pressure.rs: Windows does as the Mac, which needs nothing for it.
+pub const POL_BIT_FREE_CITY_PRESSURE: u32 = 1 << 9;
+/// proxy/src/shared_sight.rs, shared_sight_mac.rs: a war takes back all the sight that was shared.
+pub const POL_BIT_SHARED_SIGHT: u32 = 1 << 10;
+/// proxy/src/arithmetic_mac.rs: Apple silicon calculates as a PC, which needs nothing for it.
+pub const POL_BIT_ARITHMETIC: u32 = 1 << 11;
+/// proxy/src/on_improvement.rs, on_improvement_mac.rs: a unit on a city-state's improvement gets its effect at once.
+pub const POL_BIT_ON_IMPROVEMENT: u32 = 1 << 12;
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
 /// proxy, `macos_*.rs` du proxy de démarrage) ; il pose et annonce ceux de `MAC_SANS_ESSAI`
 /// (startup_proxy/src/macos_pol.rs).
 #[cfg(not(target_os = "macos"))]
 pub const POL_BITS: u32 =
-    POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES;
+    POL_BIT_PLACES_LIBRES | POL_BIT_NUMEROS_SERIE | POL_BIT_ECOUTEURS_LUA | POL_BIT_ATTENTE_ECOUTEURS | POL_BIT_ANALYSE_VILLES
+    | POL_BIT_CLEARING_BAN
+    | POL_BIT_LOADED_GAME
+    | POL_BIT_LUA_NUMBERS
+    | POL_BIT_RAZED_CITY
+    | POL_BIT_FREE_CITY_PRESSURE
+    | POL_BIT_SHARED_SIGHT
+    | POL_BIT_ARITHMETIC
+    | POL_BIT_ON_IMPROVEMENT;
+
+/// The bits a PC installs and announces with this version of the game. The functions of the newer
+/// fixes were only looked for in 1.0.12.74: another version keeps the older fixes and does without
+/// these. `BGE_GAMECORE_TEST=<its GameCore> cargo test installed_gamecore` in `proxy` says whether it
+/// has them.
+#[cfg(not(target_os = "macos"))]
+pub fn pol_bits_for(game: Option<&str>) -> u32 {
+    if game == Some("1.0.12.74") { POL_BITS } else { POL_BITS & !(POL_BIT_CLEARING_BAN | POL_BIT_LOADED_GAME | POL_BIT_RAZED_CITY | POL_BIT_FREE_CITY_PRESSURE | POL_BIT_SHARED_SIGHT | POL_BIT_ON_IMPROVEMENT) }
+}
+
 #[cfg(target_os = "macos")]
 pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_LUA | MAC_ATTENTE_ECOUTEURS | MAC_ANALYSE_VILLES
-    | POL_BIT_INTERDICTION_RECOLTE;
+    | POL_BIT_CLEARING_BAN
+    | POL_BIT_LOADED_GAME
+    | POL_BIT_LUA_NUMBERS
+    | POL_BIT_RAZED_CITY
+    | POL_BIT_FREE_CITY_PRESSURE
+    | POL_BIT_SHARED_SIGHT
+    | POL_BIT_ARITHMETIC
+    | POL_BIT_ON_IMPROVEMENT;
 
 /// L'interrupteur des portages Mac : les bits des correctifs que le Mac pose et annonce sans réglage.
 /// En arm64, tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC
@@ -75,12 +112,12 @@ const MAC_ATTENTE_ECOUTEURS: u32 = POL_BIT_ATTENTE_ECOUTEURS;
 #[cfg(target_os = "macos")]
 const MAC_ANALYSE_VILLES: u32 = POL_BIT_ANALYSE_VILLES;
 
-/// `interdiction_recolte=off` (last occurrence) takes this fix alone out, read once like `macos_essai`.
+/// `clearing_ban=off` (last occurrence) takes this fix alone out, read once like `macos_essai`.
 #[cfg(target_os = "macos")]
 #[allow(dead_code)]
 pub fn without_ban_fix(cfg: &str) -> u32 {
-    let off = cfg.lines().filter_map(|l| l.trim().strip_prefix("interdiction_recolte=")).last().map(str::trim) == Some("off");
-    if off { !POL_BIT_INTERDICTION_RECOLTE } else { !0 }
+    let off = cfg.lines().filter_map(|l| l.trim().strip_prefix("clearing_ban=")).last().map(str::trim) == Some("off");
+    if off { !POL_BIT_CLEARING_BAN } else { !0 }
 }
 
 /// Préfixe de la marque `BgdVersion=<VERSION>` gravée dans le proxy de GameCore (export `BgdVersion`,

@@ -446,11 +446,12 @@ unsafe extern "C-unwind" fn lua_fix_pol_bits(l: *mut std::ffi::c_void) -> i32 {
     0
 }
 
-/// `Civ6Proxy_PolBits()` → `POL_BITS`, les bits des correctifs POL de ce portage. Sa présence dit au
+/// `Civ6Proxy_PolBits()` → les bits des correctifs POL de ce portage, for this version of the game
+/// (`pol_bits_for`). Sa présence dit au
 /// salon que cette machine les annonce : le Mac ne la pose pas.
 unsafe extern "C-unwind" fn lua_pol_bits(l: *mut std::ffi::c_void) -> i32 {
     let Some(h) = hks() else { return 0 };
-    (h.push_integer)(l, POL_BITS as i32);
+    (h.push_integer)(l, crate::version::pol_bits_for(crate::exe::game_version()) as i32);
     1
 }
 
@@ -701,16 +702,19 @@ mod tests {
     #[test]
     fn bits_des_correctifs_pol() {
         use crate::version::*;
-        let tous = [POL_BIT_PLACES_LIBRES, POL_BIT_NUMEROS_SERIE, POL_BIT_ECOUTEURS_LUA, POL_BIT_ATTENTE_ECOUTEURS, POL_BIT_ANALYSE_VILLES];
+        let tous = [POL_BIT_PLACES_LIBRES, POL_BIT_NUMEROS_SERIE, POL_BIT_ECOUTEURS_LUA, POL_BIT_ATTENTE_ECOUTEURS, POL_BIT_ANALYSE_VILLES, POL_BIT_CLEARING_BAN, POL_BIT_LOADED_GAME, POL_BIT_LUA_NUMBERS, POL_BIT_RAZED_CITY, POL_BIT_FREE_CITY_PRESSURE, POL_BIT_SHARED_SIGHT, POL_BIT_ARITHMETIC, POL_BIT_ON_IMPROVEMENT];
         assert!(tous.iter().all(|b| b.is_power_of_two()), "un bit chacun");
         assert_eq!(tous.iter().fold(0, |a, b| a | b).count_ones() as usize, tous.len(), "aucun bit partagé");
-        assert_eq!(tous.iter().fold(0, |a, b| a | b) & POL_BIT_INTERDICTION_RECOLTE, 0, "own bit, Mac only");
         // Windows a tous ces correctifs ; un nombre Lua passe intact (entier ou flottant).
         assert_eq!(POL_BITS, tous.iter().fold(0, |a, b| a | b));
         assert!(POL_BITS < 1 << 24, "exact dans un nombre Lua même flottant simple");
+        assert_eq!(pol_bits_for(Some("1.0.12.74")), POL_BITS);
+        for older in [Some("1.0.12.54"), Some("1.0.12.58"), None] {
+            assert_eq!(pol_bits_for(older), POL_BITS & !(POL_BIT_CLEARING_BAN | POL_BIT_LOADED_GAME | POL_BIT_RAZED_CITY | POL_BIT_FREE_CITY_PRESSURE | POL_BIT_SHARED_SIGHT | POL_BIT_ON_IMPROVEMENT), "{older:?}");
+        }
         assert_eq!(bits_du_texte("31"), 31 & POL_BITS);
         assert_eq!(bits_du_texte(" 5.0 "), 5);
-        assert_eq!(bits_du_texte("4096"), 0, "bit inconnu de ce portage");
+        assert_eq!(bits_du_texte("1048576"), 0, "bit inconnu de ce portage");
         for faux in ["", "-1", "abc", "1e40", "nan"] {
             assert_eq!(bits_du_texte(faux), 0, "{faux}");
         }

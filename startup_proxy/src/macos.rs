@@ -89,6 +89,8 @@ mod mods_texte;
 mod ui_texte;
 #[path = "macos_bsm.rs"]
 mod bsm;
+#[path = "hotkeys.rs"]
+mod hotkeys;
 #[path = "../../proxy/src/bsm_texte.rs"]
 mod bsm_texte;
 #[path = "../../proxy/src/mph_texte.rs"]
@@ -168,6 +170,8 @@ mod logos;
 mod ecouteurs_lua_regle;
 #[path = "macos_ecouteurs_lua.rs"]
 mod ecouteurs_lua;
+#[path = "macos_lua_numbers.rs"]
+mod lua_numbers;
 #[path = "attente_ecouteurs_regle.rs"]
 mod attente_ecouteurs_regle;
 #[path = "macos_attente_ecouteurs.rs"]
@@ -433,10 +437,12 @@ unsafe fn installer() {
 /// Mac n'annonce alors pas.
 unsafe fn poser_essais(slide: isize) {
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(isize) -> Result<String, String>); 2] = [
+    let essais: [(&str, u32, unsafe fn(isize) -> Result<String, String>); 3] = [
         ("ordre des écouteurs Lua", version::POL_BIT_ECOUTEURS_LUA, ecouteurs_lua::installer),
 
         ("attente des écouteurs", version::POL_BIT_ATTENTE_ECOUTEURS, attente_ecouteurs::installer),
+
+        ("numbers in scripts", version::POL_BIT_LUA_NUMBERS, lua_numbers::install),
     ];
     let portes = essais.iter().fold(0, |b, e| b | e.1) & version::POL_BITS;
     if portes == 0 {

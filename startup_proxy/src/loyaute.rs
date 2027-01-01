@@ -45,7 +45,7 @@ use std::sync::Mutex;
 
 #[path = "loyaute_regle.rs"]
 mod regle;
-pub use regle::{apres_instantane, client_au_niveau, creer, instantane, nouvelle_partie, oublier_refus, refusees_par, sans_cle, NOM};
+pub use regle::{apres_instantane, before_digest, client_au_niveau, creer, instantane, nouvelle_partie, oublier_refus, refusees_par, sans_cle, NOM};
 use regle::{apres_controle, avant_construction, avant_controle, enabled, log_limited, Fn2, Place, INSTALLED};
 
 // ------------------------------------------------------------------ exe

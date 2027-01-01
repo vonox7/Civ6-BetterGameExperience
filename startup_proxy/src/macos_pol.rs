@@ -99,6 +99,21 @@ pub(crate) fn poses() -> u32 {
     *POSES.get_or_init(|| lire().map_or(bits_mac_poses(false), |cfg| bits_mac_poses(essai(&cfg)) & without_ban_fix(&cfg)))
 }
 
+/// The same as `BgdPolBits`, for code in assembly.
+static ACTIVE: AtomicU32 = AtomicU32::new(0);
+
+/// Read once by the GameCore proxy: where `ACTIVE` is (arithmetic_mac.rs).
+#[no_mangle]
+pub extern "C" fn BgdPolBitsAddress() -> *const AtomicU32 {
+    &ACTIVE
+}
+
+/// After each change of the active fixes.
+fn update() {
+    ACTIVE.store(BgdPolBits(), Ordering::Relaxed);
+    super::lua_numbers::update();
+}
+
 /// Lu par le proxy de GameCore avant de poser ses correctifs à bit (`poser_essais`,
 /// proxy/src/macos.rs) : ceux que ce Mac pose et annonce (`poses`).
 #[no_mangle]
@@ -161,6 +176,7 @@ pub(crate) unsafe extern "C-unwind" fn fixer_pol(l: *mut c_void) -> c_int {
     if !actif {
         super::debit::pol_off();
     }
+    update();
     0
 }
 
@@ -183,6 +199,7 @@ pub(crate) unsafe extern "C-unwind" fn fixer_pol_bits(l: *mut c_void) -> c_int {
         let raison = argument_n(l, 2);
         log(&format!("pol : bits des correctifs POL {bits} sur {POL_BITS} ({raison})"));
     }
+    update();
     0
 }
 
@@ -311,11 +328,11 @@ mod tests {
 
     #[test]
     fn ban_fix_off() {
-        let ban = super::super::version::POL_BIT_INTERDICTION_RECOLTE;
+        let ban = super::super::version::POL_BIT_CLEARING_BAN;
         assert_eq!(without_ban_fix(""), !0);
-        assert_eq!(without_ban_fix("macos_essai=on\n interdiction_recolte=off \n"), !ban);
-        assert_eq!(without_ban_fix("interdiction_recolte=off\ninterdiction_recolte=on\n"), !0, "last occurrence");
-        assert_eq!(bits_mac_poses(true) & without_ban_fix("interdiction_recolte=off"), POL_BITS & !ban);
+        assert_eq!(without_ban_fix("macos_essai=on\n clearing_ban=off \n"), !ban);
+        assert_eq!(without_ban_fix("clearing_ban=off\nclearing_ban=on\n"), !0, "last occurrence");
+        assert_eq!(bits_mac_poses(true) & without_ban_fix("clearing_ban=off"), POL_BITS & !ban);
     }
 
     /// `macos_essai=on` pose tous les portages ; sans, seulement les confirmés.
@@ -334,7 +351,7 @@ mod tests {
         for t in ["", "x", "-1", "inf", "1e20"] {
             assert_eq!(bits_du_texte(t, 31), 0, "{t}");
         }
-        assert_eq!(POL_BITS & !63, 0, "bits connus de version.rs");
+        assert_eq!(POL_BITS & !8191, 0, "bits connus de version.rs");
     }
 
     #[test]

@@ -92,6 +92,17 @@ pub fn joueur_valide(id: i32, emplacements: usize) -> bool {
     id == -1 || usize::try_from(id).is_ok_and(|i| i < emplacements)
 }
 
+#[cfg(any(windows, test))]
+pub fn game_view_active(game: usize, current: usize) -> bool {
+    game != 0 && game == current
+}
+
+#[cfg(any(windows, test))]
+pub fn stale_player_info(in_game: bool, current: Option<u32>, incoming: Option<u32>) -> bool {
+    let resolved = |id: Option<u32>| id.is_some_and(|id| id != u32::MAX);
+    in_game && resolved(current) && !resolved(incoming)
+}
+
 /// Would this `NetGameConfig` wipe the game configuration? No changed key (whole replacement) and an
 /// empty map (first entry = end marker).
 pub fn wipes_configuration(changed_keys: u32, first: usize, end: usize) -> bool {
@@ -165,6 +176,37 @@ pub fn prendre_abime(msg: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn random_is_allowed_in_the_lobby_even_after_a_game() {
+        let picked = Some(42);
+        let (lobby, loading, game) = (1, 2, 3);
+        assert!(!game_view_active(0, 0));
+        for incoming in [None, Some(u32::MAX)] {
+            for (view, stale) in [(lobby, false), (loading, false), (game, true), (lobby, false)] {
+                assert_eq!(stale_player_info(game_view_active(game, view), picked, incoming), stale);
+            }
+        }
+    }
+
+    #[test]
+    fn only_a_resolved_leader_can_be_lost() {
+        let unresolved = [None, Some(u32::MAX)];
+        for current in unresolved {
+            for incoming in unresolved {
+                assert!(!stale_player_info(true, current, incoming));
+            }
+        }
+        for leader in [0, 42, 0x8000_0001] {
+            for missing in unresolved {
+                assert!(stale_player_info(true, Some(leader), missing));
+                assert!(!stale_player_info(true, missing, Some(leader)));
+            }
+            for current in [Some(leader), Some(55)] {
+                assert!(!stale_player_info(true, current, Some(leader)));
+            }
+        }
+    }
 
     #[test]
     fn reglage() {

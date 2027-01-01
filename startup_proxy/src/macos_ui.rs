@@ -326,8 +326,8 @@ fn texte_seul(cfg: &str, nom: &str, src: &[u8], lu: Lectures) -> Option<(Vec<u8>
 }
 
 /// Nom d'un script déjà corrigé ailleurs (salon, départ) auquel s'ajoute un correctif de FIXES :
-/// InGame.lua (raccourcis), ActionPanel.lua (touche Entrée).
-const ENCHAINES: [&str; 2] = ["ingame.lua", "actionpanel.lua"];
+/// InGame.lua (raccourcis), ActionPanel.lua (touche Entrée), ChatPanel.lua (liste des joueurs).
+const ENCHAINES: [&str; 3] = ["ingame.lua", "actionpanel.lua", "chatpanel.lua"];
 
 // ---------------------------------------------------------------------------------------------
 // Aiguillage.

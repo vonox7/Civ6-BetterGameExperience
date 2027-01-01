@@ -249,6 +249,8 @@ static SANS_CREATION: AtomicBool = AtomicBool::new(false);
 /// Dernier état noté : client (nombre d'archives déclarées), hôte (joueurs qui en déclarent).
 static DERNIER: AtomicUsize = AtomicUsize::new(0);
 static JOUEURS: Mutex<u64> = Mutex::new(0);
+/// Host: the players whose check was seen at least once, so that `JOUEURS` is known for them.
+static SEEN: Mutex<u64> = Mutex::new(0);
 /// Le contrôle en cours vient d'un client qui a le niveau de synchro.
 static NIVEAU_DU_CLIENT: AtomicBool = AtomicBool::new(false);
 /// Lignes écrites depuis le chargement de la partie.
@@ -362,6 +364,25 @@ fn comparee(declaree: impl Fn(u64) -> bool, cle: u64) -> bool {
     declaree(cle) || cle_ville(cle).is_some_and(|v| !declaree(v))
 }
 
+/// Will the next check of this player list the loyalty of its cities? As the last one did; a player not
+/// seen yet does, as each one that sends short checks. A wrong guess costs one exchange, and is known after.
+fn expected(seen: u64, reports: u64, player: i32) -> bool {
+    (0..64).contains(&player) && (seen >> player & 1 == 0 || reports >> player & 1 != 0)
+}
+
+/// Before the host compares a short check (`synchro_compacte`): the loyalty of its cities as of now, as the
+/// client had it when it built its own. [`avant_controle`] needs the client's rows, so it comes only after
+/// the comparison: without this, each new city and each change of direction looked like a difference.
+pub unsafe fn before_digest(mgr: usize, player: i32) {
+    if mgr == 0 || !INSTALLED.load(Ordering::Relaxed) {
+        return;
+    }
+    let seen = *SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    let reports = *JOUEURS.lock().unwrap_or_else(|e| e.into_inner());
+    let yes = expected(seen, reports, player);
+    appliquer(mgr, |_| yes);
+}
+
 /// Avant que l'hôte traite le contrôle `msg` d'un client.
 pub(super) unsafe fn avant_controle(mgr: usize, msg: usize) {
     if mgr == 0 || msg == 0 {
@@ -375,6 +396,7 @@ pub(super) unsafe fn avant_controle(mgr: usize, msg: usize) {
     NIVEAU_DU_CLIENT.store(n != 0, Ordering::Relaxed);
     let joueur = rd::<i32>(msg + MSG_PLAYER);
     if (0..64).contains(&joueur) {
+        *SEEN.lock().unwrap_or_else(|e| e.into_inner()) |= 1 << joueur;
         let mut j = JOUEURS.lock().unwrap_or_else(|e| e.into_inner());
         if (*j >> joueur & 1 != 0) != (n != 0) {
             *j ^= 1 << joueur;
@@ -392,6 +414,15 @@ pub(super) fn apres_controle() {
 mod tests {
     use super::*;
     use super::super::super::archives::{AR_TYPE, AR_TYPE_END};
+
+    #[test]
+    fn loyalty_before_a_short_check() {
+        assert!(expected(0, 0, 2), "not seen yet");
+        assert!(expected(0b100, 0b100, 2), "listed it last time");
+        assert!(!expected(0b100, 0, 2), "did not list it last time");
+        assert!(expected(0b010, 0, 2), "another player's check says nothing");
+        assert!(!expected(0, 0, -1));
+    }
 
     #[test]
     fn setting() {

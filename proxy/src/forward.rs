@@ -108,6 +108,26 @@ pub(crate) fn real_module() -> usize {
         // Après les autres : sans leurs sites, ils retirent l'annonce des correctifs POL.
         crate::places_libres::on_gamecore_loaded(h);
         crate::numeros_serie::on_gamecore_loaded(h);
+        let bits = crate::version::pol_bits_for(crate::exe::game_version());
+        if bits & crate::version::POL_BIT_CLEARING_BAN != 0 {
+            crate::clearing_ban::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_LOADED_GAME != 0 {
+            crate::remembered_map::on_gamecore_loaded(h);
+            crate::raid_trigger::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_RAZED_CITY != 0 {
+            crate::razed_city::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_FREE_CITY_PRESSURE != 0 {
+            crate::free_city_pressure::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_ON_IMPROVEMENT != 0 {
+            crate::on_improvement::on_gamecore_loaded(h);
+        }
+        if bits & crate::version::POL_BIT_SHARED_SIGHT != 0 {
+            crate::shared_sight::on_gamecore_loaded(h);
+        }
         h
     })
 }

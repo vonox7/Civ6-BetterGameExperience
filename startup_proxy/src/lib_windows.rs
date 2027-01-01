@@ -57,6 +57,7 @@ mod sync_notes_texte;
 mod controles_perimes;
 mod remap;
 mod remap_texte;
+mod hotkeys;
 mod reload_all;
 mod resynchro_volume;
 mod index_synchro;

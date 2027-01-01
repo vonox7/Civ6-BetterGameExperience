@@ -289,7 +289,9 @@ unsafe extern "system-unwind" fn post_load_hook(game: usize) -> u64 {
     UNDONE.store(0, Ordering::Relaxed);
     lock(&PENDING).clear();
     IN_POST_LOAD.store(vis, Ordering::SeqCst);
+    crate::remembered_map::pass_begins();
     let r = orig(game);
+    crate::remembered_map::pass_ends();
     IN_POST_LOAD.store(false, Ordering::SeqCst);
     undo_pending(None);
     if vis {
@@ -322,6 +324,23 @@ unsafe extern "system-unwind" fn post_load_hook(game: usize) -> u64 {
 }
 
 type GetRememberedFn = unsafe extern "system-unwind" fn(usize, i32, u32) -> i32;
+
+/// The hooks are in place.
+pub fn installed() -> bool {
+    BASE.load(Ordering::Relaxed) != 0
+}
+
+/// The improvement `player` remembers of `plot` (visibility manager).
+pub unsafe fn remembered_improvement(mgr: usize, player: i32, plot: u32) -> i32 {
+    let get: GetRememberedFn = std::mem::transmute(global(GET_REMEMBERED.address));
+    get(mgr, player, plot)
+}
+
+/// Writes it; true if it changed.
+pub unsafe fn remember_improvement(mgr: usize, player: i32, plot: u32, value: i32) -> bool {
+    let set: SetRememberedFn = std::mem::transmute(tramp(1));
+    set(mgr, player, plot, value as u32) & 0xff != 0
+}
 
 /// Remet l'ancienne valeur de chaque écriture en attente, sauf si elle porte sur `keep` (la case
 /// que l'étape traite encore).

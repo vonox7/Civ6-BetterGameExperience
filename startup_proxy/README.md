@@ -393,6 +393,12 @@ causes, cinq correctifs d'interface (sans effet sur la synchro, pas de réglage 
 Tests : `tests/test_salon_rafraichissement.lua`, `tests/test_option_partie.lua` (bans),
 `corriger_criteres` dans les tests de salon.rs.
 
+## Raccourcis de Better Spectator Mod
+
+F1, F2 et F4 ouvrent puis referment aussitôt le classement mondial, les cités-États ou les
+routes commerciales. Le mod relance l’initialisation de PartialScreenHooks.lua. Avant ce second
+appel, [src/hotkeys.rs](src/hotkeys.rs) retire le premier gestionnaire de raccourcis.
+
 ## Presets de Multiplayer Helper
 
 Voir [analyses/lobby/README.md](../analyses/lobby/README.md), L2 et L2b.
@@ -819,6 +825,9 @@ configuration reste celle d'avant. Le traitement de `NetPlayerInfo` ne vérifie 
 joueur que contre -1 et écrit en `emplacements + id × 0x40` : un identifiant hors des emplacements
 de la configuration (singleton `1423100a0`, emplacements de `[+0x2e0]` à `[+0x2e8]`) n'est pas
 appliqué non plus, et compte comme une correction.
+
+A late lobby `NetPlayerInfo` can erase a randomly assigned leader after loading.
+On Windows, the guard ignores the update in the game view if it would replace a leader with Random or no leader.
 
 - Journal : `messages : garde posée (lecture de champ en exe+…, 7 sites)` et `messages :
   NetGameConfig et NetPlayerInfo abîmés écartés`, puis à chaque correction `messages : <site> :

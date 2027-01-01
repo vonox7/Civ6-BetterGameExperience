@@ -56,7 +56,7 @@
 //! « carte : entrées », pour voir la garde agir dans une partie jouée seul (le journal montre
 //! l'injection, puis la correction). Le mode `test` abîme un vrai message : jamais en release.
 
-use crate::{log, patch, win};
+use crate::{log, patch, pe::Image, win};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -120,6 +120,8 @@ struct Exe {
     vtables: [(u64, [u64; 5]); 2],
     /// The configuration singleton.
     configuration: u64,
+    /// Application singleton read by the game view test.
+    app: u64,
     /// The function that reads it: `sub rsp,38h ; mov rax,[rip+…]`, the displacement leading to
     /// `configuration`.
     singleton: (u64, [u8; 11]),
@@ -141,6 +143,7 @@ const EXES: [Exe; 6] = [
             (0x1_40fe_0128, [0x1_4026_7100, 0x1_4026_7400, 0x1_4026_7e70, 0x1_4026_82a0, 0x1_4026_7990]),
         ],
         configuration: 0x1_4231_00a0,
+        app: 0x1_412f_b2c8,
         singleton: (0x1_4010_0980, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x15, 0xf7, 0x20, 0x02]),
         traitement_joueur: (
             0x1_4026_79a0,
@@ -161,6 +164,7 @@ const EXES: [Exe; 6] = [
             (0x1_40fd_0c28, [0x1_4026_60c0, 0x1_4026_63c0, 0x1_4026_6e20, 0x1_4026_7250, 0x1_4026_6950]),
         ],
         configuration: 0x1_422d_8a20,
+        app: 0x1_412c_3c88,
         singleton: (0x1_400f_ffc0, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x55, 0x8a, 0x1d, 0x02]),
         traitement_joueur: (
             0x1_4026_6960,
@@ -181,6 +185,7 @@ const EXES: [Exe; 6] = [
             (0x1_40fd_ae48, [0x1_4026_1dc0, 0x1_4026_20c0, 0x1_4026_2b20, 0x1_4026_2f50, 0x1_4026_2650]),
         ],
         configuration: 0x1_4230_afa0,
+        app: 0x1_412f_62c8,
         singleton: (0x1_400f_c630, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x65, 0xe9, 0x20, 0x02]),
         traitement_joueur: (
             0x1_4026_2660,
@@ -197,6 +202,7 @@ const EXES: [Exe; 6] = [
             (0x1_40fc_a998, [0x1_4026_08e0, 0x1_4026_0be0, 0x1_4026_1640, 0x1_4026_1a70, 0x1_4026_1170]),
         ],
         configuration: 0x1_422d_29a0,
+        app: 0x1_412b_dc88,
         singleton: (0x1_400f_aa30, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x65, 0x7f, 0x1d, 0x02]),
         traitement_joueur: (
             0x1_4026_1180,
@@ -213,6 +219,7 @@ const EXES: [Exe; 6] = [
             (0x1_40f9_74a8, [0x1_4023_ab60, 0x1_4023_ae60, 0x1_4023_b8d0, 0x1_4023_bd00, 0x1_4023_b3f0]),
         ],
         configuration: 0x1_422c_00a0,
+        app: 0x1_412a_b6c8,
         singleton: (0x1_400e_1990, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x05, 0xe7, 0x1d, 0x02]),
         traitement_joueur: (
             0x1_4023_b400,
@@ -229,6 +236,7 @@ const EXES: [Exe; 6] = [
             (0x1_40f8_7ff8, [0x1_4023_8fc0, 0x1_4023_92c0, 0x1_4023_9d20, 0x1_4023_a150, 0x1_4023_9850]),
         ],
         configuration: 0x1_4228_8a20,
+        app: 0x1_4127_4088,
         singleton: (0x1_400d_f0f0, [0x48, 0x83, 0xec, 0x38, 0x48, 0x8b, 0x05, 0x25, 0x99, 0x1a, 0x02]),
         traitement_joueur: (
             0x1_4023_9860,
@@ -250,8 +258,19 @@ static RETOURS: [AtomicUsize; 7] = [
     AtomicUsize::new(0),
     AtomicUsize::new(0),
 ];
-/// Address of the configuration singleton in the loaded exe.
-static CONFIGURATION: AtomicUsize = AtomicUsize::new(0);
+struct PlayerInfo {
+    configuration: usize,
+    guard: Result<LeaderGuard, String>,
+}
+
+struct LeaderGuard {
+    app: usize,
+    current_view: usize,
+    map_vtable: usize,
+    lookup: usize,
+}
+
+static PLAYER_INFO: std::sync::OnceLock<PlayerInfo> = std::sync::OnceLock::new();
 static TRAMP: AtomicUsize = AtomicUsize::new(0);
 /// Mode test : injection du compte du gel encore à faire.
 static INJECTION: AtomicBool = AtomicBool::new(false);
@@ -352,15 +371,61 @@ unsafe fn lire(i: usize, msg: *mut u8, lecteur: *mut c_void) {
     }
 }
 
-/// Les emplacements de joueurs de la configuration, si elle existe déjà.
-unsafe fn emplacements() -> Option<usize> {
-    let configuration = *(CONFIGURATION.load(Ordering::Relaxed) as *const usize);
-    if configuration == 0 {
-        return None;
+impl PlayerInfo {
+    unsafe fn slots() -> Option<(&'static Self, usize, usize)> {
+        let info = PLAYER_INFO.get()?;
+        let configuration = *(info.configuration as *const usize);
+        if configuration == 0 {
+            return None;
+        }
+        let begin = *((configuration + EMPLACEMENTS) as *const usize);
+        let end = *((configuration + EMPLACEMENTS + 8) as *const usize);
+        let count = if begin == 0 { 0 } else { end.saturating_sub(begin) / 0x40 };
+        Some((info, begin, count))
     }
-    let debut = *((configuration + EMPLACEMENTS) as *const usize);
-    let fin = *((configuration + EMPLACEMENTS + 8) as *const usize);
-    Some(fin.saturating_sub(debut) / 0x40)
+}
+
+impl LeaderGuard {
+    // A saved-game lobby can already say LAUNCHED.
+    unsafe fn in_game(&self) -> bool {
+        let app = *(self.app as *const usize);
+        if app == 0 {
+            return false;
+        }
+        let game = *((app + 0x14f8) as *const usize);
+        game_view_active(game, *((app + self.current_view) as *const usize))
+    }
+
+    unsafe fn leader(&self, map: usize) -> Result<Option<u32>, ()> {
+        const LEADER_TYPE_ID: u32 = 0xdfe4_fcc7;
+        type Lookup = unsafe extern "C" fn(usize, u32) -> *const u8;
+        let lookup: Lookup = std::mem::transmute(self.lookup);
+        let value = lookup(map, LEADER_TYPE_ID);
+        if value.is_null() {
+            return Ok(None);
+        }
+        // Only a missing key or an inline Int32/UInt32 is evidence for this guard.
+        if !matches!(*value.cast::<u16>(), 2 | 3) || *value.add(0x14).cast::<u32>() & (1 << 29) != 0 {
+            return Err(());
+        }
+        Ok(Some(*value.add(8).cast::<u32>()))
+    }
+
+    unsafe fn stale(&self, slot: usize, msg: *mut u8) -> bool {
+        let in_game = self.in_game();
+        if !in_game {
+            return false;
+        }
+        let current = *((slot + 0x18) as *const usize);
+        let incoming = msg.add(0x40) as usize;
+        if current == 0 || *(current as *const usize) != self.map_vtable || *(incoming as *const usize) != self.map_vtable {
+            return false;
+        }
+        match (self.leader(current), self.leader(incoming)) {
+            (Ok(old), Ok(new)) => stale_player_info(in_game, old, new),
+            _ => false,
+        }
+    }
 }
 
 /// Traitement d'un message de `MESSAGES` : pas appliqué s'il est abîmé, ni pour un `NetPlayerInfo`
@@ -377,10 +442,14 @@ unsafe fn traiter(i: usize, msg: *mut u8, contexte: *mut c_void) {
     }
     if i == 1 {
         let id = std::ptr::read_unaligned(msg.add(0x38) as *const i32);
-        if let Some(n) = emplacements() {
+        if let Some((info, begin, n)) = PlayerInfo::slots() {
             if !joueur_valide(id, n) {
                 let total = compter_seul();
                 log(&format!("messages : NetPlayerInfo : joueur {id} hors des {n} emplacements, non appliqué ({total} corrections)"));
+                return;
+            }
+            if id >= 0 && info.guard.as_ref().is_ok_and(|guard| guard.stale(begin + id as usize * 0x40, msg)) {
+                log(&format!("messages: stale NetPlayerInfo for player {id} ignored, leader kept"));
                 return;
             }
         }
@@ -464,14 +533,82 @@ fn empreinte<'a>(table: &Exe, lire: impl Fn(u64, usize) -> &'a [u8], entree: imp
     Ok(())
 }
 
-/// Does the table match the loaded exe? Its vtables are relocated there by the loader.
-unsafe fn verifier(exe: usize, table: &Exe) -> Result<(), String> {
-    let image = |adresse: u64| exe + (adresse - BASE) as usize;
-    empreinte(
-        table,
-        |adresse, n| std::slice::from_raw_parts(image(adresse) as *const u8, n),
-        |adresse| (*(image(adresse) as *const usize)).wrapping_sub(exe) as u64 + BASE,
-    )
+// Follow NetPlayerInfo's destructor to the embedded map's vtable and its read-only Find(key).
+fn map_lookup(pe: &Image, table: &Exe) -> Option<(u32, u32)> {
+    const DESTROY: &[u8] = &[
+        0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0xf9, 0x8b, 0xda, 0x48, 0x83, 0xc1, 0x40, 0xe8,
+    ];
+    const MAP: &[u8] = &[
+        0x40, 0x56, 0x57, 0x41, 0x56, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0x79, 0x38, 0x4c, 0x8d, 0x71, 0x30, 0x48, 0x8d, 0x05,
+    ];
+    const FIND: &[u8] = &[
+        0x4c, 0x8b, 0x41, 0x40, 0x4c, 0x8d, 0x49, 0x30, 0x49, 0x8b, 0xc1, 0x4d, 0x85, 0xc0, 0x74, 0x17, 0x41, 0x39,
+        0x50, 0x20, 0x72, 0x09, 0x49, 0x8b, 0xc0, 0x4d, 0x8b, 0x40, 0x08, 0xeb, 0x03, 0x4d, 0x8b, 0x00, 0x4d, 0x85,
+        0xc0, 0x75, 0xe9, 0x49, 0x3b, 0xc1, 0x74, 0x05, 0x3b, 0x50, 0x20, 0x73, 0x03, 0x49, 0x8b, 0xc1, 0x48, 0x83,
+        0xc1, 0x30, 0x48, 0x3b, 0xc1, 0x74, 0x05, 0x48, 0x83, 0xc0, 0x28, 0xc3, 0x33, 0xc0, 0xc3,
+    ];
+    let destroy = (table.vtables[1].1[0] - BASE) as u32;
+    if pe.at(destroy, DESTROY.len())? != DESTROY {
+        return None;
+    }
+    let map = pe.rel32_target(destroy + 0x13)?;
+    if pe.at(map, MAP.len())? != MAP || pe.at(map.checked_add(0x18)?, 6)? != [0x48, 0x8b, 0xf1, 0x48, 0x89, 0x01] {
+        return None;
+    }
+    let vtable = pe.rel32_target(map.checked_add(0x13)?)?;
+    let lookup = pe.pointer_at(vtable.checked_add(0x58)?)?;
+    (pe.at(lookup, FIND.len())? == FIND).then_some((vtable, lookup))
+}
+
+fn verifier(pe: &Image, table: &Exe) -> Result<PlayerInfo, String> {
+    let rva = |address: u64| (address - BASE) as u32;
+    let read = |address, n| pe.at(rva(address), n).unwrap_or_default();
+    empreinte(table, read, |address| pe.pointer_at(rva(address)).map_or(0, |p| BASE + u64::from(p)))?;
+    Ok(PlayerInfo {
+        configuration: pe.base as usize + rva(table.configuration) as usize,
+        guard: verify_leader_guard(pe, table),
+    })
+}
+
+fn verify_leader_guard(pe: &Image, table: &Exe) -> Result<LeaderGuard, String> {
+    let rva = |address: u64| (address - BASE) as u32;
+    let read = |address, n| pe.at(rva(address), n).unwrap_or_default();
+    let (view, offset) = crate::snapshots::game_view_test(table.nom, read)?;
+    if pe.rel32_target(rva(view) + 12) != Some(rva(table.app)) {
+        return Err("game view: unexpected application singleton".into());
+    }
+
+    // The next call copies the entire map to [slot+18h] with r9 = 0 (replace).
+    const REPLACE: &[u8] = &[
+        0x48, 0x89, 0x5c, 0x24, 0x08, 0x57, 0x48, 0x83, 0xec, 0x20, 0x48, 0x8b, 0xf9, 0x45, 0x33, 0xc9,
+        0x48, 0x8b, 0x49, 0x18, 0x49, 0x8b, 0xd8, 0x48, 0x8b, 0x01, 0xff, 0x90, 0x78, 0x01, 0x00, 0x00,
+    ];
+    let call = rva(table.traitement_joueur.0) + table.traitement_joueur.1.len() as u32;
+    let replace = pe.rel32_target(call).ok_or("NetPlayerInfo: missing slot map copy")?;
+    if pe.at(call, 1) != Some(&[0xe8]) || pe.at(replace, REPLACE.len()) != Some(REPLACE) {
+        return Err("NetPlayerInfo: unexpected slot map copy".into());
+    }
+    // GetLeaderTypeID: map at +18h, variant flags at +14h, type at +0, inline value at +8.
+    const GET_ID: &[u8] = &[
+        0x48, 0x8b, 0x01, 0xff, 0x50, 0x68, 0x8b, 0x48, 0x14, 0xc1, 0xe9, 0x1d, 0xf6, 0xc1, 0x01, 0x75, 0x1b,
+        0x0f, 0xb7, 0x08, 0x66, 0x83, 0xf9, 0x15, 0x77, 0x12, 0xba, 0x2e, 0x00, 0x30, 0x00, 0x0f, 0xa3, 0xca,
+        0x73, 0x08, 0x8b, 0x40, 0x08, 0x48, 0x83, 0xc4, 0x28, 0xc3, 0x33, 0xc0, 0x48, 0x83, 0xc4, 0x28, 0xc3,
+    ];
+    let getter = replace.checked_sub(0xe10).ok_or("NetPlayerInfo: missing leader getter")?;
+    if pe.at(getter, 10) != Some(&[0x48, 0x83, 0xec, 0x28, 0x48, 0x8b, 0x49, 0x18, 0x8b, 0x15])
+        || pe.rel32_target(getter + 9) != Some(rva(table.configuration) - 0x7c)
+        || pe.at(getter + 14, GET_ID.len()) != Some(GET_ID)
+    {
+        return Err("NetPlayerInfo: unexpected leader getter".into());
+    }
+    let (vtable, lookup) = map_lookup(pe, table).ok_or("NetPlayerInfo: unexpected map lookup")?;
+    let base = pe.base as usize;
+    Ok(LeaderGuard {
+        app: base + rva(table.app) as usize,
+        current_view: offset as usize,
+        map_vtable: base + vtable as usize,
+        lookup: base + lookup as usize,
+    })
 }
 
 /// Pose le détour, sauf `garde_messages=off`. Appelée par DllMain : aucun code de l'exe n'a encore
@@ -498,7 +635,13 @@ pub unsafe fn install() {
     }
     let exe = win::GetModuleHandleW(std::ptr::null()) as usize;
     let mut raisons = Vec::new();
-    let Some(table) = EXES.iter().find(|t| crate::exe::for_this_game(t.nom) && verifier(exe, t).map_err(|e| raisons.push(format!("{}: {e}", t.nom))).is_ok()) else {
+    let Some(pe) = Image::mapped(exe) else {
+        log("messages: unreadable exe, guard not installed");
+        return;
+    };
+    let Some((table, info)) = EXES.iter().filter(|t| crate::exe::for_this_game(t.nom)).find_map(|t| {
+        verifier(&pe, t).map_err(|e| raisons.push(format!("{}: {e}", t.nom))).ok().map(|info| (t, info))
+    }) else {
         log(&format!(
             "messages: unknown exe ({}), guard not installed",
             crate::exe::no_table(&raisons)
@@ -509,7 +652,12 @@ pub unsafe fn install() {
     for (r, retour) in RETOURS.iter().zip(table.retours) {
         r.store(image(retour), Ordering::Relaxed);
     }
-    CONFIGURATION.store(image(table.configuration), Ordering::Relaxed);
+    if let Err(reason) = &info.guard {
+        log(&format!("messages: stale leader guard disabled: {reason}"));
+    }
+    if PLAYER_INFO.set(info).is_err() {
+        return;
+    }
     let at = image(table.lecture);
     match patch::install_at("lecture de champ", at, &PROLOGUE, at + PROLOGUE.len(), bgd_messages_lecture_stub as *const () as usize) {
         Ok(t) => {
@@ -530,27 +678,51 @@ mod tests {
 
     const EXE_DIR: &str = r"C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization VI\Base\Binaries\Win64Steam";
 
-    /// Décalage dans le fichier d'une adresse virtuelle, par les en-têtes de section du PE.
-    fn offset(file: &[u8], adresse: u64) -> Option<usize> {
-        let rd32 = |o: usize| u32::from_le_bytes(file[o..o + 4].try_into().unwrap()) as usize;
-        let rd16 = |o: usize| u16::from_le_bytes(file[o..o + 2].try_into().unwrap()) as usize;
-        let nt = rd32(0x3c);
-        let sections = nt + 24 + rd16(nt + 20);
-        let rva = (adresse - BASE) as usize;
-        (0..rd16(nt + 6)).map(|i| sections + 40 * i).find_map(|s| {
-            let (va, taille, brut) = (rd32(s + 12), rd32(s + 16), rd32(s + 20));
-            (rva >= va && rva < va + taille).then(|| rva - va + brut)
-        })
-    }
-
     /// The file of each exe, in the order of `EXES`.
     const FICHIERS: [&str; 6] = ["CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe", "CivilizationVI_DX12.exe", "CivilizationVI.exe"];
 
-    /// The table applied to an exe file. In the file, the vtables hold addresses at the preferred
-    /// base (0x140000000), without relocation.
-    fn empreinte_fichier(table: &Exe, fichier: &[u8]) -> Result<(), String> {
-        let lire = |adresse: u64, n: usize| offset(fichier, adresse).map_or(&[][..], |o| &fichier[o..][..n]);
-        empreinte(table, lire, |adresse| u64::from_le_bytes(lire(adresse, 8).try_into().unwrap_or_default()))
+    fn flip(bytes: &mut [u8], rva: u32) {
+        let pe = Image::file(bytes).unwrap();
+        let offset = pe.at(rva, 1).unwrap().as_ptr() as usize - bytes.as_ptr() as usize;
+        bytes[offset] ^= 1;
+    }
+
+    #[test]
+    fn changed_leader_code_preserves_existing_guards() {
+        for (i, table) in EXES.iter().enumerate() {
+            let Ok(mut bytes) = std::fs::read(crate::test_exe(EXE_DIR, i, FICHIERS[i])) else { continue };
+            let pe = Image::file(&bytes).unwrap();
+            let original = verifier(&pe, table).unwrap();
+            if original.guard.is_err() && i >= 2 {
+                continue;
+            }
+            assert!(original.guard.is_ok(), "{}", table.nom);
+            let (vtable, lookup) = map_lookup(&pe, table).unwrap();
+            let read = |address, n| pe.at((address - BASE) as u32, n).unwrap();
+            let (view, _) = crate::snapshots::game_view_test(table.nom, read).unwrap();
+            let call = (table.traitement_joueur.0 - BASE) as u32 + 0x35;
+            let copy = pe.rel32_target(call).unwrap();
+            for rva in [(view - BASE) as u32 + 13, copy + 0x13, copy - 0xe10 + 0x24, vtable + 0x58, lookup + 0x40] {
+                flip(&mut bytes, rva);
+                let info = verifier(&Image::file(&bytes).unwrap(), table).unwrap();
+                assert_eq!(info.configuration, original.configuration);
+                assert!(info.guard.is_err(), "{}: {rva:#x}", table.nom);
+                flip(&mut bytes, rva);
+            }
+        }
+    }
+
+    #[test]
+    fn changed_original_fingerprint_refuses_all_guards() {
+        for (i, table) in EXES.iter().enumerate() {
+            let Ok(mut bytes) = std::fs::read(crate::test_exe(EXE_DIR, i, FICHIERS[i])) else { continue };
+            for address in [table.lecture, table.singleton.0, table.traitement_joueur.0, table.vtables[1].0] {
+                let rva = (address - BASE) as u32;
+                flip(&mut bytes, rva);
+                assert!(verifier(&Image::file(&bytes).unwrap(), table).is_err(), "{}: {rva:#x}", table.nom);
+                flip(&mut bytes, rva);
+            }
+        }
     }
 
     /// Each table matches its own installed exe, and only that one.
@@ -561,10 +733,15 @@ mod tests {
                 eprintln!("{nom} missing, test skipped");
                 continue;
             };
+            let pe = Image::file(&fichier).unwrap();
             for (j, table) in EXES.iter().enumerate() {
-                let resultat = empreinte_fichier(table, &fichier);
+                let resultat = verifier(&pe, table);
                 if i == j {
-                    assert_eq!(resultat, Ok(()), "table {} on {nom}", table.nom);
+                    let info = resultat.unwrap();
+                    assert_eq!(info.configuration as u64, table.configuration);
+                    if i < 2 {
+                        info.guard.unwrap();
+                    }
                 } else {
                     assert!(resultat.is_err(), "the {} table must not match {nom}", table.nom);
                 }

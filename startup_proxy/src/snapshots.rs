@@ -366,6 +366,12 @@ fn fingerprint<'a>(t: &Exe, read: impl Fn(u64, usize) -> &'a [u8], entry: impl F
     if read(entries[PROCESS], PROCESS_BYTES.len()) != PROCESS_BYTES {
         return Err(format!("NetSnapshot::Process: unexpected bytes at {:#x}", entries[PROCESS]));
     }
+    game_view_test(t.name, read).map(|_| ())
+}
+
+// Also used by NetPlayerInfo, independently of whether the snapshot guard is enabled.
+pub(super) fn game_view_test<'a>(name: &str, read: impl Fn(u64, usize) -> &'a [u8]) -> Result<(u64, u16), String> {
+    let t = EXES.iter().find(|t| t.name == name).ok_or_else(|| format!("no game view test for {name}"))?;
     let found = read(t.in_game, IN_GAME_BYTES.len());
     let view = t.current_view.to_le_bytes();
     let same = found.len() == IN_GAME_BYTES.len()
@@ -374,7 +380,7 @@ fn fingerprint<'a>(t: &Exe, read: impl Fn(u64, usize) -> &'a [u8], entry: impl F
     if !same {
         return Err(format!("game view test: unexpected bytes at {:#x}", t.in_game));
     }
-    Ok(())
+    Ok((t.in_game, t.current_view))
 }
 
 unsafe fn verify(module: usize, t: &Exe) -> Result<(), String> {

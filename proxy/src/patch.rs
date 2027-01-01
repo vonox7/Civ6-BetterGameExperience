@@ -2423,7 +2423,7 @@ pub fn as_loaded(addr: u64, known: &[u8]) -> Vec<u8> {
     v
 }
 
-const JMP_LEN: usize = 14;
+pub const JMP_LEN: usize = 14;
 
 fn jmp_abs(target: u64) -> [u8; JMP_LEN] {
     let mut j = [0u8; JMP_LEN];

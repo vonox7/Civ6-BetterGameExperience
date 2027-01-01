@@ -64,6 +64,7 @@ pub(crate) const OPTI_BLOCK: &str = include_str!("ui_epingles_opti.lua");
 pub(crate) const MERVEILLES_BLOCK: &str = include_str!("ui_merveilles.lua");
 pub(crate) const RENDEMENTS_BLOCK: &str = include_str!("ui_rendements.lua");
 pub(crate) const PAUSE_BLOCK: &str = include_str!("ui_pause.lua");
+pub(crate) const CHAT_JOUEURS_BLOCK: &str = include_str!("ui_chat_joueurs.lua");
 /// Block of `patch_notifications_vidage` (NotificationPanel.lua). It shows no text.
 pub(crate) const NOTIFICATIONS_VIDAGE_BLOCK: &str = include_str!("ui_notifications_vidage.lua");
 pub(crate) const MPH_PM_DONE: &str = "mouvements des absents laissés au jeu quand leur slot reste humain (protection des départs)";
@@ -769,6 +770,29 @@ pub fn patch_pause(src: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// What `ui_chat_joueurs.lua` wraps in ChatPanel.lua.
+pub(crate) const CHAT_JOUEURS_NAMES: [&str; 6] = [
+    "function IsFriendRequestValidPull(",
+    "function PopulatePlayerPull(",
+    "function TogglePlayerListPanel(",
+    "function UpdatePlayerEntry(",
+    "function BuildPlayerList(",
+    "Controls.PlayerListPanel:SetHide(",
+];
+
+/// ChatPanel.lua followed by `ui_chat_joueurs.lua`: the closed player list is no longer rebuilt on
+/// every map pin and pause, which read all the Steam friends for each player. Bug fix, no setting.
+pub fn patch_chat_joueurs(src: &[u8]) -> Result<Vec<u8>, String> {
+    let has = |pat: &str| src.windows(pat.len()).any(|w| w == pat.as_bytes());
+    if has("Civ6RolloverProxy (src/ui_chat_joueurs.lua)") {
+        return Err("déjà corrigé".into());
+    }
+    if let Some(missing) = CHAT_JOUEURS_NAMES.iter().find(|n| !has(n)) {
+        return Err(format!("{missing} introuvable"));
+    }
+    Ok(append_blocks(src, &[CHAT_JOUEURS_BLOCK]))
+}
+
 /// NotificationPanel.lua followed by `ui_notifications_vidage.lua`: emptying the panel no longer
 /// leaves entries of stacked notifications that point at destroyed controls. Bug fix, no setting.
 pub fn patch_notifications_vidage(src: &[u8]) -> Result<Vec<u8>, String> {
@@ -787,7 +811,7 @@ pub fn patch_notifications_vidage(src: &[u8]) -> Result<Vec<u8>, String> {
 pub(crate) type Fix = fn(&[u8]) -> Result<Vec<u8>, String>;
 
 /// Corrections appliquées dès que l'accroche Lua est posée : fichier, correction, journal.
-pub(crate) const FIXES: [(&str, Fix, &str); 15] = [
+pub(crate) const FIXES: [(&str, Fix, &str); 16] = [
     ("MPHOptions.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("VotePanel.lua", patch_popup_mph, POPUP_MPH_DONE),
     ("DiplomacyActionView.lua", patch_diplomacy_action_view, DIPLOMATIE_DONE),
@@ -803,6 +827,7 @@ pub(crate) const FIXES: [(&str, Fix, &str); 15] = [
     ("CivilopediaPage_GreatPerson.lua", patch_pedia_great_person, "effet d'Imhotep à la vitesse de la partie"),
     ("NotificationPanel.lua", patch_notifications_vidage, "piles de notifications vidées en entier"),
     ("MapPinPopup.lua", patch_map_pin_popup, "fenêtre d'épingle : Entrée valide sans finir le tour, clavier rendu à la fermeture"),
+    ("ChatPanel.lua", patch_chat_joueurs, "liste des joueurs du chat reconstruite seulement ouverte"),
 ];
 
 /// Les cadres que les calques de ui_boutons.xml reproduisent : sans eux, les boutons déplacés ne

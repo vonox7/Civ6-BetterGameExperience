@@ -86,6 +86,20 @@ mod priorites_regle;
 mod duree_guerre;
 #[path = "duree_guerre_regle.rs"]
 mod duree_guerre_regle;
+#[path = "remembered_map_mac.rs"]
+mod remembered_map;
+#[path = "remembered_map_rules.rs"]
+mod remembered_map_rules;
+#[path = "raid_trigger_mac.rs"]
+mod raid_trigger;
+#[path = "razed_city_mac.rs"]
+mod razed_city;
+#[path = "shared_sight_mac.rs"]
+mod shared_sight;
+#[path = "arithmetic_mac.rs"]
+mod arithmetic;
+#[path = "on_improvement_mac.rs"]
+mod on_improvement;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -143,8 +157,8 @@ mod numeros_serie;
 #[allow(dead_code)]
 mod numeros_serie_regle;
 
-#[path = "interdiction_recolte_mac.rs"]
-mod interdiction_recolte;
+#[path = "clearing_ban_mac.rs"]
+mod clearing_ban;
 #[path = "messages_retenus_mac.rs"]
 mod messages_retenus;
 
@@ -474,10 +488,10 @@ unsafe fn poser_essais(base: usize) {
         return;
     }
     if poses != version::POL_BITS {
-        log(&format!("correctifs à bit : posés : {poses} sur {} (macos_essai=off : ceux de MAC_SANS_ESSAI, ou interdiction_recolte=off)", version::POL_BITS));
+        log(&format!("fixes with a bit: {poses} of {} installed (clearing_ban=off, or macos_essai=off on an Intel Mac)", version::POL_BITS));
     }
     // Une ligne par correctif, séparées : les branches des portages se fusionnent sans conflit.
-    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 5] = [
+    let essais: [(&str, u32, unsafe fn(usize) -> Result<String, String>); 11] = [
         ("places libres", version::POL_BIT_PLACES_LIBRES, places_libres::installer),
 
         ("numéros de série", version::POL_BIT_NUMEROS_SERIE, numeros_serie::installer),
@@ -486,7 +500,20 @@ unsafe fn poser_essais(base: usize) {
 
         ("analyse des villes", version::POL_BIT_ANALYSE_VILLES, analyse_villes::installer),
 
-        ("ban on clearing", version::POL_BIT_INTERDICTION_RECOLTE, interdiction_recolte::installer),
+        ("ban on clearing", version::POL_BIT_CLEARING_BAN, clearing_ban::install),
+
+        ("remembered map", version::POL_BIT_LOADED_GAME, remembered_map::install),
+
+        ("trigger of a raid", version::POL_BIT_LOADED_GAME, raid_trigger::install),
+
+        ("razed city", version::POL_BIT_RAZED_CITY, razed_city::install),
+
+        ("shared sight", version::POL_BIT_SHARED_SIGHT, shared_sight::install),
+
+        ("on improvement", version::POL_BIT_ON_IMPROVEMENT, on_improvement::install),
+
+        // Last: the others compare code of the game with what they know.
+        ("arithmetic", version::POL_BIT_ARITHMETIC, arithmetic::install),
     ];
     for (nom, bit, installer) in essais {
         if poses & bit == 0 {

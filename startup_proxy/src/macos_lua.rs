@@ -113,6 +113,7 @@ unsafe extern "C" fn loadbuffer(l: *mut c_void, buff: *const c_char, size: usize
             }
             None => None,
         },
+        super::hotkeys::SCRIPT => super::hotkeys::patch(source).map(|t| (t, "hotkeys : world rankings, city-states and trade routes keys handled once (Better Spectator Mod)")),
         nom if super::bsm::concerne(&chunk, nom) => match super::bsm::lua(&chunk, nom, source) {
             Ok((t, quoi)) => Some((t, quoi)),
             Err(e) => {
