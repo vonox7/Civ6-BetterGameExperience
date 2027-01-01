@@ -1,7 +1,7 @@
 //! The raid of the free cities, Windows: see free_cities_raid_rules.rs. macOS: free_cities_raid_mac.rs.
 //!
-//! 1.0.12.74: `180198e40` begins the raid with the call `180198ee8` of `1804aff00`. For barbarians the game
-//! tries twice: `1800d90b3`, then the list (`1804ad170`), the wait (`1804806d0`) and `1800d9109`.
+//! 1.0.12.74: `1801acc50` begins the raid with the call `1801accf8` of `1804d0c20`. For barbarians the game
+//! tries twice: `1800e6593`, then the list (`1804cddb0`), the wait (`1804a16d0`) and `1800e65e9`.
 
 use crate::version::POL_BIT_FREE_CITIES_RAID;
 use crate::{detours, patch, pe, pol};
@@ -14,8 +14,8 @@ mod rules;
 const RAID: &str = "40 53 55 48 83 EC 38 83 79 24 FF 48 8B D9 48 63 EA 0F 85 ?? ?? ?? ?? 83 79 20 FF";
 const CALL: u32 = 0xA8;
 /// Barbarians, between the two tries: `cmp [rbx+120h], al`, out, the list, the pointer, its jobs, the wait.
-const AGAIN: &str = "38 83 20 01 00 00 0F 85 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 8B 89 48 02 00 00 E8";
-const OFFSETS: rules::Offsets = rules::Offsets { busy: 0x120, jobs: 0x248 };
+const AGAIN: &str = "38 83 20 01 00 00 0F 85 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 8B 89 50 02 00 00 E8";
+const OFFSETS: rules::Offsets = rules::Offsets { busy: 0x120, jobs: 0x250 };
 
 static START_AT: AtomicUsize = AtomicUsize::new(0);
 static TARGETS: AtomicUsize = AtomicUsize::new(0);
@@ -74,6 +74,6 @@ mod tests {
             return;
         };
         let image = pe::Image::file(&bytes).unwrap();
-        assert_eq!(places(&image), Ok([0x19_8ee8, 0x4a_ff00, 0x4a_d170, 0x48_06d0, 0xb1_39d0]));
+        assert_eq!(places(&image), Ok([0x1a_ccf8, 0x4d_0c20, 0x4c_ddb0, 0x4a_16d0, 0xb8_aa68]));
     }
 }
