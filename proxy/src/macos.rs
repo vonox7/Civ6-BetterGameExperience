@@ -96,8 +96,8 @@ mod raid_trigger;
 mod razed_city;
 #[path = "shared_sight_mac.rs"]
 mod shared_sight;
-#[path = "multiply_add_mac.rs"]
-mod multiply_add;
+#[path = "arithmetic_mac.rs"]
+mod arithmetic;
 #[path = "partie_chargee_mac.rs"]
 mod partie_chargee;
 #[path = "conversions_mac.rs"]
@@ -509,7 +509,7 @@ unsafe fn poser_essais(base: usize) {
         ("shared sight", version::POL_BIT_SHARED_SIGHT, shared_sight::install),
 
         // Last: the others compare code of the game with what they know.
-        ("multiply and add", version::POL_BIT_MULTIPLY_ADD, multiply_add::install),
+        ("arithmetic", version::POL_BIT_ARITHMETIC, arithmetic::install),
     ];
     for (nom, bit, installer) in essais {
         if poses & bit == 0 {

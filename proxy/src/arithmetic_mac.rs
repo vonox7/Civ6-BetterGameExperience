@@ -1,23 +1,26 @@
-//! Multiply and add, Apple silicon: the results of a PC. POL fix with its own bit
-//! (`POL_BIT_MULTIPLY_ADD`, version.rs), so only when every player has it.
+//! Arithmetic, Apple silicon: the results of a PC. POL fix with its own bit (`POL_BIT_ARITHMETIC`,
+//! version.rs), so only when every player has it. Two things come out differently, in the last digit:
 //!
-//! `a * b + c` is two instructions on a PC, and the product is rounded before the sum. On Apple silicon the
-//! compiler makes it one instruction that rounds once, at the end. The game often cuts the result down to a
-//! whole number, and then the last digit decides: 150 less 22 % is 117 on a PC and 116 here. The game has 115
-//! of these, among them in war weariness, the strength of units, tourism between eras, and the noise that
-//! makes maps.
+//! - **`a * b + c`** is two instructions on a PC, and the product is rounded before the sum. On Apple silicon
+//!   the compiler makes it one instruction that rounds once, at the end. The game has 115 of these, among them
+//!   in the noise that makes maps, in war weariness and in the strength of units.
+//! - **`powf`, `expf`, `logf`** of Windows give the exact result, rounded. Those of macOS miss it at times:
+//!   `0.97 ^ 10`, from the AI's rating of a military operation. The game calls them in 12 places.
 //!
-//! Each of them (GameCore_XP2 of Civ6 Aspyr 1.4.6, arm64) becomes a jump to a short piece of code that
-//! multiplies, then adds, and jumps back. The pieces read the active fixes from the loader
-//! (`BgdPolBitsAddress`); without the bit they do as before. PCs and Intel Macs have no such instruction in
-//! the game, need nothing and announce the bit.
+//! The game often cuts a result down to a whole number, and then the last digit can decide.
+//!
+//! GameCore_XP2 of Civ6 Aspyr 1.4.6, arm64: each of the 115 instructions becomes a jump to a short piece of
+//! code that multiplies, then adds, and jumps back; the three functions are replaced where the game jumps to
+//! them. The active fixes are read from the loader (`BgdPolBitsAddress`); without the bit all is as before.
+//! Windows needs nothing and announces the bit. Not on Intel Macs: with one in the game it is off for everyone.
 
 use super::patch;
-use super::version::POL_BIT_MULTIPLY_ADD;
+use super::version::POL_BIT_ARITHMETIC;
 use std::ffi::{c_char, c_void};
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
-/// Where the code is, as address in the image, its size, the number of these instructions, and FNV-1a 64 of their
-/// places and words.
+/// Where the code is, as address in the image, and its size. The number of these instructions, and FNV-1a 64
+/// of their places and words.
 const CODE: (usize, usize) = (0xcb8, 0xfc_86f0);
 const COUNT: usize = 115;
 const HASH: u64 = 0x42aa_7677_363b_459d;
@@ -68,7 +71,7 @@ fn piece(site: usize, word: u32, at: usize, flags: usize) -> Option<[u32; PIECE]
         0xf900_0bf0,                                                    // str x16, [sp, #16]
         load,                                                           // ldr x16, flags
         0xb940_0210,                                                    // ldr w16, [x16]
-        0x3600_0000 | POL_BIT_MULTIPLY_ADD.trailing_zeros() << 19 | 4 << 5 | 16, // tbz w16, #bit, four instructions on
+        0x3600_0000 | POL_BIT_ARITHMETIC.trailing_zeros() << 19 | 4 << 5 | 16, // tbz w16, #bit, four instructions on
         multiply,
         add,
         0x1400_0002, // over the next
@@ -79,10 +82,46 @@ fn piece(site: usize, word: u32, at: usize, flags: usize) -> Option<[u32; PIECE]
     ])
 }
 
+/// Where the game jumps to the three functions, and the words there.
+const FUNCTIONS: [(usize, [u32; 3], *const ()); 3] = [
+    (0xfc_a740, [0xd000_1e10, 0xf946_7a10, 0xd61f_0200], power as *const ()),
+    (0xfc_a68c, [0xd000_1e10, 0xf946_3e10, 0xd61f_0200], exponential as *const ()),
+    (0xfc_a6c8, [0xd000_1e10, 0xf946_5210, 0xd61f_0200], logarithm as *const ()),
+];
+/// Words of the jump to one of them.
+const FAR: usize = 4;
+
+/// The address the loader gave.
+static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+fn like_a_pc() -> bool {
+    let at = ACTIVE.load(Ordering::Relaxed) as *const AtomicU32;
+    !at.is_null() && unsafe { &*at }.load(Ordering::Relaxed) & POL_BIT_ARITHMETIC != 0
+}
+
+mod system {
+    extern "C" {
+        pub fn powf(x: f32, y: f32) -> f32;
+        pub fn expf(x: f32) -> f32;
+        pub fn logf(x: f32) -> f32;
+    }
+}
+
+// With twice the digits, then rounded: compared with a PC (ucrtbase 10.0.20348) for the values of the game.
+extern "C" fn power(x: f32, y: f32) -> f32 {
+    if like_a_pc() { (x as f64).powf(y as f64) as f32 } else { unsafe { system::powf(x, y) } }
+}
+extern "C" fn exponential(x: f32) -> f32 {
+    if like_a_pc() { (x as f64).exp() as f32 } else { unsafe { system::expf(x) } }
+}
+extern "C" fn logarithm(x: f32) -> f32 {
+    if like_a_pc() { (x as f64).ln() as f32 } else { unsafe { system::logf(x) } }
+}
+
 /// After the other fixes: some of them compare the code of a function with what they know. Before the game runs it.
 pub unsafe fn install(base: usize) -> Result<String, String> {
     if cfg!(target_arch = "x86_64") {
-        return Ok("nothing to do on Intel".into());
+        return Err("not on Intel Macs".into());
     }
     extern "C" {
         fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
@@ -97,8 +136,14 @@ pub unsafe fn install(base: usize) -> Result<String, String> {
     if places.len() != COUNT || hash(&places) != HASH {
         return Err(format!("unexpected GameCore ({} instructions), not installed", places.len()));
     }
+    for (at, words, _) in &FUNCTIONS {
+        if std::ptr::read((base + at) as *const [u32; 3]) != *words {
+            return Err(format!("unexpected GameCore ({at:#x}), not installed"));
+        }
+    }
+    ACTIVE.store(flags, Ordering::Relaxed);
     // The page is filled once its address is known: the pieces jump relative to it.
-    let page = patch::executable_near(&vec![0; 8 + COUNT * PIECE * 4], base + CODE.0 + CODE.1 / 2, 100 << 20)?;
+    let page = patch::executable_near(&vec![0; 8 + (COUNT * PIECE + FUNCTIONS.len() * FAR) * 4], base + CODE.0 + CODE.1 / 2, 100 << 20)?;
     let mut bytes = (flags as u64).to_le_bytes().to_vec();
     let mut jumps = Vec::new();
     for (i, (place, word)) in places.iter().enumerate() {
@@ -106,12 +151,17 @@ pub unsafe fn install(base: usize) -> Result<String, String> {
         bytes.extend(piece(site, *word, at, page).ok_or("out of reach, not installed")?.iter().flat_map(|w| w.to_le_bytes()));
         jumps.push((site, patch::branche(site, at).ok_or("out of reach, not installed")?));
     }
+    for (i, (site, _, function)) in FUNCTIONS.iter().enumerate() {
+        let (site, at) = (base + site, page + 8 + (COUNT * PIECE + i * FAR) * 4);
+        bytes.extend(patch::relais(&[], *function as usize));
+        jumps.push((site, patch::branche(site, at).ok_or("out of reach, not installed")?));
+    }
     patch::write_code(page, &bytes)?;
     let mut method = "";
     for (site, jump) in jumps {
         method = patch::write_code(site, &jump)?;
     }
-    Ok(format!("{COUNT} instructions in two steps, as on a PC ({method})"))
+    Ok(format!("as on a PC, {COUNT} instructions and {} functions ({method})", FUNCTIONS.len()))
 }
 
 #[cfg(test)]
@@ -127,13 +177,29 @@ mod tests {
         let code: Vec<u32> = arm[CODE.0..CODE.0 + CODE.1].chunks_exact(4).map(|w| u32::from_le_bytes(w.try_into().unwrap())).collect();
         let places = places(&code);
         assert_eq!((places.len(), hash(&places)), (COUNT, HASH), "{:#x}", hash(&places));
+        for (at, words, _) in &FUNCTIONS {
+            let found = [0, 4, 8].map(|i| u32::from_le_bytes(arm[at + i..at + i + 4].try_into().unwrap()));
+            assert_eq!(found, *words, "{at:#x}");
+        }
+    }
+
+    /// Results of a PC, and the one macOS gives for the first.
+    #[test]
+    fn functions_follow_the_bit() {
+        static FLAGS: AtomicU32 = AtomicU32::new(0);
+        ACTIVE.store(&FLAGS as *const _ as usize, Ordering::Relaxed);
+        assert_eq!(power(0.97, 10.0).to_bits(), unsafe { system::powf(0.97, 10.0) }.to_bits());
+        FLAGS.store(POL_BIT_ARITHMETIC, Ordering::Relaxed);
+        assert_eq!(power(0.97, 10.0).to_bits(), 1_060_947_928);
+        assert_eq!(exponential((143 - 2048) as f32 / 256.0).to_bits(), 974_765_225);
+        assert_eq!(logarithm(1.0), 0.0);
     }
 
     /// The pieces run as code: a PC's result with the bit, the game's without.
     #[test]
     #[cfg(target_arch = "aarch64")]
     fn pieces_follow_the_bit() {
-        static FLAGS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        static FLAGS: AtomicU32 = AtomicU32::new(0);
         const RET: u32 = 0xd65f_03c0;
         // Of s0, s1, s2 into s0: fmadd, fmsub, fnmadd, fnmsub.
         let all: [(u32, fn(f32, f32, f32) -> [f32; 2]); 4] = [
@@ -158,8 +224,8 @@ mod tests {
             for n in 0..200 {
                 let (n, m, a) = (n as f32, -0.01f32, 1.0f32);
                 let [one, two] = expected(n, m, a);
-                for (bits, answer) in [(0, one), (!POL_BIT_MULTIPLY_ADD, one), (POL_BIT_MULTIPLY_ADD, two)] {
-                    FLAGS.store(bits, std::sync::atomic::Ordering::Relaxed);
+                for (bits, answer) in [(0, one), (!POL_BIT_ARITHMETIC, one), (POL_BIT_ARITHMETIC, two)] {
+                    FLAGS.store(bits, Ordering::Relaxed);
                     assert_eq!(f(n, m, a), answer, "{word:#x} {n}");
                 }
                 different += (one != two) as u32;

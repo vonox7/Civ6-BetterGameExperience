@@ -102,7 +102,7 @@ pub(crate) fn poses() -> u32 {
 /// The same as `BgdPolBits`, for code in assembly.
 static ACTIVE: AtomicU32 = AtomicU32::new(0);
 
-/// Read once by the GameCore proxy: where `ACTIVE` is (multiply_add_mac.rs).
+/// Read once by the GameCore proxy: where `ACTIVE` is (arithmetic_mac.rs).
 #[no_mangle]
 pub extern "C" fn BgdPolBitsAddress() -> *const AtomicU32 {
     &ACTIVE

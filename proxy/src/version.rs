@@ -38,8 +38,8 @@ pub const POL_BIT_RAZED_CITY: u32 = 1 << 8;
 pub const POL_BIT_FREE_CITY_PRESSURE: u32 = 1 << 9;
 /// proxy/src/shared_sight.rs, shared_sight_mac.rs: a war takes back all the sight that was shared.
 pub const POL_BIT_SHARED_SIGHT: u32 = 1 << 10;
-/// proxy/src/multiply_add_mac.rs: Apple silicon calculates as a PC, which needs nothing for it.
-pub const POL_BIT_MULTIPLY_ADD: u32 = 1 << 11;
+/// proxy/src/arithmetic_mac.rs: Apple silicon calculates as a PC, which needs nothing for it.
+pub const POL_BIT_ARITHMETIC: u32 = 1 << 11;
 
 /// Les bits de ce portage. Windows a tous ces correctifs. Le Mac a ceux de ses portages (`*_mac.rs` du
 /// proxy, `macos_*.rs` du proxy de démarrage) ; il pose et annonce ceux de `MAC_SANS_ESSAI`
@@ -53,7 +53,7 @@ pub const POL_BITS: u32 =
     | POL_BIT_RAZED_CITY
     | POL_BIT_FREE_CITY_PRESSURE
     | POL_BIT_SHARED_SIGHT
-    | POL_BIT_MULTIPLY_ADD;
+    | POL_BIT_ARITHMETIC;
 
 /// The bits a PC installs and announces with this version of the game. The functions of the newer
 /// fixes were only looked for in 1.0.12.74: another version keeps the older fixes and does without
@@ -72,7 +72,7 @@ pub const POL_BITS: u32 = MAC_PLACES_LIBRES | MAC_NUMEROS_SERIE | MAC_ECOUTEURS_
     | POL_BIT_RAZED_CITY
     | POL_BIT_FREE_CITY_PRESSURE
     | POL_BIT_SHARED_SIGHT
-    | POL_BIT_MULTIPLY_ADD;
+    | POL_BIT_ARITHMETIC;
 
 /// L'interrupteur des portages Mac : les bits des correctifs que le Mac pose et annonce sans réglage.
 /// En arm64, tous depuis le 2026-12-29, après des parties entre Mac, pas encore avec un PC
