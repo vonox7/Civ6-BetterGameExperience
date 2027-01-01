@@ -100,6 +100,8 @@ mod shared_sight;
 mod arithmetic;
 #[path = "conversion_probe_mac.rs"]
 mod conversion_probe;
+#[path = "recruit_probe_mac.rs"]
+mod recruit_probe;
 #[path = "on_improvement_mac.rs"]
 mod on_improvement;
 #[path = "leftover_plans_mac.rs"]
@@ -443,6 +445,7 @@ unsafe fn poser_correctifs() {
         Err(e) => log(&format!("avancement : {e}")),
     }
     // Testbed.
+    log(&format!("recruit probe: {:?}", recruit_probe::install(base)));
     match conversion_probe::install(base) {
         Ok(m) => log(&format!("conversion probe: {m}")),
         Err(e) => log(&format!("conversion probe: {e}, not installed")),
