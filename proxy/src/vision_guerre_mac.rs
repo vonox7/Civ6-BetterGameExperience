@@ -182,7 +182,17 @@ fn appels_pour_vider(compteur: u32) -> u32 {
     compteur.clamp(1, MAX_JOUEURS)
 }
 
+/// Both hooks are in place.
+pub fn installed() -> bool {
+    POSES.load(Ordering::Relaxed)
+}
+
+/// Peace gives back the sharing of sight, both layers of it (shared_sight_mac.rs).
 unsafe extern "C" fn retrait_hook(gestionnaire: usize, joueur: u32, retire: u32) -> u64 {
+    super::shared_sight::around_free(gestionnaire, joueur, retire, || retirer(gestionnaire, joueur, retire))
+}
+
+unsafe fn retirer(gestionnaire: usize, joueur: u32, retire: u32) -> u64 {
     let orig: RetraitFn = std::mem::transmute(T_RETRAIT.load(Ordering::Acquire));
     if !actif() {
         return orig(gestionnaire, joueur, retire);
@@ -232,7 +242,7 @@ unsafe fn reparer() {
                 continue;
             }
             for _ in 0..appels_pour_vider(n) {
-                retrait(gestionnaire, joueur, autre);
+                super::shared_sight::around_free(gestionnaire, joueur, autre, || retrait(gestionnaire, joueur, autre));
             }
             retirees.push((joueur, autre, n));
         }

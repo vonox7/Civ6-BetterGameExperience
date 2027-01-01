@@ -1,8 +1,9 @@
 //! Sight that a war leaves behind: see shared_sight_rules.rs. POL fix with its own bit
 //! (`POL_BIT_SHARED_SIGHT`, version.rs), so only when every player has it. Windows: shared_sight.rs.
 //!
-//! GameCore_XP2 of Civ6 Aspyr 1.4.6 (arm64 / x86_64): block `0xa87b74` / `0xa8c920`, free again `0xa87d60` /
-//! `0xa8cb20`, shares `0xa7e568` / `0xa825b0`, blocked `0xa7e998` / `0xa829a0`, layer `0xa7d690` / `0xa81680`.
+//! Peace frees the sharing in a function that vision_guerre_mac.rs hooks already: it calls `around_free`.
+//!
+//! GameCore_XP2 of Civ6 Aspyr 1.4.6 (arm64 / x86_64): block `0xa87b74` / `0xa8c920`, shares `0xa7e568` / `0xa825b0`, blocked `0xa7e998` / `0xa829a0`, layer `0xa7d690` / `0xa81680`.
 
 use super::journal::log;
 use super::version::POL_BIT_SHARED_SIGHT;
@@ -20,16 +21,15 @@ struct Function {
     hash: u64,
 }
 struct Functions {
-    /// Block, free, shares, blocked, layer.
-    all: [Function; 5],
-    /// Whole instructions of the first two copied into the trampolines, none relative.
+    /// Block, shares, blocked, layer.
+    all: [Function; 4],
+    /// Whole instructions of the first copied into the trampoline, none relative.
     prologue: usize,
 }
 #[allow(dead_code)]
 const ARM: Functions = Functions {
     all: [
         Function { at: 0xa8_7b74, size: 0x1ec, hash: 0x958f_86e1_07ad_75b7 },
-        Function { at: 0xa8_7d60, size: 0x410, hash: 0xb47d_7308_b42d_d254 },
         Function { at: 0xa7_e568, size: 0x94, hash: 0x87d2_eb04_0c50_c926 },
         Function { at: 0xa7_e998, size: 0x8c, hash: 0x3c61_affe_dfd9_fdc1 },
         Function { at: 0xa7_d690, size: 0x240, hash: 0xd4e3_f751_4a8a_b3eb },
@@ -40,7 +40,6 @@ const ARM: Functions = Functions {
 const X86: Functions = Functions {
     all: [
         Function { at: 0xa8_c920, size: 0x200, hash: 0x3a29_c8a7_d1ea_39aa },
-        Function { at: 0xa8_cb20, size: 0x480, hash: 0x4575_d859_ca49_4ceb },
         Function { at: 0xa8_25b0, size: 0x70, hash: 0xb02a_43b6_1912_9a25 },
         Function { at: 0xa8_29a0, size: 0x80, hash: 0x12f7_4e7b_bb70_d4cd },
         Function { at: 0xa8_1680, size: 0x260, hash: 0xbf1d_677a_f4a4_9469 },
@@ -50,15 +49,13 @@ const X86: Functions = Functions {
 const GAME_FUNCTIONS: Functions = if cfg!(target_arch = "x86_64") { X86 } else { ARM };
 
 static BLOCK_NEXT: AtomicUsize = AtomicUsize::new(0);
-static FREE_NEXT: AtomicUsize = AtomicUsize::new(0);
 static GAME: OnceLock<rules::Game> = OnceLock::new();
 
 type Change = unsafe extern "C" fn(usize, u32, u32) -> usize;
 
-unsafe fn around(next: &AtomicUsize, manager: usize, from: u32, to: u32) -> usize {
-    let next: Change = std::mem::transmute(next.load(Ordering::Acquire));
-    let Some(game) = GAME.get() else { return next(manager, from, to) };
-    let (answer, text) = rules::around(game, manager, from, to, pol::bit(POL_BIT_SHARED_SIGHT), || next(manager, from, to));
+unsafe fn around(manager: usize, from: u32, to: u32, next: impl FnOnce() -> usize) -> usize {
+    let Some(game) = GAME.get() else { return next() };
+    let (answer, text) = rules::around(game, manager, from, to, pol::bit(POL_BIT_SHARED_SIGHT), next);
     if let Some(t) = text {
         log(&t);
     }
@@ -66,23 +63,28 @@ unsafe fn around(next: &AtomicUsize, manager: usize, from: u32, to: u32) -> usiz
 }
 
 unsafe extern "C" fn on_block(manager: usize, from: u32, to: u32) -> usize {
-    around(&BLOCK_NEXT, manager, from, to)
+    let next: Change = std::mem::transmute(BLOCK_NEXT.load(Ordering::Acquire));
+    around(manager, from, to, || next(manager, from, to))
 }
 
-unsafe extern "C" fn on_free(manager: usize, from: u32, to: u32) -> usize {
-    around(&FREE_NEXT, manager, from, to)
+/// Around what frees the sharing of `from` with `to` again.
+pub unsafe fn around_free(manager: usize, from: u32, to: u32, next: impl FnOnce() -> u64) -> u64 {
+    around(manager, from, to, || next() as usize) as u64
 }
 
 pub unsafe fn install(base: usize) -> Result<String, String> {
+    if !super::vision_guerre::installed() {
+        return Err("the war suspension is not hooked, not installed".into());
+    }
     for f in &GAME_FUNCTIONS.all {
         if fnv(std::slice::from_raw_parts((base + f.at) as *const u8, f.size)) != f.hash {
             return Err(format!("unexpected GameCore ({:#x}), not installed", f.at));
         }
     }
-    let [block, free, shares, blocked, layer] = GAME_FUNCTIONS.all.each_ref().map(|f| base + f.at);
+    let [block, shares, blocked, layer] = GAME_FUNCTIONS.all.each_ref().map(|f| base + f.at);
+    let how = patch::hook_with_trampoline_publie(block, GAME_FUNCTIONS.prologue, on_block as *const () as usize, &BLOCK_NEXT)?;
     let _ = GAME.set(rules::Game { shares: std::mem::transmute(shares), blocked: std::mem::transmute(blocked), layer: std::mem::transmute(layer) });
-    patch::hook_with_trampoline_publie(block, GAME_FUNCTIONS.prologue, on_block as *const () as usize, &BLOCK_NEXT)?;
-    patch::hook_with_trampoline_publie(free, GAME_FUNCTIONS.prologue, on_free as *const () as usize, &FREE_NEXT).map(str::to_string)
+    Ok(how.to_string())
 }
 
 fn fnv(bytes: &[u8]) -> u64 {
@@ -105,9 +107,8 @@ mod tests {
                 assert_eq!(fnv(&slice[f.at..f.at + f.size]), f.hash, "{:#x}", f.at);
             }
         }
-        // The copied prologues end before `cmpl $0x3f, %edx`.
-        for f in &X86.all[..2] {
-            assert_eq!(x86[f.at + X86.prologue..f.at + X86.prologue + 3], [0x83, 0xfa, 0x3f]);
-        }
+        // The copied prologue ends before `cmpl $0x3f, %edx`.
+        let end = X86.all[0].at + X86.prologue;
+        assert_eq!(x86[end..end + 3], [0x83, 0xfa, 0x3f]);
     }
 }

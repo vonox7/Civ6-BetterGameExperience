@@ -180,7 +180,17 @@ fn appels_pour_vider(compteur: u32) -> u32 {
 
 // ------------------------------------------------------------------ détours
 
+/// Both hooks are in place.
+pub fn installed() -> bool {
+    BASE.load(Ordering::Relaxed) != 0
+}
+
+/// Peace gives back the sharing of sight, both layers of it (shared_sight.rs).
 unsafe extern "system-unwind" fn retrait_hook(gestionnaire: usize, joueur: u32, retire: u32) -> u64 {
+    crate::shared_sight::around_free(gestionnaire, joueur, retire, || retirer(gestionnaire, joueur, retire))
+}
+
+unsafe fn retirer(gestionnaire: usize, joueur: u32, retire: u32) -> u64 {
     let orig: RetraitFn = std::mem::transmute(TRAMPS[0].load(Ordering::Relaxed));
     if !actif() {
         return orig(gestionnaire, joueur, retire);
@@ -229,7 +239,7 @@ unsafe fn reparer() {
                 continue;
             }
             for _ in 0..appels_pour_vider(n) {
-                retrait(gestionnaire, joueur, autre);
+                crate::shared_sight::around_free(gestionnaire, joueur, autre, || retrait(gestionnaire, joueur, autre));
             }
             retirees.push((joueur, autre, n));
         }
