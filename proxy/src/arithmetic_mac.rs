@@ -1,5 +1,5 @@
 //! Arithmetic, Apple silicon: the results of a PC. POL fix with its own bit (`POL_BIT_ARITHMETIC`,
-//! version.rs), so only when every player has it. Two things come out differently, in the last digit:
+//! version.rs), so only when every player has it. Two things come out differently in the last digit:
 //!
 //! - **`a * b + c`** is two instructions on a PC, and the product is rounded before the sum. On Apple silicon
 //!   the compiler makes it one instruction that rounds once, at the end. The game has 115 of these, among them
@@ -9,9 +9,14 @@
 //!
 //! The game often cuts a result down to a whole number, and then the last digit can decide.
 //!
+//! And one comes out quite differently: **a division by zero, cut down to a whole number**. On a PC that is the
+//! smallest number there is, on Apple silicon the largest (or 0, for 0 / 0). Seen: once every city an AI knows
+//! has its religion, it divides its religious targets by 0 other cities, and only on the Mac missionaries, gurus
+//! and holy sites got up to 21 points more: another order in a city, and repairs.
+//!
 //! GameCore_XP2 of Civ6 Aspyr 1.4.6, arm64: each of the 115 instructions becomes a jump to a short piece of
 //! code that multiplies, then adds, and jumps back; the three functions are replaced where the game jumps to
-//! them. The active fixes are read from the loader (`BgdPolBitsAddress`); without the bit all is as before.
+//! them, and the same for the 30 places that make a whole number of a division. The active fixes are read from the loader (`BgdPolBitsAddress`); without the bit all is as before.
 //! Windows needs nothing and announces the bit. Not on Intel Macs: with one in the game it is off for everyone.
 
 use super::patch;
@@ -38,6 +43,15 @@ const PLACES: [u32; COUNT] = [
     0xc14330, 0xc14414, 0xc1467c, 0xc147ec, 0xc147f4,
 ];
 const HASH: u64 = 0x42aa_7677_363b_459d;
+/// Where a whole number with a sign is made of a division, and the hash as above.
+const DIVIDED: usize = 30;
+#[rustfmt::skip]
+const DIVISIONS: [u32; DIVIDED] = [
+    0x296c50, 0x2d0068, 0x4a42f4, 0x4f6300, 0x57c640, 0x58271c, 0x5ad804, 0x5f6794, 0x5f76cc, 0x66790c,
+    0x6a429c, 0x6a70c8, 0x6ae6f0, 0x6b3290, 0x6f29d8, 0x71aa84, 0x884f5c, 0x884f70, 0xa2d6d8, 0xaa2b88,
+    0xae1078, 0xae4bc4, 0xaf3f28, 0xaf3f88, 0xb298b8, 0xbf225c, 0xbf957c, 0xbf95ac, 0xc0cbe0, 0xc769e4,
+];
+const DIVISIONS_HASH: u64 = 0xa3ea_6de2_8bd2_f7f0;
 /// Words of a piece.
 const PIECE: usize = 12;
 
@@ -47,9 +61,15 @@ fn fused(word: u32) -> bool {
     word & 0xff80_0000 == 0x1f00_0000
 }
 
-/// The places, with the words that stand there.
-fn places(read: impl Fn(usize) -> u32) -> Vec<(usize, u32)> {
-    PLACES.iter().map(|&at| (at as usize, read(at as usize))).collect()
+/// `fcvtns`, `fcvtps`, `fcvtms`, `fcvtzs`, `fcvtas`, of one or two words' width into a register of one.
+#[cfg(test)]
+fn whole(word: u32) -> bool {
+    matches!(word & 0xffbf_fc00, 0x1e20_0000 | 0x1e28_0000 | 0x1e30_0000 | 0x1e38_0000 | 0x1e24_0000)
+}
+
+/// The places of `list`, with the words that stand there.
+fn places(list: &[u32], read: impl Fn(usize) -> u32) -> Vec<(usize, u32)> {
+    list.iter().map(|&at| (at as usize, read(at as usize))).collect()
 }
 
 fn hash(places: &[(usize, u32)]) -> u64 {
@@ -94,6 +114,32 @@ fn piece(site: usize, word: u32, at: usize, flags: usize) -> Option<[u32; PIECE]
         word,
         0xf940_0bf0,                                 // ldr x16, [sp, #16]
         0x3cc0_0400 | 160 << 12 | 31 << 5 | spare,   // ldr q<spare>, [sp], #160
+        u32::from_le_bytes(patch::branche(at + 4 * 11, site + 4)?),
+    ])
+}
+
+/// The same for an instruction that makes a whole number: of infinity and of 0 / 0 the one of a PC.
+fn whole_piece(site: usize, word: u32, at: usize, flags: usize) -> Option<[u32; PIECE]> {
+    let (to, from, wide) = (word & 31, word >> 5 & 31, word & 0x0040_0000 != 0);
+    let load = 0x5800_0000 | ((((flags as i64 - (at + 8) as i64) >> 2) as u32 & 0x7_ffff) << 5) | 16;
+    // The exponent of the number; all ones: infinity or no number.
+    let exponent = if wide {
+        [0x9e66_0010 | from << 5, 0xd374_fa10, 0xd240_2a10] // fmov x16, d ; ubfx x16, x16, #52, #11 ; eor x16, x16, #0x7ff
+    } else {
+        [0x1e26_0010 | from << 5, 0x5317_7a10, 0x5200_1e10] // fmov w16, s ; ubfx w16, w16, #23, #8 ; eor w16, w16, #0xff
+    };
+    Some([
+        0xf800_0c00 | (-160i32 as u32 & 0x1ff) << 12 | 31 << 5 | 16, // str x16, [sp, #-160]!
+        word,
+        load,                                                                  // ldr x16, flags
+        0xb940_0210,                                                           // ldr w16, [x16]
+        0x3600_0000 | POL_BIT_ARITHMETIC.trailing_zeros() << 19 | 6 << 5 | 16, // tbz w16, #bit, to the end
+        exponent[0],
+        exponent[1],
+        exponent[2],
+        0xb500_0000 | 2 << 5 | 16,                 // cbnz x16, over the next
+        0x52b0_0000 | to,                          // mov w<to>, #0x80000000
+        0xf840_0400 | 160 << 12 | 31 << 5 | 16,    // ldr x16, [sp], #160
         u32::from_le_bytes(patch::branche(at + 4 * 11, site + 4)?),
     ])
 }
@@ -148,8 +194,9 @@ pub unsafe fn install(base: usize) -> Result<String, String> {
         return Err("the loader does not say where the active fixes are, not installed".into());
     }
     let flags = std::mem::transmute::<*mut c_void, extern "C" fn() -> usize>(address)();
-    let places = places(|at| std::ptr::read((base + at) as *const u32));
-    if hash(&places) != HASH {
+    let read = |at| std::ptr::read((base + at) as *const u32);
+    let (places, divisions) = (places(&PLACES, read), places(&DIVISIONS, read));
+    if hash(&places) != HASH || hash(&divisions) != DIVISIONS_HASH {
         return Err("unexpected GameCore, not installed".into());
     }
     for (at, words, _) in &FUNCTIONS {
@@ -159,16 +206,17 @@ pub unsafe fn install(base: usize) -> Result<String, String> {
     }
     ACTIVE.store(flags, Ordering::Relaxed);
     // The page is filled once its address is known: the pieces jump relative to it.
-    let page = patch::executable_near(&vec![0; 8 + (COUNT * PIECE + FUNCTIONS.len() * FAR) * 4], base + PLACES[COUNT / 2] as usize, 100 << 20)?;
+    let page = patch::executable_near(&vec![0; 8 + ((COUNT + DIVIDED) * PIECE + FUNCTIONS.len() * FAR) * 4], base + PLACES[COUNT / 2] as usize, 100 << 20)?;
     let mut bytes = (flags as u64).to_le_bytes().to_vec();
     let mut jumps = Vec::new();
-    for (i, (place, word)) in places.iter().enumerate() {
+    for (i, (place, word)) in places.iter().chain(&divisions).enumerate() {
         let (site, at) = (base + place, page + 8 + i * PIECE * 4);
+        let piece = if i < COUNT { piece } else { whole_piece };
         bytes.extend(piece(site, *word, at, page).ok_or("out of reach, not installed")?.iter().flat_map(|w| w.to_le_bytes()));
         jumps.push((site, patch::branche(site, at).ok_or("out of reach, not installed")?));
     }
     for (i, (site, _, function)) in FUNCTIONS.iter().enumerate() {
-        let (site, at) = (base + site, page + 8 + (COUNT * PIECE + i * FAR) * 4);
+        let (site, at) = (base + site, page + 8 + ((COUNT + DIVIDED) * PIECE + i * FAR) * 4);
         bytes.extend(patch::relais(&[], *function as usize));
         jumps.push((site, patch::branche(site, at).ok_or("out of reach, not installed")?));
     }
@@ -177,7 +225,7 @@ pub unsafe fn install(base: usize) -> Result<String, String> {
     for (site, jump) in jumps {
         method = patch::write_code(site, &jump)?;
     }
-    Ok(format!("as on a PC, {COUNT} instructions and {} functions ({method})", FUNCTIONS.len()))
+    Ok(format!("as on a PC, {COUNT} sums, {DIVIDED} divisions and {} functions ({method})", FUNCTIONS.len()))
 }
 
 #[cfg(test)]
@@ -193,8 +241,11 @@ mod tests {
         let word = |at: usize| u32::from_le_bytes(arm[at..at + 4].try_into().unwrap());
         // All of them: the code of the image, searched.
         let found: Vec<_> = (0xcb8..0xfc_93a8).step_by(4).map(|at| (at, word(at))).filter(|(_, w)| fused(*w)).collect();
-        assert_eq!(found, places(word));
+        assert_eq!(found, places(&PLACES, word));
         assert_eq!(hash(&found), HASH, "{:#x}", hash(&found));
+        let divisions = places(&DIVISIONS, word);
+        assert!(divisions.iter().all(|(_, w)| whole(*w)));
+        assert_eq!(hash(&divisions), DIVISIONS_HASH, "{:#x}", hash(&divisions));
         for (at, words, _) in &FUNCTIONS {
             let found = [0, 4, 8].map(|i| u32::from_le_bytes(arm[at + i..at + i + 4].try_into().unwrap()));
             assert_eq!(found, *words, "{at:#x}");
@@ -252,5 +303,34 @@ mod tests {
         }
         // The same with two words' width: 0.1 * 10 - 1 is 0 only when the product is rounded.
         assert_eq!(two_steps(0x1f41_0800, 3), [0x1e61_0803, 0x1e62_2860]);
+    }
+
+    /// A division by zero as a whole number: a PC's with the bit, the game's without. All others stay.
+    #[test]
+    #[cfg(target_arch = "aarch64")]
+    fn whole_numbers_follow_the_bit() {
+        static FLAGS: AtomicU32 = AtomicU32::new(0);
+        const RET: u32 = 0xd65f_03c0;
+        let code = |word: u32| unsafe {
+            let page = patch::executable_near(&[0; 128], whole_numbers_follow_the_bit as *const () as usize, 100 << 20).unwrap();
+            let site = page + 96;
+            let mut bytes = (&FLAGS as *const _ as u64).to_le_bytes().to_vec();
+            bytes.extend(whole_piece(site, word, page + 8, page).unwrap().iter().flat_map(|w| w.to_le_bytes()));
+            bytes.resize(96, 0);
+            bytes.extend(patch::branche(site, page + 8).unwrap());
+            bytes.extend(RET.to_le_bytes());
+            patch::write_code(page, &bytes).unwrap();
+            site
+        };
+        // fcvtms w0, s0 ; fcvtzs w0, d0
+        let short: extern "C" fn(f32) -> i32 = unsafe { std::mem::transmute(code(0x1e30_0000)) };
+        let wide: extern "C" fn(f64) -> i32 = unsafe { std::mem::transmute(code(0x1e78_0000)) };
+        let zero = std::hint::black_box(0.0f32);
+        for (x, apple, pc) in [(10.0 / zero, i32::MAX, i32::MIN), (zero / zero, 0, i32::MIN), (-10.0 / zero, i32::MIN, i32::MIN), (-7.0, -7, -7), (0.0, 0, 0), (1e9, 1_000_000_000, 1_000_000_000)] {
+            for (bits, answer) in [(0, apple), (!POL_BIT_ARITHMETIC, apple), (POL_BIT_ARITHMETIC, pc)] {
+                FLAGS.store(bits, Ordering::Relaxed);
+                assert_eq!((short(x), wide(x as f64)), (answer, answer), "{x} {bits:#x}");
+            }
+        }
     }
 }
