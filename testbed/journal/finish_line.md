@@ -61,12 +61,13 @@ f20 a,b 201 save=ai10_t150 do=rejoin@160+conquer@170
 - The other places that start an operation without a second try (`0xe100`, `0xe320`, `0x5aae4`, `0x3469e4`, `0x81f870`) were not looked at.
 - **Left over in `r5` and `r6`:** a return on the turn of the congress (101): 7 archives repaired, all AI data of the two seats people took over (`AI::CultureAi.m_resolutionAnalyzers` and what follows from it: 408 on the Mac, 0 on the PC). No effect on a game seen.
 
-### Rating of missionaries, PC against Mac (21:22 to 21:29)
+### Rating of missionaries, PC against Mac: a division by zero (found 2 January)
 
-- The old "city ratings of one AI" of the backlog. In `f2` it reached the price of an order (`m_extraPresentValue` 111 and 90) and was repaired twice, so it is on the "fix" list.
-- **Cause:** a worker thread rates the units of a city and reads two lists of `AI::Targets` (targets, known cities); the main thread empties and refills them during the turn (arm64 `0xb2ccc8`; readers `0x6a4028`). Who is faster decides.
-- **Fix:** branch `religious-targets` (bit 32768): the ratings read a copy from the start of the turn, as BGE's own city analysis does for buildings. macOS (both), Windows; unit tests pass on the PC against the game's file.
-- **Not shown yet:** needs a match with the PC (`f2` again), which Amazon does not start at the moment.
+- **In the game:** once every city an AI knows follows its religion, that AI rates missionaries, gurus, shrines, temples and holy sites higher on the Mac. Seen in `f2`, `p9` and `p12` (`AI::CityBuild`, unit 3: 111 on the Mac, 90 on the PC), also in the price of an order.
+- **Cause:** share = religious targets / cities of other religions (`0x6a4028`; Windows `180480360`). With 0 other cities the result is infinity; cut down to a whole number that is the largest number on Apple silicon and the smallest on a PC.
+- **Fix:** branch `divide-by-zero` (fork draft 26): the 30 places where a division becomes a whole number with a sign give the PC's result. Part of the arithmetic fix (bit 2048, in no release yet). Mac only.
+- **Shown:** save `p12w_t160`, 160 to 166: `r1` without 3 repairs, `r2` with it 0.
+- **The cause written here on 1 January (worker threads read lists while they change) was wrong.** A log of both sides (`rating-log`) showed the same lists on both, and not one that changed meanwhile. Branch `religious-targets` is dropped. Lesson: log what both sides read before writing a fix.
 
 ### An offer nobody answered (21:31 to 21:36)
 
@@ -89,7 +90,7 @@ Traps: an autosave only starts a lobby for the computer that hosted that match. 
 | `f1` | a,b to 105 | `fl4` | 0 | an AI won by religion, the defeat screen stopped the match. The tool now clicks "one more turn" |
 | `f8` | a,b 80 to 131 | `fl4` | 2 (91, after 115) | leftover plans of seat 0, `Move Unit` |
 | `pilotC` | a,b 60 to 76, new test player, war and peace | `fl5` | 0 | |
-| `f11` | a,b,d 100 to 151 | `fl5` | 1 (125) | **a person's own ship** with a move order, see below |
+| `f11` | a,b,d 100 to 151 | `fl5` | 1 (125) | leftover plan of seat 0: it ordered a ship to (51,14); no message on the network carries that order |
 | `f15` | a,b 100 to 151 | `fl5` | 2 (106, 134) | contracts of a seat taken over and of an AI |
 | `f17` | a,b,d new match, 55 turns, two returns | `fl5` | 0 | counts: **2 of 20** |
 | `f20` | a,b 150 to 199 | `fl5` | 1 (160) | leftover plans of seat 0, `Move Unit` |
@@ -102,3 +103,16 @@ No desync and equal random numbers in all of them. Every repair came right after
 - They stay only when the seat changes from AI to human **in the lobby of a loaded save**. That is how our matches from AI games start, so the repairs on leftover plans (`p1`, `k5`, `f8`, `f20`, `Move Unit`) came from the test setup. In real games: only a save where an AI had taken a seat.
 - So the text of BGE #79 ("after a drop") is wrong there. **To correct with the user.**
 - **Smaller rule in place of #79:** branch `leftover-plans-rest` (same bit 8192): a plan rests while a human has the seat, at the one call where all plans go on (`0x81f730`, Intel `0x7fb2bb`, Windows `180563a25`). Covers recruiting, `Move Unit` and contracts. In `finish-line` since 2 January, build `fl6`.
+
+**Shown, same matches with `fl6`:** `g8` (as `f8`, 80 to 131): 0 repairs instead of 2. `g11` (as `f11`, to 128): 0 instead of 1. Last turn change 3.2 s against 3.5 s. Draft in the fork: 25.
+
+Trap: `pgrep -f tools/congress.py` also finds a monitor whose own text contains it. The queue waited 8 minutes for my monitor. Use `pgrep -f 'testbed/tools/congress.py [0-9]'`.
+
+| run (2 January) | seats, turns | build | repairs | why |
+|---|---|---|---|---|
+| `p2` | w,a 60 to 80 | `fl6` | 0 | the tool gave up on an empty answer of the tuner; it asks again now |
+| `p21` | w,a,b new match, no AI, 55 turns, return 35, script steps trade, war, peace | `fl6` | 0 | counts: **3 of 20** |
+| `p12` | w,b 120 to 165 | `fl6` | 1 (162) | division by zero |
+| `p9` | a,w 60 to 111 | `fl6` | 2 (63, 64) | division by zero |
+| `dl` | a,b one team, 12 turns | `deleg` | 0 | delegation accepted without a click (fork draft 27) |
+| `r1` / `r2` | w,b 160 to 166 | `fl6r` / `fl7` | 3 / 0 | proof |

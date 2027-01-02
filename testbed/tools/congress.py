@@ -8,6 +8,7 @@
     keep=<name>       keeps saves/<name>_t<turn> before each congress and every 25 turns
     seed=1            of the bots and their votes, not of the map: mapseed=<n>, else a random map
     set=<name>:<value>,... mapset=...   settings of a new match as the lobby writes them, script=<part of the name of a map script>
+    team=1            a new match in which a and b are one team; delegate@N: a sends b a delegation
     noai=1            a new match of the people alone: no AI, the city-states and barbarians stay
     poor=1            the bots only have the favor they earn, else each gets 150 before a congress, by the same cheat in every game
     blind=1           asks for the results only: to ask runs the scripts that make the lists of targets, for every player
@@ -172,7 +173,7 @@ def congresses(turn, when):
 
 UNITS = """for _, pl in ipairs(PlayerManager.GetAlive()) do for _, u in pl:GetUnits():Members() do
   local d = UnitManager.GetQueuedDestination and UnitManager.GetQueuedDestination(u)
-  print("TB " .. table.concat({pl:GetID(), u:GetID(), tostring((GameInfo.Units[u:GetType()] or {}).UnitType), u:GetX(), u:GetY(), "moves", u:GetMovesRemaining(), "to", tostring(d), "does", tostring(UnitManager.GetActivityType(u)), "damage", u:GetDamage()}, " ")) end end"""
+  print("@" .. table.concat({pl:GetID(), u:GetID(), tostring((GameInfo.Units[u:GetType()] or {}).UnitType), u:GetX(), u:GetY(), "moves", u:GetMovesRemaining(), "to", tostring(d), "does", tostring(UnitManager.GetActivityType(u)), "damage", u:GetDamage()}, " ")) end end"""
 
 def units(turn, when):
     """Every unit in every game: place, moves left, order. Says what differs from the host's."""
@@ -606,6 +607,7 @@ try:
         try: civ.lobby()
         finally: del A.lua
         for p in ALL: p.lua("StagingRoom", EASY)
+        if "team" in opt: [p.lua("StagingRoom", "local id = Network.GetLocalPlayerID() PlayerConfigurations[id]:SetTeam(1) Network.BroadcastPlayerInfo(id)") for p in (A, B)]; time.sleep(1)
         if "noai" in opt: say("seats closed:", *marked(A.lua("StagingRoom", NO_AI)))
         time.sleep(1); civ.launch(); time.sleep(3)
     civ.need(wait(lambda: all(both(lambda p: p.ask("InGame", "1"))), 30), "Lua in all games")
@@ -652,6 +654,9 @@ try:
                 say("\n   ".join([f"turn {turn}: b heard:", *marked(B.lua("InGame", only(TRADE_CLOSE)))])); time.sleep(3)
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
         if trick("meet", turn): both(lambda q: q.lua("GameCore_Tuner", MEET)); say(f"turn {turn}: the people have met")
+        if trick("delegate", turn):  # a sends b a delegation; nobody clicks.
+            A.lua("InGame", "DiplomacyManager.RequestSession(Game.GetLocalPlayer(), %s, 'DIPLOMATIC_DELEGATION')" % B.ask("InGame", "Game.GetLocalPlayer()"))
+            time.sleep(4); say(f"turn {turn}: delegation of a at b:", both(lambda p: p.ask("InGame", "tostring(Players[%s]:GetDiplomacy():HasDelegationAt(%s)) .. ' teams ' .. Players[0]:GetTeam() .. ' ' .. Players[1]:GetTeam() .. ' gold ' .. Players[Game.GetLocalPlayer()]:GetTreasury():GetGoldBalance()" % (0, 1))), "leader screen hidden:", [p.ask("DiplomacyActionView", "ContextPtr:IsHidden()") for p in ALL])
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
         for i, p in enumerate((A, B)):
             if trick("weak_" + p.name, turn): both(lambda q: q.lua("GameCore_Tuner", KILL % (i, "false")))

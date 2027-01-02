@@ -75,6 +75,9 @@ class Tuner:
     def run(self, state, lua, timeout=None):
         """Runs `lua` in the state named `state`; returns what it printed, line by line."""
         ids = self.states()
+        for _ in range(8):  # A busy game sometimes answers with an empty list: ask again.
+            if ids: break
+            time.sleep(1); ids = self.states()
         if state not in ids:
             raise TunerError(f"no Lua state {state!r}; alive: {', '.join(sorted(ids))}")
         mark = uuid.uuid4().hex[:12]

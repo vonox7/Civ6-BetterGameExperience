@@ -8,20 +8,19 @@ The user changed the rule: we fix what reaches a game and write down the rest (H
 
 **All our pull requests up to #78 are merged** (1 January); all branches below have upstream `a85e7a1` merged in. Still open: BBG #690.
 
-1. **20 long matches** with the branch `finish-line` (build `fl6`), Mac only for now.
+1. **20 long matches** with the branch `finish-line` (build `fl7`), Mac only for now.
 2. **The PC can start again**: the user had the limit in AWS Settings raised to $120 (the forecast blocked it). The real limit stays **$20 a month**, ours to watch: `win.sh cost`; `start` refuses when four more hours could pass $19. 8.4 hours are left in January.
 3. **Leftover AI plans: mostly our test setup** (2 January, journal/finish_line.md). The game ends them itself when a human takes a seat during a match; they only survive in a loaded save. `leftover-plans-rest` lets them rest, in place of what BGE #79 does.
-4. **A person's unit with an open move order after a return** (`f11`, turn 125): the next real lead.
 
 | branch | what | next |
 |---|---|---|
 | `finish-line` | upstream + the five branches below, no test logging | build for goal 8 |
 | `windows-trade-window` | the trade window teaches an AI nothing, on Windows (shown: `k2` without, `k2w` with) | open as BGE #81 |
 | `free-cities-raid` | the free cities' raid starts alike after a return (shown: `r5` without, `r6` with). A real desync, also between two PCs | open as BGE #80, builds on #79 |
-| `religious-targets` | missionaries are rated alike (on `free-cities-raid`) | show it with the PC |
-| `unanswered-offer` | an offer nobody answered counts as a talk only on that player's computer (on `religious-targets`) | **shown** 1 January: `cutA` without (1 repair on both), `cutB` with (0). Draft in the fork next |
+| `divide-by-zero` | Mac: a division by zero gives a PC's result | **shown** (`r1`, `r2`). Draft 26 in the fork |
+| `unanswered-offer` | an offer nobody answered counts as a talk only on that player's computer (on `free-cities-raid`) | **shown** 1 January: `cutA` without (1 repair on both), `cutB` with (0). Draft in the fork next |
 | `leftover-ai-plans` | groups of a leftover plan count their units | open as BGE #79; replace by the next line (user decides) |
-| `leftover-plans-rest` | an AI's plans rest while a human has the seat (on `leftover-ai-plans`) | show with `g8`, `g15`; then the user decides about #79 |
+| `leftover-plans-rest` | an AI's plans rest while a human has the seat (on `leftover-ai-plans`) | **shown** (`g8`, `g11`: 0 repairs, before 2 and 1). Draft 25 in the fork; the user decides about #79 |
 | `valuation-log` | logging, testbed only | never a pull request, not for goal 8 |
 
 ### Mac against Windows: nothing for desyncs is missing (code of `finish-line` read on 1 January)
