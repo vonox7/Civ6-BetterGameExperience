@@ -116,3 +116,5 @@ Trap: `pgrep -f tools/congress.py` also finds a monitor whose own text contains 
 | `p9` | a,w 60 to 111 | `fl6` | 2 (63, 64) | division by zero |
 | `dl` | a,b one team, 12 turns | `deleg` | 0 | delegation accepted without a click (fork draft 27) |
 | `r1` / `r2` | w,b 160 to 166 | `fl6r` / `fl7` | 3 / 0 | proof |
+
+Trap: **never share a cargo `target` folder between worktrees.** Cargo takes results of the other branch for its own: a branch with conflict markers "passed" its tests. Each branch gets its own folder (`CARGO_TARGET_DIR=<worktree>/proxy/target`).
