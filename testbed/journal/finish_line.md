@@ -118,3 +118,11 @@ Trap: `pgrep -f tools/congress.py` also finds a monitor whose own text contains 
 | `r1` / `r2` | w,b 160 to 166 | `fl6r` / `fl7` | 3 / 0 | proof |
 
 Trap: **never share a cargo `target` folder between worktrees.** Cargo takes results of the other branch for its own: a branch with conflict markers "passed" its tests. Each branch gets its own folder (`CARGO_TARGET_DIR=<worktree>/proxy/target`).
+
+| run (2 January, build `fl7`) | seats, turns | repairs | why |
+|---|---|---|---|
+| `p9b` | a,w 60 to 75, return 70 | 0 | with `fl6` 2 |
+| `p4` | w,a,b 100 to 140, returns 103 and 130 | 0 | all 304 and 346 units equal after the returns; 40 turns, too short to count |
+| `p14` | w,a 80 to 131, conquest, razing, return 100 | 1 (80) | rating of the Pyramids, below; not counted |
+
+**Left as it is: the Pyramids on the first turn after a load.** `p14`, end of turn 80: the rating of the Pyramids on one plot is 8440 on the Mac and 8460 on the PC. BGE's own city analysis fix records the cities at the start of a turn; after a load the first record comes with the second turn, so the cities of the first turn are still rated as the game does it. Once per load, one rating, repaired at once, no order changed. Only if it ever reaches an order: take the record at the load as well.
