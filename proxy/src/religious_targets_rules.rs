@@ -61,11 +61,50 @@ pub(crate) unsafe fn turn_start(player: usize) {
         targets[data / 8] = list.as_ptr() as u64;
         list
     });
+    say(format!("RT start p{} {}", rd::<u32>(player + AT.id), summary(object)));
     let mut copy = vec![0u64; AT.targets / 8 + 1];
     copy[AT.id / 8] = rd::<u32>(player + AT.id) as u64;
     copy[AT.targets / 8] = targets.as_ptr() as u64;
     let copy = Arc::new(Copy { player: copy, _targets: targets, _lists: lists });
     COPIES.lock().unwrap_or_else(|e| e.into_inner()).insert(player, copy);
+}
+
+/// Test log: the rating in `about`, the player's religion object is asked from the game by the caller's system.
+const RATING: usize = if cfg!(windows) { 0xc0 } else { 0xc0 };
+static SAID: Mutex<BTreeMap<String, u32>> = Mutex::new(BTreeMap::new());
+
+fn say(line: String) {
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if line.starts_with("RT start") && !said.is_empty() {
+        said.retain(|k, _| k.starts_with("RT start"));
+    }
+    let n = said.entry(line.clone()).or_insert(0);
+    *n += 1;
+    if *n == 1 || line.starts_with("RT start") {
+        #[cfg(windows)]
+        super::log(&line);
+        #[cfg(target_os = "macos")]
+        super::journal::log(&line);
+    }
+}
+
+/// What the rating reads: cities of kind 0 to 2 by religion, targets by type, and a hash of each list.
+unsafe fn summary(object: usize) -> String {
+    let (data, count) = AT.lists[1];
+    let mut religions: BTreeMap<i32, u32> = BTreeMap::new();
+    let (from, n) = (rd::<usize>(object + data), rd::<u32>(object + count) as usize);
+    for k in 0..n.min(4096) {
+        if rd::<i32>(from + k * SIZES[1] + 0x18) <= 2 {
+            *religions.entry(rd::<i32>(from + k * SIZES[1] + 0x2c)).or_default() += 1;
+        }
+    }
+    let (data, count) = AT.lists[0];
+    let (from, m) = (rd::<usize>(object + data), rd::<u32>(object + count) as usize);
+    let mut kinds: BTreeMap<i32, u32> = BTreeMap::new();
+    for k in 0..m.min(4096) {
+        *kinds.entry(rd::<i32>(from + k * SIZES[0])).or_default() += 1;
+    }
+    format!("cities {n} {religions:?} targets {m} {kinds:?}")
 }
 
 /// Another game, or the fix is off.
@@ -77,11 +116,20 @@ pub(crate) fn forget() {
 pub(crate) unsafe fn rate(about: usize, game: impl FnOnce() -> usize) -> usize {
     let player = rd::<usize>(about + PLAYER);
     let copy = COPIES.lock().unwrap_or_else(|e| e.into_inner()).get(&player).cloned();
-    let Some(copy) = copy else { return game() };
+    let number = rd::<u32>(player + AT.id);
+    let live = summary(rd::<usize>(player + AT.targets));
+    let Some(copy) = copy else {
+        say(format!("RT rate p{number} WITHOUT A COPY, live {live}"));
+        return game();
+    };
+    let mine = summary(copy._targets.as_ptr() as usize);
+    let before = rd::<i32>(about + RATING);
     let place = (about + PLAYER) as *mut usize;
     place.write_unaligned(copy.player.as_ptr() as usize);
     let r = game();
     place.write_unaligned(player);
+    say(format!("RT rate p{number} copy {mine}{} rating {before} to {}",
+        if live == mine { String::new() } else { format!(" LIVE {live}") }, rd::<i32>(about + RATING)));
     r
 }
 
