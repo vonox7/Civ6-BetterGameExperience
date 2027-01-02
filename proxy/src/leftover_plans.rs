@@ -1,7 +1,7 @@
 //! Plans an AI left behind in a human's seat, Windows: see leftover_plans_rules.rs. macOS: leftover_plans_mac.rs.
 //!
-//! 1.0.12.74: the call `1804db3bf` lets a group look for units (`1804db630`); `1804e1bf0` counts the
-//! units it has.
+//! 1.0.12.74: once per turn and kind of plan, `1805639f0` lets every plan of a player go on (call
+//! `180563a25` of `1805443a0`). `1802f9830`: does a human play this player?
 
 use crate::version::POL_BIT_LEFTOVER_PLANS;
 use crate::{detours, patch, pe, pol};
@@ -10,20 +10,47 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[path = "leftover_plans_rules.rs"]
 mod rules;
 
-/// The arguments of the call with which a group looks for units.
-const LOOKS: &str = "4C 8D 45 6F C1 E0 08 48 8D 55 F7 48 89 4C 24 30 4D 8B CF 89 45 6F 49 8B CD 8B 45 7F 89 44 24 28 0F B6 45 77 88 44 24 20 E8";
-const CALL: usize = 0x28;
-const COUNT: &str = "4C 89 4C 24 20 4C 89 44 24 18 89 54 24 10 48 89 4C 24 08 55 48 8D AC 24 20 FF FF FF 48 81 EC E0 01 00 00 48 83 39 00";
+/// Every plan goes on, and the answers are put together.
+const PASS: &str = "48 8B 0B 8B D6 E8 ?? ?? ?? ?? 48 8B 5B 10 40 22 E8 48 85 DB 75 EA";
+const CALL: u32 = 5;
+/// The start of a plan's turn. Its offsets of the manager and of the player are read from here.
+const PLAN: &str = "89 54 24 10 53 41 55 48 83 EC 58 48 8B D9 44 8B EA 8B 89 A0 00 00 00 85 C9 0F 84 ?? ?? ?? ?? 48 8B 83 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 39 93 ?? ?? ?? ?? 0F 85 ?? ?? ?? ?? 80 BB ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 80";
+const MANAGER: usize = 0x22;
+const PLAYER: usize = 0x4B;
+/// Where the game begins no new plan in a human's seat; the call asks whether it is one.
+const HUMAN: &str = "48 8B 89 30 03 00 00 48 89 5C 24 50 33 DB 48 89 5C 24 68 E8 ?? ?? ?? ?? 84 C0 0F 85";
+const ASKS: u32 = 0x13;
 
-static LOOK: AtomicUsize = AtomicUsize::new(0);
-static COUNTS: AtomicUsize = AtomicUsize::new(0);
+static GAME: AtomicUsize = AtomicUsize::new(0);
+static HUMANS: AtomicUsize = AtomicUsize::new(0);
+static MANAGERS: AtomicUsize = AtomicUsize::new(0);
+static PLAYERS: AtomicUsize = AtomicUsize::new(0);
 
-unsafe extern "system" fn look(group: usize, units: usize, strength: *const i32, target: usize, c: u32, d: u32, e: usize) -> u64 {
+unsafe extern "system" fn plan_turn(plan: usize, kind: u32) -> u8 {
     if pol::bit(POL_BIT_LEFTOVER_PLANS) {
-        rules::count(group, strength, target, std::mem::transmute(COUNTS.load(Ordering::Acquire)));
+        let at = rules::Offsets { manager: MANAGERS.load(Ordering::Acquire), player: PLAYERS.load(Ordering::Acquire) };
+        if rules::rests(plan, at, std::mem::transmute(HUMANS.load(Ordering::Acquire))) {
+            return 1; // nothing left to do this turn
+        }
     }
-    let game: unsafe extern "system" fn(usize, usize, *const i32, usize, u32, u32, usize) -> u64 = std::mem::transmute(LOOK.load(Ordering::Acquire));
-    game(group, units, strength, target, c, d, e)
+    let game: unsafe extern "system" fn(usize, u32) -> u8 = std::mem::transmute(GAME.load(Ordering::Acquire));
+    game(plan, kind)
+}
+
+struct Places {
+    call: u32,
+    plan: u32,
+    human: u32,
+}
+
+fn places(image: &pe::Image) -> Result<Places, String> {
+    let call = detours::unique(image, "the plans of a player", PASS)? + CALL;
+    let plan = detours::unique(image, "the turn of a plan", PLAN)?;
+    if image.rel32_target(call) != Some(plan) {
+        return Err("the call leads elsewhere".into());
+    }
+    let human = image.rel32_target(detours::unique(image, "a human's seat", HUMAN)? + ASKS).ok_or("call unreadable")?;
+    Ok(Places { call, plan, human })
 }
 
 /// The call (`E8`) at `at` leads to `to` instead.
@@ -45,10 +72,13 @@ pub unsafe fn on_gamecore_loaded(base: usize) {
 
 unsafe fn install(base: usize) -> Result<(), String> {
     let image = pe::Image::mapped(base).ok_or("GameCore unreadable")?;
-    let call = detours::unique(&image, "a group looks for units", LOOKS)? + CALL as u32;
-    LOOK.store(base + image.rel32_target(call).ok_or("call unreadable")? as usize, Ordering::Release);
-    COUNTS.store(base + detours::unique(&image, "units of a group", COUNT)? as usize, Ordering::Release);
-    redirect(base, call, look as *const () as usize)
+    let places = places(&image)?;
+    let plan = base + places.plan as usize;
+    MANAGERS.store(((plan + MANAGER) as *const u32).read_unaligned() as usize, Ordering::Release);
+    PLAYERS.store(((plan + PLAYER) as *const u32).read_unaligned() as usize, Ordering::Release);
+    GAME.store(plan, Ordering::Release);
+    HUMANS.store(base + places.human as usize, Ordering::Release);
+    redirect(base, places.call, plan_turn as *const () as usize)
 }
 
 #[cfg(test)]
@@ -62,8 +92,8 @@ mod tests {
             return;
         };
         let image = pe::Image::file(&bytes).unwrap();
-        let looks = detours::unique(&image, "a group looks for units", LOOKS).unwrap();
-        assert_eq!((looks, image.rel32_target(looks + CALL as u32)), (0x4d_b397, Some(0x4d_b630)));
-        assert_eq!(detours::unique(&image, "units of a group", COUNT), Ok(0x4e_1bf0));
+        let p = places(&image).unwrap();
+        assert_eq!((p.call, p.plan, p.human), (0x56_3a25, 0x54_43a0, 0x2f_9830));
+        assert_eq!((image.at(p.plan + MANAGER as u32, 4), image.at(p.plan + PLAYER as u32, 4)), (Some(&[0x28, 2, 0, 0][..]), Some(&[0x30, 3, 0, 0][..])));
     }
 }

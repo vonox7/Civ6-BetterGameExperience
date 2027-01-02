@@ -42,7 +42,7 @@ pub const POL_BIT_SHARED_SIGHT: u32 = 1 << 10;
 pub const POL_BIT_ARITHMETIC: u32 = 1 << 11;
 /// proxy/src/on_improvement.rs, on_improvement_mac.rs: a unit on a city-state's improvement gets its effect at once.
 pub const POL_BIT_ON_IMPROVEMENT: u32 = 1 << 12;
-/// proxy/src/leftover_plans.rs, leftover_plans_mac.rs: an AI's plans in a human's seat go on alike after a load.
+/// proxy/src/leftover_plans.rs, leftover_plans_mac.rs: an AI's plans rest while a human has the seat.
 pub const POL_BIT_LEFTOVER_PLANS: u32 = 1 << 13;
 /// proxy/src/free_cities_raid.rs, free_cities_raid_mac.rs: the free cities' raid starts alike after a load.
 pub const POL_BIT_FREE_CITIES_RAID: u32 = 1 << 14;

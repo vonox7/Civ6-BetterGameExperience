@@ -1,48 +1,56 @@
 //! Plans an AI left behind in a seat that a human plays. POL fix with its own bit
 //! (`POL_BIT_LEFTOVER_PLANS`, version.rs), so only when every player has it.
 //!
-//! When a human takes the seat of an AI, as after a drop or in a match that goes on from a game of AIs,
-//! the plans the AI had begun ("settle a city") stay and go on at the end of each of the human's turns.
+//! The game begins no AI plan ("move this builder there", "attack that city") for a human, and ends those
+//! of a seat when a human takes it during a match. But in a save where an AI had the seat, the plans stay
+//! when a human takes it in the lobby: at the end of each of the human's turns they go on, give his units
+//! orders and recruit more of them.
 //!
-//! Each group of units in such a plan counts how many units of every kind it has; the count is not in
-//! the save. So for whoever joins or loads in the middle of the turn a group seems empty and takes a unit
-//! it does not need, which the running game leaves alone: units and operations of that seat differ at the
-//! next check. The game counts again once a group took a unit; with this fix it also does before it looks
-//! for one.
+//! They also use values which are not in the save, such as the tiles a unit can reach this turn. Whoever
+//! joins in the middle of a turn does not have them, the plans fail there, and units, plans and contracts
+//! of that seat differ at the next check.
+//!
+//! With this fix such plans rest while a human has the seat, and go on if it becomes an AI's again.
 
-/// Group, operation (-1: drop no unit), strength wanted, target, looking for units, start over.
-pub type Count = unsafe extern "system" fn(usize, i32, *const i32, usize, u32, u32) -> i32;
+/// Where a plan holds its manager, and the manager its player.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Offsets {
+    pub manager: usize,
+    pub player: usize,
+}
 
-/// The units of the group counted again, as the game does after it took one.
-pub unsafe fn count(group: usize, strength: *const i32, target: usize, game: Count) {
-    // The second address is what the group needs; the game looks for no unit without it.
-    if *(group as *const usize) != 0 && *((group + 8) as *const usize) != 0 {
-        let strength = *strength;
-        game(group, -1, &strength, target, 1, 0);
+/// The game's own test: does a human play this player?
+pub type Human = unsafe extern "system" fn(usize) -> bool;
+
+/// Does this plan belong to a human's seat?
+pub unsafe fn rests(plan: usize, at: Offsets, human: Human) -> bool {
+    let manager = *((plan + at.manager) as *const usize);
+    // The game leaves a plan without a manager alone.
+    if manager == 0 {
+        return false;
     }
+    let player = *((manager + at.player) as *const usize);
+    player != 0 && human(player)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    static COUNTED: AtomicUsize = AtomicUsize::new(0);
-    unsafe extern "system" fn counts(group: usize, operation: i32, strength: *const i32, target: usize, looking: u32, over: u32) -> i32 {
-        assert_eq!((operation, *strength, target, looking, over), (-1, 7, 9, 1, 0));
-        COUNTED.store(group, Ordering::Relaxed);
-        0
+    unsafe extern "system" fn human(player: usize) -> bool {
+        *(player as *const u8) == 1
     }
 
     #[test]
-    fn only_a_group_with_needs_is_counted() {
-        let (bare, group) = ([1usize, 0], [1usize, 2]);
-        unsafe {
-            count(bare.as_ptr() as usize, &7, 9, counts);
-            assert_eq!(COUNTED.load(Ordering::Relaxed), 0);
-            count(group.as_ptr() as usize, &7, 9, counts);
-        }
-        assert_eq!(COUNTED.load(Ordering::Relaxed), group.as_ptr() as usize);
+    fn only_plans_in_a_humans_seat_rest() {
+        let at = Offsets { manager: 8, player: 16 };
+        let (person, ai) = (1u8, 0u8);
+        let seat = |player: usize| [0usize, 0, player];
+        let (persons, ais, nobodys) = (seat(&person as *const u8 as usize), seat(&ai as *const u8 as usize), seat(0));
+        let rests = |manager: usize| unsafe { rests([0usize, manager].as_ptr() as usize, at, human) };
+        assert!(rests(persons.as_ptr() as usize));
+        assert!(!rests(ais.as_ptr() as usize));
+        assert!(!rests(nobodys.as_ptr() as usize));
+        assert!(!rests(0));
     }
 }
