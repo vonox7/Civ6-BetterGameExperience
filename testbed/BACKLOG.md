@@ -12,6 +12,8 @@ The user changed the rule: we fix what reaches a game and write down the rest (H
 2. **The PC can start again**: the user had the limit in AWS Settings raised to $120 (the forecast blocked it). The real limit stays **$20 a month**, ours to watch: `win.sh cost`; `start` refuses when four more hours could pass $19. 8.4 hours are left in January.
 3. **Leftover AI plans: mostly our test setup** (2 January, journal/finish_line.md). The game ends them itself when a human takes a seat during a match; they only survive in a loaded save. `leftover-plans-rest` lets them rest, in place of what BGE #79 does.
 
+5. **Two PCs and two Macs: not on the rented machine.** With one game its processor is already at 80 % (4 cores, one match of 6 players at turn 60; 5 GB of 16 GB memory). It would need a second or larger machine, so more than the $20.
+
 | branch | what | next |
 |---|---|---|
 | `finish-line` | upstream + the five branches below, no test logging | build for goal 8 |
