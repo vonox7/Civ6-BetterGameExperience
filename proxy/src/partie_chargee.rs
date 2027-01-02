@@ -294,6 +294,7 @@ unsafe extern "system-unwind" fn post_load_hook(game: usize) -> u64 {
     crate::remembered_map::pass_ends();
     IN_POST_LOAD.store(false, Ordering::SeqCst);
     undo_pending(None);
+    crate::analyse_villes::loaded();
     if vis {
         log(&format!(
             "loaded game: post-load pass done, {} remembered-improvement write(s) of the players undone after the display check",

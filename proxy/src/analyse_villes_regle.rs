@@ -28,6 +28,9 @@ pub(crate) struct Disposition {
     pub id: usize,
     /// Joueur : son IA de contrôle.
     pub controle: usize,
+    /// Player: its cities; the cities: their list (next node: `suivant`).
+    pub villes: usize,
+    pub liste_villes: usize,
     /// Fiche d'une case : taille, emplacement de réservation, vue des notes des quartiers.
     pub fiche: usize,
     pub emplacement: usize,
@@ -433,13 +436,51 @@ pub(crate) unsafe fn relever(j: &Jeu, g: usize) -> Option<DebutTour> {
         RELEVES.lock().unwrap_or_else(|e| e.into_inner()).vider();
         return None;
     }
+    noter(j, liste(j.d, rd::<usize>(g + j.d.liste)))
+}
+
+/// A loaded game is ready: records the cities of all players, as the start of a turn does. The jobs of
+/// that first turn would otherwise read the other cities while their jobs write them, and two computers
+/// could choose differently. Everybody holds the same state here.
+pub(crate) unsafe fn relever_chargement(j: &Jeu) -> Option<DebutTour> {
+    if !(j.actif)() {
+        return None;
+    }
+    noter(j, toutes_les_villes(j))
+}
+
+/// The city AIs of all players, from their lists of cities.
+unsafe fn toutes_les_villes(j: &Jeu) -> Vec<usize> {
+    let d = j.d;
+    let mut ias = Vec::new();
+    for joueur in 0..64 {
+        let p = (j.joueur_de)(joueur);
+        let villes = if p == 0 { 0 } else { rd::<usize>(p + d.villes) };
+        if villes != 0 {
+            let v = liste(d, rd::<usize>(villes + d.liste_villes));
+            ias.extend(v.into_iter().filter(|&v| v != 0).map(|v| rd::<usize>(v + d.ia_ville)).filter(|&ia| ia != 0));
+        }
+    }
+    ias
+}
+
+/// What the nodes of a list of the game hold, from its first node.
+unsafe fn liste(d: &Disposition, mut n: usize) -> Vec<usize> {
+    let mut r = Vec::new();
+    while n != 0 && r.len() < 4096 {
+        r.push(rd::<usize>(n));
+        n = rd::<usize>(n + d.suivant);
+    }
+    r
+}
+
+/// Relève les villes de ces IA de ville.
+unsafe fn noter(j: &Jeu, ias: Vec<usize>) -> Option<DebutTour> {
     let d = j.d;
     let (mut villes, mut tenues, mut fiches) = (Vec::new(), Vec::new(), Vec::new());
     let mut controles: BTreeMap<i32, usize> = BTreeMap::new();
     let (mut vues, mut hors) = (0, 0);
-    let mut n = rd::<usize>(g + d.liste);
-    while n != 0 && villes.len() < 4096 {
-        let ia = rd::<usize>(n);
+    for ia in ias {
         if let Some((joueur, id)) = ville_de(d, ia) {
             let controle = *controles.entry(joueur).or_insert_with(|| controle_de(j, joueur));
             villes.push(Ville { ia, joueur, id, controle, valeur: (j.valeur)(ia) });
@@ -448,7 +489,6 @@ pub(crate) unsafe fn relever(j: &Jeu, g: usize) -> Option<DebutTour> {
             fiches.push((ia, f));
             (vues, hors) = (vues + dedans, hors + dehors);
         }
-        n = rd::<usize>(n + d.suivant);
     }
     if villes.is_empty() {
         return None;
@@ -543,6 +583,8 @@ mod tests {
         joueur: 0xd8,
         id: 0xa8,
         controle: 0x6b0,
+        villes: 0x6d0,
+        liste_villes: 0xd0,
         fiche: 0x78,
         emplacement: 0x48,
         vue_quartiers: 0x20,
@@ -753,6 +795,32 @@ mod tests {
     }
     fn toujours() -> bool {
         true
+    }
+
+    static PLAYERS: [std::sync::atomic::AtomicUsize; 3] = [const { std::sync::atomic::AtomicUsize::new(0) }; 3];
+    unsafe fn three_players(id: i32) -> usize {
+        PLAYERS.get(id as usize).map_or(0, |p| p.load(Ordering::Relaxed))
+    }
+
+    /// Player 0 has two cities, 1 none, 2 no list yet.
+    #[test]
+    fn a_loaded_game_gives_the_cities_of_all_players() {
+        const J: Jeu = Jeu { d: &D, valeur: sans_valeur, joueur_de: three_players, contrat: sans_contrat, actif: toujours };
+        let block = |at: usize, v: usize| {
+            let mut b = vec![0usize; 0x1950 / 8];
+            b[at / 8] = v;
+            b
+        };
+        let at = |b: &Vec<usize>| b.as_ptr() as usize;
+        let (c1, c2) = (block(D.ia_ville, 0xa), block(D.ia_ville, 0xb));
+        let n2 = [at(&c2), 0, 0];
+        let n1 = [at(&c1), 0, n2.as_ptr() as usize];
+        let (full, empty) = (block(D.liste_villes, n1.as_ptr() as usize), block(0, 0));
+        let players = [block(D.villes, at(&full)), block(D.villes, at(&empty)), block(0, 0)];
+        for (p, b) in PLAYERS.iter().zip(&players) {
+            p.store(at(b), Ordering::Relaxed);
+        }
+        assert_eq!(unsafe { toutes_les_villes(&J) }, [0xa, 0xb]);
     }
 
     /// La copie d'une autre ville passe par une IA de remplacement : la ville, les fiches copiées et

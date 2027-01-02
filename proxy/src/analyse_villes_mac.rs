@@ -90,6 +90,8 @@ const DISPOSITION: Disposition = Disposition {
     joueur: 0xe0,
     id: 0xb0,
     controle: 0x6b8,
+    villes: 0x6d8,
+    liste_villes: 0xd8,
     fiche: 0x78,
     emplacement: 0x48,
     vue_quartiers: 0x20,
@@ -472,6 +474,16 @@ unsafe extern "C" fn raz(g: usize, a2: usize, a3: usize, a4: usize) -> usize {
         ));
     }
     originale(&T_RAZ)(g, a2, a3, a4)
+}
+
+/// A loaded game is ready (`partie_chargee_mac.rs`): `regle::relever_chargement`.
+pub unsafe fn loaded() {
+    if T_RAZ.load(Ordering::Relaxed) == 0 {
+        return;
+    }
+    if let Some(d) = regle::relever_chargement(&JEU) {
+        log(&format!("city analysis: loaded game: {} cities recorded, {} reserved plots", d.villes, d.reservees));
+    }
 }
 
 /// Détour du travail d'une tâche (`regle::travail`).

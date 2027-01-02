@@ -83,7 +83,8 @@
 //! L'IA calcule aussi la note des charges hors des tâches d'analyse (dans la partie de test, six fois
 //! par tour à partir du tour 116), pendant que les tâches réécrivent les fiches : là, elle lit le
 //! dernier relevé du joueur de la ville, ville par ville. Hors des tâches, les réservations se lisent
-//! comme dans le jeu. Pour un joueur pas encore relevé (le tour d'un chargement), les valeurs, les
+//! comme dans le jeu. A loaded game is recorded once when it is ready (`loaded`), for the jobs of its
+//! first turn. Pour un joueur pas encore relevé, les valeurs, les
 //! réservations et les fiches se lisent comme dans le jeu. Sans les correctifs POL, rien ne change :
 //! les relais appellent les mêmes fonctions, avec les mêmes arguments, dans le même ordre, le saut de
 //! la fiche fait les deux mêmes écritures, et les relevés sont effacés à chaque début de tour.
@@ -231,6 +232,8 @@ const DISPOSITION: Disposition = Disposition {
     joueur: 0xd8,
     id: 0xa8,
     controle: 0x6b0,
+    villes: 0x6d0,
+    liste_villes: 0xd0,
     fiche: 0x78,
     emplacement: 0x48,
     vue_quartiers: 0x20,
@@ -322,6 +325,16 @@ unsafe extern "system-unwind" fn raz(g: usize, a2: usize, a3: usize, a4: usize) 
     }
     let f: Originale = std::mem::transmute(RAZ_ORIG.load(Ordering::Relaxed));
     f(g, a2, a3, a4)
+}
+
+/// A loaded game is ready (`partie_chargee.rs`): `regle::relever_chargement`.
+pub unsafe fn loaded() {
+    if RAZ_ORIG.load(Ordering::Relaxed) == 0 {
+        return;
+    }
+    if let Some(d) = regle::relever_chargement(&JEU) {
+        log(&format!("city analysis: loaded game: {} cities recorded, {} reserved plots", d.villes, d.reservees));
+    }
 }
 
 /// Détour du travail d'une tâche (`regle::travail`).

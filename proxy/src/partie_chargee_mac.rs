@@ -306,6 +306,7 @@ unsafe extern "C" fn post_load_hook(events: usize) -> u64 {
     let r = orig(events);
     IN_POST_LOAD.store(false, Ordering::SeqCst);
     undo_pending(None);
+    super::analyse_villes::loaded();
     super::remembered_map::pass_ends();
     let st = std::mem::take(&mut *lock(&STATS));
     let (cleared, profiles) = std::mem::take(&mut *lock(&PREFS_CLEARED));
