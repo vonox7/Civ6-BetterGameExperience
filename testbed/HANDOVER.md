@@ -67,7 +67,7 @@ The user decided these on 2026-12-26.
   - **Whole classes before single places:** one rule in one place (like the arithmetic of Apple silicon) beats patches at many addresses.
   - **Proof:** no fix goes in, also not into our own builds, without a match that shows the difference without it and not with it. A fix that does not remove what it was written for is taken out the same day.
   - **Speed:** all fixes together may not make the turn rollover 10 % slower (README, goal 8).
-  - **No new pull requests on the main repository** until the maintainers have reviewed some of the twelve open ones (#67 to #78). Exception: a new desync, after asking the user.
+  - #67 to #78 are merged, #79 to #81 are open. **New pull requests on the main repository only with the user's yes**, after a draft in the fork.
   - Still true: fix the cause, not the symptom; a repair or reload never counts as a fix. Every run uses BBG with #690 (`builds/bbg-pr690`, the default), none with `CIV_BBG=none`. Keep both logs and the save before a difference.
 - While a game runs in GeForce NOW it holds the Steam login (its helper process alone, seen at any time, does not): never open, restart or sign in to Steam. Single player still works with `CIV_OFFLINE=1`, two players do not.
 - macOS crash messages stay on; they block nothing.

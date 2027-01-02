@@ -77,3 +77,28 @@ f20 a,b 201 save=ai10_t150 do=rejoin@160+conquer@170
 - `p2` (without the return on 70) is no proof: the AI made no offer there. Proof: `f1` again with build `fl4`.
 
 Traps: an autosave only starts a lobby for the computer that hosted that match. `winx.s` is the Windows library inside the Mac app, not the one played on Windows: read `pcgc/gc.s` (copied from the PC), and run `cargo test installed_gamecore` there before a match.
+
+## Night of 1 January and morning of 2 January
+
+**The night was short:** the request to use the Windows App (the remote desktop) waited for the user from 22:35 to 09:32 and stopped the session; the PC switched itself off after 4 hours without a match. **Ask for that access while the user is there, before anything else.**
+
+| run | seats, turns | build | repairs | why |
+|---|---|---|---|---|
+| `cutA` / `cutB` | a,b | `fl3` / `fl4` | 1 / 0 | proof of `unanswered-offer` |
+| `f5` | a,b, no AI, 55 turns | `fl2` | 0 | counts: **1 of 20** |
+| `f1` | a,b to 105 | `fl4` | 0 | an AI won by religion, the defeat screen stopped the match. The tool now clicks "one more turn" |
+| `f8` | a,b 80 to 131 | `fl4` | 2 (91, after 115) | leftover plans of seat 0, `Move Unit` |
+| `pilotC` | a,b 60 to 76, new test player, war and peace | `fl5` | 0 | |
+| `f11` | a,b,d 100 to 151 | `fl5` | 1 (125) | **a person's own ship** with a move order, see below |
+| `f15` | a,b 100 to 151 | `fl5` | 2 (106, 134) | contracts of a seat taken over and of an AI |
+| `f17` | a,b,d new match, 55 turns, two returns | `fl5` | 0 | counts: **2 of 20** |
+| `f20` | a,b 150 to 199 | `fl5` | 1 (160) | leftover plans of seat 0, `Move Unit` |
+
+No desync and equal random numbers in all of them. Every repair came right after a return in the middle of a turn.
+
+### Leftover plans: the game ends them itself in a normal match
+
+- The game begins no AI plan for a human (`0x81e7d8` asks "is human") and **ends all plans of a seat when a human takes it during a match** (`0x81fc54`, listener; Windows `180564b10`). Seen: in `f15` seat 1 had 437 rows of plans on turn 103 and none after the return on 105.
+- They stay only when the seat changes from AI to human **in the lobby of a loaded save**. That is how our matches from AI games start, so the repairs on leftover plans (`p1`, `k5`, `f8`, `f20`, `Move Unit`) came from the test setup. In real games: only a save where an AI had taken a seat.
+- So the text of BGE #79 ("after a drop") is wrong there. **To correct with the user.**
+- **Smaller rule in place of #79:** branch `leftover-plans-rest` (same bit 8192): a plan rests while a human has the seat, at the one call where all plans go on (`0x81f730`, Intel `0x7fb2bb`, Windows `180563a25`). Covers recruiting, `Move Unit` and contracts. In `finish-line` since 2 January, build `fl6`.

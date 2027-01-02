@@ -2,27 +2,52 @@
 
 The only place for the state of the work. Details and exact commands: `Now` in the journal of each topic.
 
-## Now (2027-01-01, 22:00): fix by impact, then the finish line
+## Now (2027-01-01, 22:45): fix by impact, then the finish line
 
 The user changed the rule: we fix what reaches a game and write down the rest (HANDOVER, "Fix by impact"). Target: README, goal 8. Results: [journal/finish_line.md](journal/finish_line.md).
 
 **All our pull requests up to #78 are merged** (1 January); all branches below have upstream `a85e7a1` merged in. Still open: BBG #690.
 
-1. **20 long matches** with the branch `finish-line` (build `fl4`), Mac only for now.
-2. **The PC does not start** since 21:46: Amazon refuses (`StartInstances`, service control policy). Its e-mail: spent $0.68, **forecast** $96.94, limit $20; the forecast alone blocks new starts. Only the user can raise the limit (AWS Settings). Matches with w wait.
-3. **A repair in `k5`** (two Macs, AI game taken over at 100, return on 103): contract `1-66-1632` of the seat an AI had before ended as 6 on the joined Mac and 7 on the host, repaired on 106. It belongs to the plans an AI leaves in a human's seat:
-   after the return in mid-turn `Move Unit` failed on one side only (103), two plans of player 1 ended on that turn. Real matches: a player drops, an AI takes the seat, the player returns. If it comes back in the long matches, do not add
-   a third missing value: first try the whole class, no leftover plan goes on in a human's seat (the call at the end of a human's turn, arm64 `0xa5acc4` to `0x3dbcb8`; not known yet what else it does for a human, e.g. advice).
+1. **20 long matches** with the branch `finish-line` (build `fl6`), Mac only for now.
+2. **The PC can start again**: the user had the limit in AWS Settings raised to $120 (the forecast blocked it). The real limit stays **$20 a month**, ours to watch: `win.sh cost`; `start` refuses when four more hours could pass $19. 8.4 hours are left in January.
+3. **Leftover AI plans: mostly our test setup** (2 January, journal/finish_line.md). The game ends them itself when a human takes a seat during a match; they only survive in a loaded save. `leftover-plans-rest` lets them rest, in place of what BGE #79 does.
+4. **A person's unit with an open move order after a return** (`f11`, turn 125): the next real lead.
 
 | branch | what | next |
 |---|---|---|
 | `finish-line` | upstream + the five branches below, no test logging | build for goal 8 |
-| `windows-trade-window` | the trade window teaches an AI nothing, on Windows (shown: `k2` without, `k2w` with) | draft first, if the user says so |
-| `free-cities-raid` | the free cities' raid starts alike after a return (shown: `r5` without, `r6` with). A real desync, also between two PCs | tell the user; a draft first |
+| `windows-trade-window` | the trade window teaches an AI nothing, on Windows (shown: `k2` without, `k2w` with) | open as BGE #81 |
+| `free-cities-raid` | the free cities' raid starts alike after a return (shown: `r5` without, `r6` with). A real desync, also between two PCs | open as BGE #80, builds on #79 |
 | `religious-targets` | missionaries are rated alike (on `free-cities-raid`) | show it with the PC |
-| `unanswered-offer` | an offer nobody answered (on `religious-targets`) | `f1` again |
-| `leftover-ai-plans` | groups of a leftover plan count their units (shown: `p1` without, `q5` with) | same |
+| `unanswered-offer` | an offer nobody answered counts as a talk only on that player's computer (on `religious-targets`) | **shown** 1 January: `cutA` without (1 repair on both), `cutB` with (0). Draft in the fork next |
+| `leftover-ai-plans` | groups of a leftover plan count their units | open as BGE #79; replace by the next line (user decides) |
+| `leftover-plans-rest` | an AI's plans rest while a human has the seat (on `leftover-ai-plans`) | show with `g8`, `g15`; then the user decides about #79 |
 | `valuation-log` | logging, testbed only | never a pull request, not for goal 8 |
+
+### Mac against Windows: nothing for desyncs is missing (code of `finish-line` read on 1 January)
+
+Apple silicon and the PC (1.0.12.74) have the same fixes for desyncs, hangs and crashes. Left, none of it changes the turn time:
+
+- **Mac lacks:** faster loading and two small features, see the planned pull requests below.
+- **Windows lacks:** background autosaves (Goaterino: too little gain for its size). Its TBB was never checked for the race that `jobs` fixes on the Mac.
+- **Intel Macs do not matter** (user, 1 January): only what is nearly free while writing a pull request. They have no bit fix by default, and one in the match switches them off for everybody.
+
+### Planned pull requests: ports to the Mac (user, 1 January; after the desyncs)
+
+Each as its own draft in the fork first. Measure the loading parts on the Mac before porting: only what really saves time there.
+
+| # | what | size | Windows code |
+|---|---|---|---|
+| 1 | Accept teammates' delegations | about 10 lines; the changelog says "no effect on Mac" | `proxy/src/ui.rs:669`, goes to `startup_proxy/src/macos_ui.rs` |
+| 2 | Ping pictures (and the sounds' bank); today the host leaves the media mod out if a Mac plays | medium | `startup_proxy/src/medias.rs`, `macos_signaux.rs:18` |
+| 3 | Options tab: hide the loading settings that do nothing on a Mac, until they are ported | small: `windows = true` on those entries | `startup_proxy/src/options_proxy.lua:272` |
+| 4 | Loading: `textes_directs`, `sqlite_sans_stats` | small to medium each | `startup_proxy/src/lib_windows.rs:280-295` |
+| 5 | Loading: `bdd` + `config_gardee` keep the databases over a reload; also shortens "everyone reloads" | large | same |
+| 6 | Loading, the others: `assets`, `ramasse_miettes`, `mods_lecture`, `vsync`, `pool` | measure first | same |
+
+### What our matches did not do yet (bot: `congress.py bot=next`)
+
+Policies, governments, governors, envoys, pantheon, religion, great people, war and peace between people, deals between people, a player away for several turns (`away@<turn>`), the whole match resumed after restarts (`resume@<turn>`), four people, spies, naval war, the host leaves, turn timer. A tester on #71 plays with BBG Expanded and MPH, which we do not have installed.
 
 ### Written down, not worked on (no effect on a game seen)
 

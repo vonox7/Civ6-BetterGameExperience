@@ -42,6 +42,11 @@
         hurt      b alone believes that the first unit of the first AI has 15 more damage: a changed object, to see what the check reports and repairs
         extra_a   only game a (the host) gets one more scout of the first AI: an object the client lacks. extra_b: only b has it
         city_a    only game a founds the city of `found`. city_b: only b does
+        meet      the people meet, by the same cheat in every game: needed for deals and wars between them
+        away      b is away for 4 turns (away=<n>), an AI plays in its place, and comes back
+        resume    after that turn all games are closed, started again and load the match a has saved
+        war       bot=next: the first person declares war on the others, the armies walk to their cities. peace: offers them peace, they accept
+        bot=next (an option of its own): players who do nearly everything a person does, tools/bot_next.lua, and show what came of it
         twice=1 (an option of its own): a sync check at the start of each turn too, so a difference belongs to the AI phase or to the people's phase
         ask=<Lua expression> (an option of its own, not in do=): its value in every game on every turn
         lists     two listeners of one LuaEvent in two contexts, after the list of a third context is gone, collected in b only: prints in which order each game calls them
@@ -113,6 +118,7 @@ EDGE = """
     print('@edge hits so far ' .. TB_hits)
 """
 bot, state, congress, vote = ((HERE.parent / f).read_text() for f in ("bot.lua", "state.lua", "congress.lua", "vote.lua"))
+if opt.get("bot") == "next": bot, reply = ((HERE / f).read_text() for f in ("bot_next.lua", "bot_reply.lua"))
 seed = int(opt.get("seed", 1))
 
 def say(*what):
@@ -125,6 +131,21 @@ def prepare(players):
         p.lua("InGame", f"TB_seed = {seed} TB_vote = {seed}")
         if "screens" in opt: continue
         for screen, name in (("WorldCongressIntro", "OnOpen"), ("WorldCongressPopup", "ShowPopup")): p.lua(screen, f"function {name}() end")
+
+kept_logs = []
+def keep_logs(players):
+    """A game that starts again empties its logs: kept, and its repairs count."""
+    for p in players:
+        old = BED / "before_restart" / time.strftime("%m%d-%H%M%S-") / p.name
+        shutil.copytree(p.logs, old / "Logs"); shutil.copy(p.bge / "RolloverProxy.log", old); say("   logs before the restart:", old)
+        kept_logs.append((p.name, old / "Logs" / "net_message_debug.log"))
+def repairs(p):
+    """Checks that found a difference, as the host's answer stands in the log of the game."""
+    found = []
+    for log in [f for name, f in kept_logs if name == p.name] + [p.logs / "net_message_debug.log"]:
+        for line in log.read_text(errors="replace").splitlines() if log.exists() else []:
+            if "NetSyncSnapshot : numDelta" in line and "testSync=0" in line and "numDeltaArchives=0" not in line: found.append(line[12:20])
+    return found
 
 worst = "ok"
 def congresses(turn, when):
@@ -148,6 +169,18 @@ def congresses(turn, when):
     if when != "turn":
         for p, x in zip(ALL, answers): say("  ", p.name, "sees:", "; ".join(l[7:] for l in x if l.startswith("screen ")))
     return different
+
+UNITS = """for _, pl in ipairs(PlayerManager.GetAlive()) do for _, u in pl:GetUnits():Members() do
+  local d = UnitManager.GetQueuedDestination and UnitManager.GetQueuedDestination(u)
+  print("TB " .. table.concat({pl:GetID(), u:GetID(), tostring((GameInfo.Units[u:GetType()] or {}).UnitType), u:GetX(), u:GetY(), "moves", u:GetMovesRemaining(), "to", tostring(d), "does", tostring(UnitManager.GetActivityType(u)), "damage", u:GetDamage()}, " ")) end end"""
+
+def units(turn, when):
+    """Every unit in every game: place, moves left, order. Says what differs from the host's."""
+    answers = both(lambda p: marked(p.lua("InGame", UNITS, 30)))
+    first = set(answers[0])
+    for p, x in zip(ALL[1:], answers[1:]):
+        only = sorted([f"{ALL[0].name}: {l}" for l in first - set(x)] + [f"{p.name}: {l}" for l in set(x) - first], key=lambda l: l.split(": ", 1)[1])
+        say(f"turn {turn} ({when}): {len(x)} units, {len(only)} lines differ between {ALL[0].name} and {p.name}", *only[:10])
 
 def modifiers(turn, when):
     """With modifiers=<first turn>: whom each effect applies to, in every game."""
@@ -201,6 +234,11 @@ CONQUER = """
             return
         end
     end
+"""
+MEET = """
+    local all = {}
+    for _, id in ipairs(PlayerManager.GetAliveMajorIDs()) do if Players[id]:IsHuman() then all[#all + 1] = id end end
+    for _, x in ipairs(all) do for _, y in ipairs(all) do if x ~= y then Players[x]:GetDiplomacy():SetHasMet(y) end end end
 """
 RAZE = """
     local city, best = nil, 0
@@ -469,20 +507,39 @@ def one_turn(turn):
     """False when the match cannot go on."""
     new = [p for p in ALL if p.ask("InGame", "TB_seed == nil") == "true"]
     if new: say(f"turn {turn}: loaded again:", *[p.name for p in new]); prepare(new)
-    both(lambda p: marked(p.lua("InGame", bot, 30)))
+    for name in ("war", "peace"):
+        if trick(name, turn): both(lambda p: p.lua("InGame", f"TB_{name} = {turn}"))
+    orders = both(lambda p: marked(p.lua("InGame", bot, 30)))
+    if opt.get("bot") == "next":
+        for p, lines in zip(ALL, orders): say(f"turn {turn}: {p.name}", *lines)
+        if any("offer=" in l for lines in orders for l in lines):
+            for step in (1, 2, 3):
+                time.sleep(0.8)
+                for p, lines in zip(ALL, both(lambda p: marked(p.lua("InGame", reply.replace("= Game.GetLocalPlayer(), STEP", f"= Game.GetLocalPlayer(), {step}"), 30)))):
+                    if lines: say(f"turn {turn}: {p.name}", *lines)
+            time.sleep(0.8)
+        # A talk with a leader that stays open on the host's screen stops the turn for everybody.
+        for p in ALL:
+            if p.ask("DiplomacyActionView", "not ContextPtr:IsHidden()") == "true": p.lua("DiplomacyActionView", "Close()"); say(f"turn {turn}: {p.name} leaves the leader's screen")
     for p, lines in zip(ALL, both(lambda p: marked(p.lua("InGame", PROPOSE)))):
         for line in lines: say(f"turn {turn}: {p.name}", line)
     time.sleep(0.7)
-    if trick("rejoin", turn) or trick("leave", turn) or trick("reboot", turn):
+    if trick("rejoin", turn) or trick("leave", turn) or trick("reboot", turn) or trick("away", turn):
+        others = [p for p in ALL if p is not B]
         def alone():
+            if trick("away", turn):  # The others play on, with an AI in b's place.
+                for n in range(turn, turn + int(opt.get("away", 4))):
+                    if n > turn: [marked(p.lua("InGame", bot, 30)) for p in others]; time.sleep(1)
+                    for p in others: p.lua("InGame", END)
+                    if not finish(n, others): break
+                    time.sleep(1)
             if trick("leave", turn):
                 A.lua("InGame", END); finish(turn, [A])
         if trick("reboot", turn):  # A new game starts its logs again: keep these.
-            old = BED / "before_restart" / time.strftime("%m%d-%H%M%S-") / B.name
-            shutil.copytree(B.logs, old / "Logs"); shutil.copy(B.bge / "RolloverProxy.log", old); say("   logs before the restart:", old)
+            keep_logs([B])
         civ.rejoin("b" if trick("reboot", turn) else "none", 0, BED / "builds" / opt["then"] if "then" in opt else build, alone); prepare([B]); draws and B.lua("GameCore_Tuner", DRAWS); say("   b is back,", *[f"{p.name} {seg(p)}" for p in ALL])
-        modifiers(turn, "rejoined")
-        if trick("leave", turn): return True
+        modifiers(turn, "rejoined"); units(turn, "b is back")
+        if trick("leave", turn) or trick("away", turn): return True
     if trick("edge", turn): B.lua("InGame", EDGE % "true")
     if trick("early", turn):
         for p in ALL: p.lua("InGame", END); time.sleep(4)
@@ -513,6 +570,10 @@ def finish(turn, players):
             else: say(f"turn {turn}: congress, stage {met}, b is away"); votes(turn, players); [p.lua("InGame", SUBMIT + END) for p in players]
         elif time.monotonic() - began > 12 + 10 * hurried:  # An order may have come too late, or the vote is waited for.
             hurried += 1
+            for p in players:  # Somebody has won: everybody plays on, as with the button "Just one more turn". The screen pauses the game.
+                try:
+                    if p.ask("EndGameMenu", "not ContextPtr:IsHidden()") == "true": say(f"turn {turn}: {p.name} plays on after the end of the game"); p.lua("EndGameMenu", "OnBack()")
+                except civ.TunerError: pass
             for p, n in zip(players, now):
                 if n and n[2]: p.lua("InGame", (SUBMIT if n[1] else "") + END)
         time.sleep(0.2)
@@ -590,6 +651,7 @@ try:
                 say("\n   ".join([f"turn {turn}: b trades:", *marked(B.lua("InGame", offers))])); time.sleep(2)
                 say("\n   ".join([f"turn {turn}: b heard:", *marked(B.lua("InGame", only(TRADE_CLOSE)))])); time.sleep(3)
         if trick("conquer", turn): say(f"turn {turn}:", both(lambda q: marked(q.lua("GameCore_Tuner", CONQUER))))
+        if trick("meet", turn): both(lambda q: q.lua("GameCore_Tuner", MEET)); say(f"turn {turn}: the people have met")
         if trick("camps", turn): say(f"turn {turn}: camps cleared", both(lambda q: marked(q.lua("GameCore_Tuner", CAMPS))))
         for i, p in enumerate((A, B)):
             if trick("weak_" + p.name, turn): both(lambda q: q.lua("GameCore_Tuner", KILL % (i, "false")))
@@ -611,6 +673,11 @@ try:
         turn = civ.need_turn()
         if soon or trick("leave", turn - 1): time.sleep(1); congresses(turn, "results")
         modifiers(turn, "turn")
+        if trick("resume", turn):  # As people do who go on another day: all save, close the game and load the match.
+            civ.save("mid"); keep_logs(ALL)
+            for p in ALL: p.stop()
+            civ.resume("mid", dylibs=build); prepare(ALL); say(f"turn {civ.need_turn()}: everybody is back in the saved match")
+            turn = civ.need_turn()
 except civ.NetworkChanged as e: say(f"NETWORK: {e}"); worst = f"NETWORK: {e}"
 except (OSError, civ.TunerError) as e:
     kind = "HARNESS error, the games run" if all(p.pid() for p in ALL) else "LOST a game"
@@ -625,6 +692,7 @@ finally:
         else: (run / "turns.csv").write_text("turn,rollover_s\n")
         if civ.reports_since(began): worst = "CRASH, " + worst
         (run / "result").write_text(worst + "\n"); print("result:", worst)
+        for p in ALL: print("repairs in", p.name + ":", *(repairs(p) or ["none"]))
         os.environ["CIV_NOTE"] = "congress.py " + " ".join(sys.argv[1:])
         civ.archive(run, ALL, began, ":".join(dict.fromkeys(p.dylibs() for p in ALL)))
     for p in ALL: p.stop()
